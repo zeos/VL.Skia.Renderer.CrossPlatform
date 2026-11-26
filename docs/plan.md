@@ -67,6 +67,14 @@ macOS/Linux exports GPU rendering for Raster/Auto layers (replaces the "rename I
   help patches. No multi-agent workflow for the build (the critical path is sequential); maybe later for a review or a
   test sweep across systems.
 
+## News from the vvvv forum (2026-11-26)
+
+Thread "VL.Skia on macOS/Linux: about 70 nodes ... fail with Could not load System.Windows.Forms" (forum.vvvv.org/t/25316):
+Elias (vvvv) says a branch is under way that will allow exporting VL.Skia on Linux and Mac, hoped to land right after
+8.0. antokhio suggests a platform window service (AppHost.GetService<IPlatformWindow>()) instead of WinForms-bound
+windows. Before starting VL.Skia.CrossPlatform: ask what that branch covers (only loading/export, or also a window and
+GPU context on macOS/Linux) to avoid duplicate work; when it lands, the WinForms stand-in in VL.WebRenderer can go.
+
 ## To settle before starting
 
 - GitHub repo for VL.Skia.CrossPlatform (private at first?).
