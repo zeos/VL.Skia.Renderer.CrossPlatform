@@ -55,3 +55,10 @@ Not run yet: macOS is needed. Built and the SkiaSharp reflection checked on Wind
 `results/probe-macos-air-0392.log`: startup, patch Create and every mainloop frame run on managed thread 1 with
 `pthread_main_np 1`, `NSThread isMainThread YES` and `CFRunLoopGetCurrent == CFRunLoopGetMain`, at 60 fps. Nothing pumps
 the main run loop ("running now no"), so a window node pumps NSApp events from its Update.
+
+## Result: Metal window on macOS (2026-11-26, MacBook Air M1)
+
+`results/metal-macos-air-m1.log`: Metal GPU "Apple M1", GRContext backend Metal, Retina scale 2 (drawable 2560x1440 for
+1280x720 points), a steady 60 fps (display-synced) on the main thread after the first second, mouse clicks, right
+click, scroll and key events arrive, closing the window ends the loop cleanly. Scroll deltas logged as 0 (trackpad phase
+events; to check with a real scroll).
