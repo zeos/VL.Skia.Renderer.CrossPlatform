@@ -28,3 +28,24 @@ read `probe.log`.
   AppKit needs window work. A window node can pump `NSApp` events from its Update each frame.
 - An exported console app ends after the first frame unless something holds `AppHost.KeepAlive()`.
 - VL's host replaces `Console.Out` with a writer that loses line breaks; write to the process's stdout directly.
+
+## MetalWindow
+
+A native macOS window (AppKit through the Objective-C runtime) with a CAMetalLayer, drawn by Skia through Metal, with
+its own event loop on the main thread: what a window node would do from its Update in a vvvv console export. Uses the
+same stock SkiaSharp 2.88.8 as vvvv (net6.0 assembly, official libSkiaSharp.dylib); no other native library.
+
+- The net6.0 SkiaSharp has no public Metal API (only its macOS/iOS builds do), but libSkiaSharp has the native
+  functions. `SkiaMetal.cs` calls `gr_direct_context_make_metal` and `gr_backendrendertarget_new_metal` directly and wraps
+  the handles in SkiaSharp's GRContext and GRBackendRenderTarget through their internal constructors.
+- Per frame: drain NSApp events (nextEventMatchingMask, non-blocking), resize the drawable, `nextDrawable` (paced by
+  displaySyncEnabled), Skia draws into the drawable's texture, flush and submit, then present on the same command queue.
+- Logs start-up info, GPU name, size and scale, input events and fps to stdout (the start script tees to metal.log).
+- Esc or closing the window ends it; Cmd+Q quits.
+
+Build for the Mac (from Windows):
+
+    dotnet publish MetalWindow -c Release -r osx-arm64 --self-contained -o artifacts/MetalWindow
+    python zip-mac.py artifacts/MetalWindow artifacts/MetalWindow-osx-arm64.zip MetalWindow createdump
+
+Not run yet: macOS is needed. Built and the SkiaSharp reflection checked on Windows only.
