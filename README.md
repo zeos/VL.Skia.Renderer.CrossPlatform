@@ -49,3 +49,9 @@ Build for the Mac (from Windows):
     python zip-mac.py artifacts/MetalWindow artifacts/MetalWindow-osx-arm64.zip MetalWindow createdump
 
 Not run yet: macOS is needed. Built and the SkiaSharp reflection checked on Windows only.
+
+## Result: main thread on macOS (2026-11-26, MacBook Air, Apple Silicon, vvvv 0392)
+
+`results/probe-macos-air-0392.log`: startup, patch Create and every mainloop frame run on managed thread 1 with
+`pthread_main_np 1`, `NSThread isMainThread YES` and `CFRunLoopGetCurrent == CFRunLoopGetMain`, at 60 fps. Nothing pumps
+the main run loop ("running now no"), so a window node pumps NSApp events from its Update.
