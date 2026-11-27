@@ -27,10 +27,8 @@ set "VVVVEXE="
 if defined VVVV (
   if exist "%VVVV%\vvvv.exe" (set "VVVVEXE=%VVVV%\vvvv.exe") else set "VVVVEXE=%VVVV%"
 ) else (
-  rem The latest installed vvvv gamma: folder names sort by version
-  for /f "delims=" %%d in ('dir /b /ad /o:-n "%ProgramFiles%\vvvv\vvvv_gamma_*" 2^>nul') do (
-    if not defined VVVVEXE if exist "%ProgramFiles%\vvvv\%%d\vvvv.exe" set "VVVVEXE=%ProgramFiles%\vvvv\%%d\vvvv.exe"
-  )
+  rem The newest installed vvvv gamma by version (folder names do not sort by version: 7.10, previews and releases)
+  for /f "delims=" %%e in ('powershell -NoProfile -ExecutionPolicy Bypass -File "%REPO%\tools\find-vvvv.ps1"') do set "VVVVEXE=%%e"
 )
 if not exist "%VVVVEXE%" (echo No vvvv gamma found. Set VVVV to vvvv.exe or its folder. & exit /b 1)
 

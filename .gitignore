@@ -4,3 +4,4 @@ artifacts/
 lib/
 *.user
 .DS_Store
+.vs/

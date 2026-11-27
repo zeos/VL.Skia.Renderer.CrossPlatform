@@ -2,3 +2,5 @@
 native/**/VERSION text eol=lf
 *.so binary
 *.dylib binary
+*.bat text eol=crlf
+*.cmd text eol=crlf
