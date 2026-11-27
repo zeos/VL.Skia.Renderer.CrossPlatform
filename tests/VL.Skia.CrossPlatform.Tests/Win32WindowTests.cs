@@ -456,6 +456,33 @@ public unsafe class Win32WindowTests
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int AreDpiAwarenessContextsEqual(IntPtr a, IntPtr b);
 
     [Fact]
+    public void ADpiChangeTakesTheSuggestedRectangleOrTheScreenInFullScreen()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        using var gpu = new Gpu();
+        using var window = new Win32Window(() => gpu.Context, null, new RectangleF(100, 100, 200, 100), "test", show: false);
+        using var dpi = DpiScope.PerMonitorV2();
+        RECT before, now;
+        GetWindowRect(window.Handle, &before);
+        var suggested = new RECT { Left = before.Left + 10, Top = before.Top + 20, Right = before.Left + 10 + 360, Bottom = before.Top + 20 + 240 };
+        Assert.True(window.HandleMessage(WM_DPICHANGED, 0x00C000C0, (nint)(&suggested), out _));
+        GetWindowRect(window.Handle, &now);
+        Assert.Equal((suggested.Left, suggested.Top, suggested.Width, suggested.Height), (now.Left, now.Top, now.Width, now.Height));
+        RECT client;
+        GetClientRect(window.Handle, &client);
+        Assert.Equal(new Int2(client.Width, client.Height), window.SizeInPixels); // the client area follows at once
+
+        window.FullScreen = true;
+        var info = new MONITORINFOEXW { cbSize = (uint)sizeof(MONITORINFOEXW) };
+        Assert.NotEqual(0, GetMonitorInfoW(MonitorFromWindow(window.Handle, MONITOR_DEFAULTTONEAREST), &info));
+        Assert.True(window.HandleMessage(WM_DPICHANGED, 0x00C000C0, (nint)(&suggested), out _));
+        GetWindowRect(window.Handle, &now);
+        Assert.Equal((info.rcMonitor.Left, info.rcMonitor.Top, info.rcMonitor.Width, info.rcMonitor.Height), (now.Left, now.Top, now.Width, now.Height));
+        window.FullScreen = false;
+    }
+
+    [Fact]
     public void LeavingFullScreenKeepsAClosedWindowHidden()
     {
         if (!OperatingSystem.IsWindows())

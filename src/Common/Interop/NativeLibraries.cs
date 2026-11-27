@@ -26,7 +26,7 @@ internal static class NativeLibraries
             NativeLibrary.SetDllImportResolver(typeof(NativeLibraries).Assembly, Resolve);
     }
 
-    static IntPtr Resolve(string name, Assembly assembly, DllImportSearchPath? path)
+    internal static IntPtr Resolve(string name, Assembly assembly, DllImportSearchPath? path)
     {
         if (name == GLESv2)
         {
