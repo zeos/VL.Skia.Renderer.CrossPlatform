@@ -161,9 +161,10 @@ Next steps, in order:
    (LinuxGlTarget: the GlTarget ring, RGBA, PBO readback; WSL headless test host passes, 0 bytes per frame, 1080p
    0.5–0.6 ms, 4K 1.1–1.6 ms). Open: export test, frame pacing,
    Raspberry Pi 5 (arm64, KMS/DRM).
-   Next Mac session: run the two-window test (test host `--twowindows`: shared Metal GRContext, a click only in its own
-   window, an off-screen image drawn in the second window, both windows at the display rate, the second keeps it and the
-   timer catch-up after the first closes; its Linux counterpart is a unit test).
+   Two-window test on the Mac passed 2026-11-27 (M1, macOS 26.6.1, 76d068f; test host `--twowindows`): one Metal
+   GRContext for both windows, a click on the second window reaches only its layer, the off-screen image drawn in the
+   second window, both windows 180 of 180 frames at 60 Hz, after the first closes the second keeps 180 of 180 and the
+   timer catch-up stays on. Its Linux counterpart is a unit test.
 8. src/ restructure (agreed with the author, 2026-11-27), right after Linux works and before our own Windows path: what is
    common and what is platform specific, in folders. A common part (the nodes and their pins, frame pacing, logging,
    Info, input rules including the touch cancel rule), a shared GL part (EGL/GLES context, the off-screen ring and its
