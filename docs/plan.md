@@ -14,13 +14,13 @@ Windows, usable in the editor and in exports. A package of its own, not part of 
   - **Renderer (Cross-Platform)**: a Layer in a native window
   - **Renderer (OffScreen Cross-Platform)**: a Layer into an SKImage, on the GPU
 
-## What is already proven (spike, this repo)
+## What is already proven (spike, docs/spike)
 
-- vvvv's console export runs the mainloop on the process main thread, on macOS too (`results/probe-macos-air-0392.log`).
+- vvvv's console export runs the mainloop on the process main thread, on macOS too (`docs/spike/results/probe-macos-air-0392.log`).
   The export host is hard-coded (VL.App.Console for console apps; "Window application" is WinForms, Windows only).
   A window node pumps AppKit events from its Update.
 - Native AppKit window + CAMetalLayer + Skia through Metal, with stock SkiaSharp 2.88.8 (what vvvv ships): 60 fps,
-  Retina, mouse and keys on a MacBook Air M1 (`results/metal-macos-air-m1.log`). No GLFW, no extra native library.
+  Retina, mouse and keys on a MacBook Air M1 (`docs/spike/results/metal-macos-air-m1.log`). No GLFW, no extra native library.
 - The net6.0 SkiaSharp 2.88 has no public Metal API; the native library has it. Call `gr_direct_context_make_metal` /
   `gr_backendrendertarget_new_metal` directly and wrap the handles through SkiaSharp's internal constructors.
 - All shipped libSkiaSharp binaries are stock 2.88.8 (identical to the signed NuGet packages) and include the GPU

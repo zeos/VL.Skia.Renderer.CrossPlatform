@@ -3,7 +3,7 @@
 Native, GPU-accelerated Skia windows for [vvvv gamma](https://visualprogramming.net) on macOS (Linux later): the
 node **Renderer (Cross-Platform)** in category Graphics.Skia shows a Layer in a native window, in the editor's patches
 and in exported console apps. Spec: [docs/plan.md](docs/plan.md); what it has to match in VL.Skia:
-[docs/vl-skia-survey.md](docs/vl-skia-survey.md). The spike that proved the approach is in [spike/](spike/README.md).
+[docs/vl-skia-survey.md](docs/vl-skia-survey.md). The spike that proved the approach is in [docs/spike/](docs/spike/README.md).
 
 Status: milestone 1 (plan steps 1–4, macOS) works in a test host on Apple Silicon; not yet tried inside a vvvv export.
 
@@ -89,6 +89,9 @@ VL.Skia.CrossPlatform.vl   the package document (references lib/net10.0/VL.Skia.
 help/                      HowTo_Skia3D.vl: a VL.Skia3d scene with Camera (Orbit) in Renderer (Cross-Platform)
 tools/export/              FromSource.targets: exports of patches here build the node from src (no pack needed)
 tools/winforms-standin/    stand-in System.Windows.Forms.dll for macOS/Linux exports (VL.Skia issue, as in VL.WebRenderer)
+tools/zip-mac.py           zips an export for the Mac with the executable bits kept (from Windows)
+tools/frames.py            summary of a VL_SKIA_FRAME_LOG csv (fps, long frames, doubled frames, latency, GCs)
+docs/spike/                the spike that proved the approach: findings and logs
 src/                       VL.Skia.CrossPlatform.csproj -> lib/net10.0/VL.Skia.CrossPlatform.dll
   RendererNode.cs          the node (ProcessNode "Renderer (Cross-Platform)")
   SkiaWindow.cs            the public window object
@@ -97,7 +100,6 @@ src/                       VL.Skia.CrossPlatform.csproj -> lib/net10.0/VL.Skia.C
   Interop/ObjC.cs          the Objective-C runtime (blittable objc_msgSend signatures, cached selectors)
 tests/                     xunit tests of the mapping, the input translator and the coordinates (dotnet test)
 samples/TestHost/          the node under VL's own console export host, with a C# test layer
-spike/                     the earlier spike: main-thread probe and Metal window
 ```
 
 VL.Core, VL.Core.Skia (2026.8.0-0392) and SkiaSharp 2.88.8 are compile-only references (vvvv provides them);
@@ -171,7 +173,7 @@ Build `src` (Release), then point a package repository at this repo and export w
               --rid osx-arm64 --output-type Exe --self-contained false --output-directory artifacts\export\osx-arm64
 
 with a `HowTo_Skia3D.targets` next to the patch that imports `tools/export/FromSource.targets` (as `help/` has). Zip with
-`python spike/zip-mac.py <app folder> <zip> <AppName>` so the executable bits survive, unzip on the Mac and run
+`python tools/zip-mac.py <app folder> <zip> <AppName>` so the executable bits survive, unzip on the Mac and run
 `./HowTo_Skia3D` in the folder (framework-dependent: needs the .NET 10 runtime).
 
 ## License

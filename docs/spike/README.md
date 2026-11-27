@@ -1,6 +1,8 @@
 # SkiaDesktop spike
 
-Scratch work for a native Skia window on macOS (and later Linux) for vvvv gamma exports. Not part of VL.WebRenderer.
+The spike that proved the approach (2026-11-26): what was measured and found before the package was written. The two
+prototypes (MainThreadProbe, MetalWindow) were removed on 2026-11-27, their code grew into `src/`; they are in the git
+history (`git show d526c65:spike/MetalWindow/Program.cs`). The logs are in `results/`.
 
 ## MainThreadProbe
 
@@ -9,13 +11,6 @@ vvvv console export calls) with a probe in place of the patch. It logs, once at 
 thread id, the SynchronizationContext, and on macOS `pthread_main_np()`, `[NSThread isMainThread]`, whether
 `CFRunLoopGetCurrent() == CFRunLoopGetMain()` and whether the main run loop is running. It stops after 5 seconds.
 
-Build for the Mac (from Windows):
-
-    dotnet publish MainThreadProbe -c Release -r osx-arm64 --self-contained -o artifacts/MainThreadProbe
-    python zip-mac.py artifacts/MainThreadProbe artifacts/MainThreadProbe-osx-arm64.zip MainThreadProbe createdump
-
-Add `Start MainThreadProbe.command` (see artifacts) before zipping. On the Mac: unzip, double-click the .command file,
-read `probe.log`.
 
 ## Findings so far (from vvvv 0392)
 
@@ -43,12 +38,6 @@ same stock SkiaSharp 2.88.8 as vvvv (net6.0 assembly, official libSkiaSharp.dyli
 - Logs start-up info, GPU name, size and scale, input events and fps to stdout (the start script tees to metal.log).
 - Esc or closing the window ends it; Cmd+Q quits.
 
-Build for the Mac (from Windows):
-
-    dotnet publish MetalWindow -c Release -r osx-arm64 --self-contained -o artifacts/MetalWindow
-    python zip-mac.py artifacts/MetalWindow artifacts/MetalWindow-osx-arm64.zip MetalWindow createdump
-
-Not run yet: macOS is needed. Built and the SkiaSharp reflection checked on Windows only.
 
 ## Result: main thread on macOS (2026-11-26, MacBook Air, Apple Silicon, vvvv 0392)
 
