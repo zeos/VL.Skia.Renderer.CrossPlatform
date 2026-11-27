@@ -102,6 +102,7 @@ the wheel, type text; the last notifications are listed. Options:
 |---|---|
 | `--selftest` | posts synthetic AppKit mouse, key and scroll events and checks what the layer gets (exit code 1 on failure) |
 | `--lifecycle` | SetClientBounds, full screen on and off, then the close button: the app must end by itself |
+| `--modal simulated` | a deferred mouse-down runs a tracking loop like AppKit's live resize (2 s of synthetic drags, the window grows): frames must keep running (`resize`, `move`: the same on the real corner and title bar, but synthetic events do not start AppKit's resize or move) |
 | `--empty` | draws nothing and logs the renderer's managed allocations per frame |
 | `--screenshot PATH` | after 2 s: `screencapture` of the window (needs Screen Recording permission) and the drawable read back to `PATH-drawable.png` |
 | `--space NAME`, `--bounds X,Y,W,H`, `--seconds N` | space, initial bounds, close after N seconds |
@@ -113,6 +114,11 @@ Update, waiting for a drawable, drawing, presenting, when the display showed the
 closes, or after `VL_SKIA_FRAME_LOG_SECONDS` seconds. Works in exports too. For comparisons: `VL_SKIA_CATCHUP=0` (no
 timer catch-up), `VL_SKIA_PHASE=off` or a phase in ms after the vsync, `VL_SKIA_MAX_PENDING=N` (frames waiting for the
 display before one is skipped, default 2).
+
+Resizing or moving a window, or a menu open: AppKit runs its own loop until the mouse is released. The patch keeps
+running meanwhile: a mouse-down reaches AppKit only after the frame, and while AppKit loops a run loop timer (common
+modes) runs VL's waiting frames, each a whole frame, none nested. `VL_SKIA_MODAL_FRAMES=0`: the old behaviour (the
+mainloop stands still, a resize redraws the last layer).
 
 ## Open
 

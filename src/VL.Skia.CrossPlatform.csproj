@@ -18,6 +18,8 @@
   <ItemGroup>
     <PackageReference Include="VL.Core.Skia" Version="$(VLVersion)" PrivateAssets="all" ExcludeAssets="runtime" />
     <PackageReference Include="VL.Core" Version="$(VLVersion)" PrivateAssets="all" ExcludeAssets="runtime" />
+    <!-- SingleThreadedSynchronizationContext, which runs the frames of a console export (ModalLoop); the app ships it -->
+    <PackageReference Include="Microsoft.VisualStudio.Threading.Only" Version="17.14.15" PrivateAssets="all" ExcludeAssets="runtime" />
     <PackageReference Include="SkiaSharp" Version="2.88.8" PrivateAssets="all" ExcludeAssets="runtime" />
     <!-- libSkiaSharp.dylib for macOS exports (stock 2.88.8, the same native library as vvvv's) -->
     <PackageReference Include="SkiaSharp.NativeAssets.macOS" Version="2.88.8" />

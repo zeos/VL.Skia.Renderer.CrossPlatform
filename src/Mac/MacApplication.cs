@@ -26,6 +26,11 @@ internal static unsafe class MacApplication
 
     public static IntPtr ViewClass { get; private set; }
 
+    public static IntPtr App => s_app;
+
+    /// <summary>Calls of <see cref="Pump"/> so far (one per frame of each window).</summary>
+    public static long FramesPumped { get; private set; }
+
     public static bool IsMainThread => pthread_main_np() == 1;
 
     public static void LoadFrameworks()
@@ -86,6 +91,9 @@ internal static unsafe class MacApplication
     /// </summary>
     public static void Pump()
     {
+        FramesPumped++;
+        if (ModalLoop.Active)
+            return; // AppKit's own loop takes the events (see ModalLoop)
         IntPtr e;
         while ((e = NextEvent(s_app, Sel.NextEventMatchingMask, NSEventMaskAny, s_distantPast, s_runLoopMode, 1)) != IntPtr.Zero)
         {
@@ -102,6 +110,11 @@ internal static unsafe class MacApplication
                 // Scroll and gesture events without a window (e.g. posted from a CGEvent): the window under the
                 // mouse; their location is in screen coordinates then
                 under.OnEvent(e, fromScreen: true);
+            }
+            if (ModalLoop.ShouldDefer(U(e, Sel.Type)))
+            {
+                ModalLoop.Defer(e); // AppKit gets it after this frame: it may start a loop of its own
+                break;
             }
             V(s_app, Sel.SendEvent, e);
         }
@@ -189,9 +202,9 @@ internal static unsafe class MacApplication
 
     static IntPtr s_nsView;
 
-    // While the user resizes a window AppKit runs its own event loop inside sendEvent: (in Pump), so the mainloop
-    // stands still until the mouse is released. Like WM_PAINT for VL.Skia on Windows, the window then draws the last
-    // layer at each new size, so the content follows the frame.
+    // While the user resizes a window AppKit runs its own event loop inside sendEvent:. Where VL's frames cannot run
+    // during it (ModalLoop), the mainloop stands still until the mouse is released; then, like WM_PAINT for VL.Skia on
+    // Windows, the window draws the last layer at each new size, so the content follows the frame.
     [UnmanagedCallersOnly]
     static void SetFrameSize(IntPtr self, IntPtr sel, CGSize size)
     {
@@ -200,6 +213,9 @@ internal static unsafe class MacApplication
         var super = new ObjCSuper { Receiver = self, SuperClass = s_nsView };
         SendSuper(ref super, sel, size);
         if (B(self, Sel.InLiveResize) == 0)
+            return;
+        // VL's frames run during the resize (ModalLoop) and draw at the new size; draw here only when they do not
+        if (ModalLoop.Active && FrameLog.CACurrentMediaTime() - ModalLoop.LastFrameInLoop < 0.1)
             return;
         foreach (var window in s_windows.Values)
         {

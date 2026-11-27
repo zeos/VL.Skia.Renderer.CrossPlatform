@@ -14,6 +14,7 @@ using VL.Skia.CrossPlatform.Mac;
 //   --screenshot PATH   capture the window to PATH after 2 seconds (screencapture -l)
 //   --selftest          post synthetic AppKit input events and check the notifications the layer gets
 //   --lifecycle         resize, full screen on/off, close button: the app must end by itself
+//   --modal resize|move a synthetic drag on the window's corner or title bar: do frames run during AppKit's loop?
 //   --empty             draw nothing and log the managed allocations per frame of the renderer itself
 //   --space NAME        Normalized (default), DIP, DIPTopLeft, PixelTopLeft
 //   --bounds X,Y,W,H    initial client bounds in DIP
@@ -30,11 +31,11 @@ using (var host = new ConsoleAppHost(c => new Patch(c, options), s => { ((Patch)
 Out.Log($"host ended: exit code {Patch.ExitCode}");
 return Patch.ExitCode;
 
-sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool SelfTest, bool Lifecycle, bool Empty, CommonSpace Space, RectangleF Bounds)
+sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool SelfTest, bool Lifecycle, bool Empty, CommonSpace Space, RectangleF Bounds, string? Modal)
 {
     public static Options Parse(string[] args)
     {
-        double maxFps = 60, seconds = 0; string? shot = null; bool self = false, life = false, empty = false;
+        double maxFps = 60, seconds = 0; string? shot = null; bool self = false, life = false, empty = false; string? modal = null;
         var space = CommonSpace.Normalized; var bounds = default(RectangleF);
         for (int i = 0; i < args.Length; i++)
         {
@@ -45,6 +46,7 @@ sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool Se
                 case "--screenshot": shot = args[++i]; break;
                 case "--selftest": self = true; break;
                 case "--empty": empty = true; break;
+                case "--modal": modal = args[++i]; break;
                 case "--lifecycle": life = true; break;
                 case "--space": space = Enum.Parse<CommonSpace>(args[++i]); break;
                 case "--bounds":
@@ -53,7 +55,7 @@ sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool Se
                     break;
             }
         }
-        return new(maxFps, seconds, shot, self, life, empty, space, bounds);
+        return new(maxFps, seconds, shot, self, life, empty, space, bounds, modal);
     }
 }
 
@@ -66,6 +68,7 @@ sealed class Patch : IDisposable
     readonly TestLayer _layer;
     readonly SelfTest? _selfTest;
     readonly LifecycleTest? _lifecycle;
+    readonly ModalTest? _modal;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     Stopwatch _sinceCreate = new();
     double _lastFps;
@@ -88,6 +91,8 @@ sealed class Patch : IDisposable
             _selfTest = new SelfTest(window, _layer);
         if (options.Lifecycle)
             _lifecycle = new LifecycleTest(window);
+        if (options.Modal != null)
+            _modal = new ModalTest(window, options.Modal);
         Out.Log($"patch Create: window {window.WindowNumber}, GPU {window.DeviceName}, client bounds {window.ClientBounds}, " +
                     $"{window.SizeInPixels.X}x{window.SizeInPixels.Y} px, scaling {window.Scaling}, main thread {MacApplication.IsMainThread}");
     }
@@ -139,6 +144,12 @@ sealed class Patch : IDisposable
 
         _selfTest?.Update(_frames);
         _lifecycle?.Update(_frames);
+        _modal?.Update(_frames);
+        if (_modal is { Done: true } && !_closed)
+        {
+            _closed = true;
+            _renderer.Window!.Close();
+        }
 
         if (_options.Seconds > 0 && t > _options.Seconds && !_closed)
         {
@@ -159,6 +170,8 @@ sealed class Patch : IDisposable
         if (_selfTest != null)
             ExitCode = _selfTest.Passed ? 0 : 1;
         if (_lifecycle != null && !_lifecycle.Passed)
+            ExitCode = 1;
+        if (_modal != null && !_modal.Passed)
             ExitCode = 1;
         _renderer.Dispose();
     }
