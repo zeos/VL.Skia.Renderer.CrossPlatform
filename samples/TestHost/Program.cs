@@ -16,11 +16,14 @@ using VL.Skia.CrossPlatform.Mac;
 //   --lifecycle         resize, full screen on/off, close button: the app must end by itself
 //   --modal resize|move a synthetic drag on the window's corner or title bar: do frames run during AppKit's loop?
 //   --offscreen [PNG]   Renderer (OffScreen Cross-Platform): Result in the window, readback checks, GPU time 1080p/4K
+//                       (Windows, Linux: without a window, only the off-screen renderer)
 //   --empty             draw nothing and log the managed allocations per frame of the renderer itself
 //   --space NAME        Normalized (default), DIP, DIPTopLeft, PixelTopLeft
 //   --bounds X,Y,W,H    initial client bounds in DIP
 var options = Options.Parse(args);
 Out.Log($"start: pid {Environment.ProcessId}, args [{string.Join(' ', args)}]");
+if (!OperatingSystem.IsMacOS() && options.Offscreen != null)
+    return HeadlessOffscreen.Run(options);
 using (var host = new ConsoleAppHost(c => new Patch(c, options), s => { ((Patch)s).Update(); return s; })
 {
     UseHighPrecisionTimer = true,
@@ -206,6 +209,60 @@ sealed class Patch : IDisposable
             ExitCode = 1;
         _offscreen?.Dispose();
         _renderer.Dispose();
+    }
+}
+
+/// <summary>
+/// --offscreen where Renderer (Cross-Platform) has no window of its own yet (Windows: VL.Skia's WinForms window, which
+/// this host does not load): the off-screen test alone, under the same console export host. Ends when the test is done.
+/// </summary>
+sealed class HeadlessOffscreen(NodeContext context, Options options)
+{
+    readonly OffscreenTest _test = new(context, options.Offscreen!.Length > 0 ? options.Offscreen : null);
+    readonly IDisposable _keepAlive = context.AppHost.KeepAlive(); // no window keeps the console host running
+    int _frame;
+
+    public static int Run(Options options)
+    {
+        using var host = new ConsoleAppHost(c =>
+        {
+            if (c.AppHost.Services.GetService(typeof(VL.Lib.Animation.IFrameClock)) is VL.Lib.Animation.FrameClock clock)
+                clock.DesiredTimeDifference = options.MaxFps > 0 ? 1 / options.MaxFps : 0;
+            return new HeadlessOffscreen(c, options);
+        }, s => { ((HeadlessOffscreen)s).Update(); return s; })
+        {
+            UseHighPrecisionTimer = true,
+            IgnoreUnhandledExceptions = false,
+        };
+        try
+        {
+            host.Run();
+        }
+        catch (Exception e)
+        {
+            Out.Log($"host: {e}");
+        }
+        Out.Log("host ended before the test was done");
+        return 1;
+    }
+
+    void Update()
+    {
+        try
+        {
+            _test.Update(_frame++);
+        }
+        catch (Exception e)
+        {
+            Out.Log($"patch Update: {e}");
+            throw;
+        }
+        if (!_test.Done)
+            return;
+        var code = _test.Passed ? 0 : 1;
+        _test.Dispose();
+        Out.Log($"headless off-screen test ended: exit code {code}");
+        Environment.Exit(code);
     }
 }
 

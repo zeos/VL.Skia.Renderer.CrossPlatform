@@ -53,6 +53,16 @@ internal abstract class OffscreenTarget : IDisposable
     /// <summary>The image of the current frame, null before the first.</summary>
     public SKImage? Image => Current >= 0 ? ImageOf(Current) : null;
 
+    /// <summary>The current frame as a raster image, waiting for the GPU. The CPU targets: the image itself.</summary>
+    public virtual SKImage? ReadSync() => Image;
+
+    /// <summary>Starts copying the current frame to the CPU; returns the newest copy finished so far, without waiting.
+    /// The CPU targets: the image itself.</summary>
+    public virtual SKImage? ReadAsync() => Image;
+
+    /// <summary>The GPU resources are gone (device lost): the next <see cref="Begin"/> makes a new ring.</summary>
+    protected void Invalidate() => Current = -1;
+
     public abstract SKSurface? Surface(int index);
     protected abstract SKImage? ImageOf(int index);
     protected abstract bool Create(Int2 size);

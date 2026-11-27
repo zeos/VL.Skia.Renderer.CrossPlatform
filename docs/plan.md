@@ -131,10 +131,16 @@ Next steps, in order:
    Renderer (OffScreen) (Layer, Color, Clear, Space, Width, Height, Mouse, Keyboard, Enabled → Result), optional
    Readback / Async Readback (Metal blit to a shared buffer) → Raster Image, CPU raster fallback. Mac WIP: git stash
    "Mac WIP: Renderer (OffScreen Cross-Platform) targets" (ring base class + raster target); Metal backend-texture
-   interop (SkiaMetal.CreateBackendTexture, blit selectors) is already in 9aa2e92. Windows: wrap VL.Skia's
-   Renderer (OffScreen); the PC has an unfinished stash for that side.
+   interop (SkiaMetal.CreateBackendTexture, blit selectors) is already in 9aa2e92. Windows done (2026-11-27):
+   not a wrapper around VL.Skia's Renderer (OffScreen) (a snapshot SKImage per frame, no readback) but the same ring on
+   VL.Skia's own render context (`AppHost.GetRenderContextProvider()`, ANGLE/D3D11, the GRContext of VL.Skia's
+   renderers, so Result draws in them without a copy): two GL textures (BGRA8) wrapped once as surface and image,
+   made current with `RenderContext.MakeCurrent(forRendering: true)` per frame as VL.Skia does, device lost → new
+   ring. Readback Sync (ReadPixels), Async (glReadPixels into pixel pack buffers + fences, newest finished copy).
+   0 bytes per frame. RTX 4070 Ti SUPER: 0.3–0.5 ms GPU at 1080p, 1.3–1.6 ms at 4K (test host, headless).
 3. Unit tests and a test-host run (offscreen image drawn in the window, readback pixels, GPU time at 1080p and 4K),
-   help patch HowTo_OffScreen.vl (PC). Unit tests and test host done (abeec8f); the help patch and the Windows wrap are open.
+   help patch HowTo_OffScreen.vl (PC). Unit tests and test host done (abeec8f; Windows: AngleTargetTests, test host
+   `--offscreen` headless); the help patch is open (with the author).
 4. Done (2026-11-27): Mac trackpad pinch/rotate/smart zoom as VL gesture notifications (WM_GESTURE shaped: GestureBegin,
    GestureZoom with the finger distance (1000 at the start), GestureRotate with GID_ROTATE_ANGLE_TO_ARGUMENT,
    GestureTwoFingerTap for smart zoom, GestureEnd).

@@ -82,14 +82,14 @@ internal sealed class MetalTarget : OffscreenTarget
     }
 
     /// <summary>The current frame as a raster image: waits until the GPU finished it.</summary>
-    public SKImage? ReadSync()
+    public override SKImage? ReadSync()
     {
         var surface = Surface(Current);
         return surface == null ? null : _readback.ReadSync(surface, Size);
     }
 
     /// <summary>Starts copying the current frame to the CPU; returns the newest copy finished so far (null before the first).</summary>
-    public SKImage? ReadAsync()
+    public override SKImage? ReadAsync()
     {
         if (Current < 0)
             return _readback.Latest;

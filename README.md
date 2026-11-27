@@ -70,17 +70,25 @@ Behaviour, as on Windows:
 ## Renderer (OffScreen Cross-Platform)
 
 Draws a Layer into an image without a window: Layer, Width, Height, Color, Clear, Space, Mouse, Keyboard, Enabled →
-Result, as VL.Skia's Renderer (OffScreen). On macOS it draws with Metal on the GPU context the app's Renderer
-(Cross-Platform) windows share: Result is a GPU image, and drawing it in such a window copies nothing. It stays valid
-until two frames later (a ring of two textures, so a layer may draw the previous Result: feedback). A frame allocates
-nothing.
+Result, as VL.Skia's Renderer (OffScreen). On the GPU on macOS (Metal, on the GPU context the app's Renderer
+(Cross-Platform) windows share) and on Windows (ANGLE on Direct3D 11, on VL.Skia's own render context of the app, the
+one its Renderer and Renderer (OffScreen) use): Result is a GPU image, and drawing it in a renderer of the app copies
+nothing. It stays valid until two frames later (a ring of two textures, so a layer may draw the previous Result:
+feedback). A frame allocates nothing (VL.Skia's own Renderer (OffScreen) makes a new image per frame).
 
 Readback (optional pin) gives Raster Image, a CPU copy for nodes that need pixels: Sync waits for the GPU each frame,
-Async hands out the newest frame the GPU has finished (one or two frames old) without waiting. Without Metal, on Linux
-and for now on Windows it draws on the CPU (`VL_SKIA_OFFSCREEN_CPU=1` forces that on a Mac).
+Async hands out the newest frame the GPU has finished (one or two frames old) without waiting (Metal: a blit into a
+shared buffer; Windows: glReadPixels into a pixel buffer with a fence). Without a GPU and on Linux for now it draws on
+the CPU (`VL_SKIA_OFFSCREEN_CPU=1` forces that).
 
-Apple M1, test scene (gradient, 400 circles, text): GPU about 0.6–0.9 ms per frame at 1920x1080, 1.3–1.5 ms at
-3840x2160; test host `--offscreen [PNG]` checks Result and the readbacks and measures it.
+Test scene (gradient, 400 circles, text), GPU time per frame:
+
+| | 1920x1080 | 3840x2160 |
+|---|---|---|
+| Apple M1 (Metal) | 0.6–0.9 ms | 1.3–1.5 ms |
+| RTX 4070 Ti SUPER (ANGLE, D3D11) | 0.3–0.5 ms | 1.3–1.6 ms (2.2 ms waiting for one frame) |
+
+Test host `--offscreen [PNG]` checks Result and the readbacks and measures it (on Windows without a window).
 
 ## Layout
 
@@ -121,7 +129,7 @@ the wheel, type text; the last notifications are listed. Options:
 | `--selftest` | posts synthetic AppKit mouse, key and scroll events and checks what the layer gets (exit code 1 on failure) |
 | `--lifecycle` | SetClientBounds, full screen on and off, then the close button: the app must end by itself |
 | `--modal simulated` | a deferred mouse-down runs a tracking loop like AppKit's live resize (2 s of synthetic drags, the window grows): frames must keep running (`resize`, `move`: the same on the real corner and title bar, but synthetic events do not start AppKit's resize or move) |
-| `--offscreen [PNG]` | Renderer (OffScreen Cross-Platform): Result in the window, sync/async readback pixel checks, 0 allocations, GPU time at 1080p and 4K |
+| `--offscreen [PNG]` | Renderer (OffScreen Cross-Platform): Result in the window, sync/async readback pixel checks, 0 allocations, GPU time at 1080p and 4K (Windows: the off-screen renderer alone, no window) |
 | `--deactivate N` | the app becomes inactive after N s (the window stays visible) |
 | `--empty` | draws nothing and logs the renderer's managed allocations per frame |
 | `--screenshot PATH` | after 2 s: `screencapture` of the window (needs Screen Recording permission) and the drawable read back to `PATH-drawable.png` |
@@ -153,8 +161,7 @@ mainloop stands still, a resize redraws the last layer).
   longer than 300 ms"). So the first window of an app draws typical primitives off-screen before it appears (shader
   warm-up, `VL_SKIA_WARMUP=0` turns it off): about 50 ms with a warm Metal cache, about 3–4 s once per machine with an
   empty one (Apple M1). First visible frame on the M1: 10–50 ms → 4–5 ms (warm cache), 840 ms → 40 ms (empty cache).
-- Renderer (OffScreen Cross-Platform) on Windows draws on the CPU for now (TODO: wrap VL.Skia's Renderer (OffScreen));
-  several screens for Bounds (a rectangle off all screens), Always On Top,
+- Several screens for Bounds (a rectangle off all screens), Always On Top,
   Commands: later steps of the plan.
 
 ## Edit the help patch in vvvv (Windows)

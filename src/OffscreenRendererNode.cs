@@ -25,12 +25,13 @@ public enum OffScreenReadback
 }
 
 /// <summary>
-/// Renders a Layer into an image without a window, on the GPU (Metal on macOS, the GPU context the app's
-/// Renderer (Cross-Platform) windows share). The cross-platform counterpart of VL.Skia's Renderer (OffScreen): same
-/// Clear, Color and Space as Renderer (Cross-Platform), Mouse and Keyboard go into the layer. Result stays on the GPU:
-/// drawing it in Renderer (Cross-Platform) copies nothing. Raster Image (Readback) is a CPU copy, for nodes that need
-/// pixels (saving, video, VL.Skia nodes that read images). Without a Metal device, and for now on Windows and Linux, it
-/// draws on the CPU.
+/// Renders a Layer into an image without a window, on the GPU: Metal on macOS (the GPU context the app's
+/// Renderer (Cross-Platform) windows share), ANGLE on Windows (VL.Skia's own render context, the one of its Renderer,
+/// Renderer (OffScreen) and the Windows Renderer (Cross-Platform)). The cross-platform counterpart of VL.Skia's
+/// Renderer (OffScreen): same Clear, Color and Space as Renderer (Cross-Platform), Mouse and Keyboard go into the layer.
+/// Result stays on the GPU: drawing it in a renderer of the app copies nothing. Raster Image (Readback) is a CPU copy,
+/// for nodes that need pixels (saving, video, nodes that read images). Without a GPU, and for now on Linux, it draws on
+/// the CPU.
 /// </summary>
 [ProcessNode(Name = "Renderer (OffScreen Cross-Platform)")]
 public sealed class OffscreenRendererNode : IDisposable
@@ -58,7 +59,9 @@ public sealed class OffscreenRendererNode : IDisposable
 
     static OffscreenTarget CreateTarget(AppHost app, ILogger logger)
     {
-        if (OperatingSystem.IsMacOS() && Environment.GetEnvironmentVariable("VL_SKIA_OFFSCREEN_CPU") != "1")
+        if (Environment.GetEnvironmentVariable("VL_SKIA_OFFSCREEN_CPU") == "1")
+            return new RasterTarget();
+        if (OperatingSystem.IsMacOS())
         {
             try
             {
@@ -69,11 +72,25 @@ public sealed class OffscreenRendererNode : IDisposable
                 logger.LogWarning(e, "Renderer (OffScreen Cross-Platform): no Metal ({Reason}), drawing on the CPU", e.Message);
             }
         }
-        // TODO Windows: wrap VL.Skia's own Renderer (OffScreen) (ANGLE, its GRContext), as WindowsRenderer wraps its window
+        else if (OperatingSystem.IsWindows())
+        {
+            try
+            {
+                return CreateAngleTarget(app);
+            }
+            catch (Exception e)
+            {
+                logger.LogWarning(e, "Renderer (OffScreen Cross-Platform): no ANGLE ({Reason}), drawing on the CPU", e.Message);
+            }
+        }
         return new RasterTarget();
     }
 
-    /// <summary>"Metal on Apple M1" or "CPU (raster)".</summary>
+    // Own method: VL.Core.Skia's EGL types are only touched on Windows
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    static OffscreenTarget CreateAngleTarget(AppHost app) => Windows.AngleTarget.ForApp(app);
+
+    /// <summary>"Metal on Apple M1", "ANGLE (NVIDIA, ...)" or "CPU (raster)".</summary>
     public string Backend => _target.Description;
 
     /// <summary>Test hook: the GRContext of Result (null on the CPU).</summary>
@@ -91,7 +108,7 @@ public sealed class OffscreenRendererNode : IDisposable
     /// <param name="readback">Raster Image: off, this frame (waits for the GPU) or the newest finished one (no waiting).</param>
     /// <param name="rasterImage">A CPU copy of the image (Readback), null when off.</param>
     /// <param name="renderTime">Time to draw the layer in µs (CPU).</param>
-    /// <returns>The image, on the GPU (texture of the app's Metal context) or on the CPU. Valid until two frames later:
+    /// <returns>The image, on the GPU (a texture of the app's Metal or ANGLE context) or on the CPU. Valid until two frames later:
     /// the renderer draws into a ring of two.</returns>
     public SKImage? Update(
         ILayer? input,
@@ -120,54 +137,66 @@ public sealed class OffscreenRendererNode : IDisposable
             return _result;
 
         var size = new Int2(Math.Clamp(width, 1, 16384), Math.Clamp(height, 1, 16384));
+        if (_target is Windows.AngleTarget angle)
+        {
+            using var current = angle.MakeCurrent();
+            return Render(input, size, color, clear, space, readback, out rasterImage, out renderTime);
+        }
         var pool = OperatingSystem.IsMacOS() ? objc_autoreleasePoolPush() : IntPtr.Zero;
         try
         {
-            var surface = _target.Begin(size);
-            if (surface == null)
-                return _result = null;
-            _stopwatch.StartRender();
-            var canvas = surface.Canvas;
-            var saveCount = canvas.Save();
-            try
-            {
-                canvas.ResetMatrix();
-                if (clear)
-                    canvas.Clear(ToSKColor(color));
-                if (input != null)
-                {
-                    ref readonly var entry = ref _callerInfos.Get(surface, size, 1, space, _target.Context!, _spaceLayer);
-                    canvas.SetMatrix(entry.Spaced.Transformation);
-                    input.Render(entry.Spaced);
-                }
-            }
-            catch (Exception e)
-            {
-                RuntimeGraph.ReportException(e, _appHost);
-            }
-            finally
-            {
-                canvas.RestoreToCount(saveCount);
-            }
-            _result = _target.End();
-            _stopwatch.EndRender();
-            renderTime = _stopwatch.RenderTime;
-
-            _raster = readback switch
-            {
-                OffScreenReadback.Off => null,
-                _ when _target is not MetalTarget => _result, // already on the CPU
-                OffScreenReadback.Sync => ((MetalTarget)_target).ReadSync(),
-                _ => ((MetalTarget)_target).ReadAsync(),
-            };
-            rasterImage = _raster;
-            return _result;
+            return Render(input, size, color, clear, space, readback, out rasterImage, out renderTime);
         }
         finally
         {
             if (pool != IntPtr.Zero)
                 objc_autoreleasePoolPop(pool);
         }
+    }
+
+    SKImage? Render(ILayer? input, Int2 size, Color4 color, bool clear, CommonSpace space, OffScreenReadback readback,
+        out SKImage? rasterImage, out float renderTime)
+    {
+        renderTime = 0;
+        rasterImage = _raster;
+        var surface = _target.Begin(size);
+        if (surface == null)
+            return _result = null;
+        _stopwatch.StartRender();
+        var canvas = surface.Canvas;
+        var saveCount = canvas.Save();
+        try
+        {
+            canvas.ResetMatrix();
+            if (clear)
+                canvas.Clear(ToSKColor(color));
+            if (input != null)
+            {
+                ref readonly var entry = ref _callerInfos.Get(surface, size, 1, space, _target.Context!, _spaceLayer);
+                canvas.SetMatrix(entry.Spaced.Transformation);
+                input.Render(entry.Spaced);
+            }
+        }
+        catch (Exception e)
+        {
+            RuntimeGraph.ReportException(e, _appHost);
+        }
+        finally
+        {
+            canvas.RestoreToCount(saveCount);
+        }
+        _result = _target.End();
+        _stopwatch.EndRender();
+        renderTime = _stopwatch.RenderTime;
+
+        _raster = readback switch
+        {
+            OffScreenReadback.Off => null,
+            OffScreenReadback.Sync => _target.ReadSync(),
+            _ => _target.ReadAsync(),
+        };
+        rasterImage = _raster;
+        return _result;
     }
 
     IMouse? Mouse
