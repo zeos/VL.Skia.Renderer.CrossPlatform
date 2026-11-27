@@ -46,7 +46,18 @@ internal sealed class MetalContext
     public static Handle Acquire(object app)
     {
         if (!s_byApp.TryGetValue(app, out var context))
-            s_byApp[app] = context = new MetalContext(app);
+        {
+            // Metal, Skia and the shader warm-up autorelease objects: callers need not have a pool
+            var pool = objc_autoreleasePoolPush();
+            try
+            {
+                s_byApp[app] = context = new MetalContext(app);
+            }
+            finally
+            {
+                objc_autoreleasePoolPop(pool);
+            }
+        }
         context._refCount++;
         return new Handle(context);
     }

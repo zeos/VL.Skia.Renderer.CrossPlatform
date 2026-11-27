@@ -48,8 +48,14 @@ public class OffscreenTargetTests
             target.Begin(new Int2(100, 50));
             Assert.Equal(new Int2(100, 50), target.Size);
             // the image of two frames ago is still valid after the size change (freed two frames later)
-            if (target is RasterTarget) // (MetalTarget frees its old ring at once: Mac to-do)
-                Assert.Equal(SKColors.Blue, Pixel(image, 10, 10, target.Context));
+            Assert.Equal(SKColors.Blue, Pixel(image, 10, 10, target.Context));
+            target.End();
+            target.Begin(new Int2(100, 50));
+            target.End();
+            Assert.NotEqual(IntPtr.Zero, image.Handle);
+            target.Begin(new Int2(100, 50));
+            target.End();
+            Assert.Equal(IntPtr.Zero, image.Handle);
         }
     }
 
@@ -104,5 +110,73 @@ public class OffscreenTargetTests
         Assert.NotNull(copy);
         Assert.False(copy!.IsTextureBacked);
         Assert.Contains(Pixel(copy, 5, 5, null), colors);
+    }
+
+    [Fact]
+    public void MetalRasterImagesStayValidForTwoFrames()
+    {
+        if (!OperatingSystem.IsMacOS())
+            return;
+        using var target = new MetalTarget(s_app);
+        SKImage Frame(SKColor color, Int2 size, bool sync)
+        {
+            target.Begin(size)!.Canvas.Clear(color);
+            target.End();
+            return (sync ? target.ReadSync() : target.ReadAsync())!;
+        }
+        var red = Frame(SKColors.Red, new Int2(16, 16), sync: true);
+        var green = Frame(SKColors.Green, new Int2(16, 16), sync: true);
+        Assert.Equal(SKColors.Red, Pixel(red, 1, 1, null)); // held for a frame (S+H, FrameDelay): still intact
+        Assert.Equal(SKColors.Green, Pixel(green, 1, 1, null));
+        Frame(SKColors.Blue, new Int2(16, 16), sync: true);
+        Assert.Equal(SKColors.Green, Pixel(green, 1, 1, null));
+        Assert.Equal(IntPtr.Zero, red.Handle); // two frames later it goes
+
+        // Across a size change too
+        var before = Frame(SKColors.Yellow, new Int2(16, 16), sync: true);
+        Frame(SKColors.Blue, new Int2(32, 8), sync: true);
+        Assert.Equal(SKColors.Yellow, Pixel(before, 1, 1, null));
+
+        // Sync then async: never an older frame than the last sync one
+        var last = Frame(SKColors.Cyan, new Int2(32, 8), sync: true);
+        SKImage? copy = null;
+        for (int i = 0; i < 200; i++)
+        {
+            copy = Frame(SKColors.Magenta, new Int2(32, 8), sync: false);
+            Assert.Contains(Pixel(copy, 1, 1, null), new[] { SKColors.Cyan, SKColors.Magenta });
+            if (Pixel(copy, 1, 1, null) == SKColors.Magenta)
+                break;
+            Thread.Sleep(2);
+        }
+        Assert.Equal(SKColors.Magenta, Pixel(copy!, 1, 1, null));
+        GC.KeepAlive(last);
+
+        // An async copy (memory of a Metal buffer) held across a size change stays intact
+        Frame(SKColors.White, new Int2(20, 20), sync: false);
+        Assert.Equal(SKColors.Magenta, Pixel(copy!, 1, 1, null));
+    }
+
+    [Fact]
+    public void CreatingAMetalContextLeavesNothingInTheCallersAutoreleasePool()
+    {
+        if (!OperatingSystem.IsMacOS())
+            return;
+        MacApplication.LoadFrameworks();
+        // A pool token is the address of its boundary in the pool page: the distance between two tokens is 8 bytes per
+        // object autoreleased in between, plus the boundary. A new page between them breaks this (rare): a few tries
+        long least = long.MaxValue;
+        for (int i = 0; i < 3 && least != IntPtr.Size; i++)
+        {
+            var outer = ObjC.objc_autoreleasePoolPush();
+            var t1 = ObjC.objc_autoreleasePoolPush();
+            var target = new MetalTarget(new object()); // a context of its own, created here
+            var t2 = ObjC.objc_autoreleasePoolPush();
+            ObjC.objc_autoreleasePoolPop(outer);
+            target.Dispose();
+            var distance = (long)t2 - (long)t1;
+            if (distance > 0)
+                least = Math.Min(least, distance);
+        }
+        Assert.Equal(IntPtr.Size, least);
     }
 }

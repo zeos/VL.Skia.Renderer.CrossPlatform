@@ -29,10 +29,11 @@ internal sealed class MetalTarget : OffscreenTarget
     readonly GRBackendTexture?[] _backendTextures = new GRBackendTexture?[RingSize];
     readonly SKSurface?[] _surfaces = new SKSurface?[RingSize];
     readonly SKImage?[] _images = new SKImage?[RingSize];
-    readonly Readback _readback = new();
+    readonly Readback _readback;
 
     public MetalTarget(object app)
     {
+        _readback = new Readback(FreeLater);
         _gpu = MetalContext.Acquire(app);
         Description = $"Metal on {_gpu.Context.DeviceName}";
     }
@@ -104,6 +105,33 @@ internal sealed class MetalTarget : OffscreenTarget
         }
     }
 
+    /// <summary>The ring of the old size: its images may still be drawn for a frame, so it goes two frames later.</summary>
+    protected override void Retire()
+    {
+        if (_textures[0] == IntPtr.Zero && _surfaces[0] == null)
+            return;
+        var textures = (IntPtr[])_textures.Clone();
+        var skia = new IDisposable?[RingSize * 3];
+        for (int i = 0; i < RingSize; i++)
+            (skia[i * 3], skia[i * 3 + 1], skia[i * 3 + 2]) = (_images[i], _surfaces[i], _backendTextures[i]);
+        Array.Clear(_images);
+        Array.Clear(_surfaces);
+        Array.Clear(_backendTextures);
+        Array.Clear(_textures);
+        var gr = Gpu.GRContext;
+        FreeLater(_ =>
+        {
+            // Skia's work on the old textures (submitted two frames ago) must be done before they go
+            gr.Flush();
+            gr.Submit(synchronous: true);
+            foreach (var d in skia)
+                d?.Dispose();
+            foreach (var t in textures)
+                if (t != IntPtr.Zero)
+                    V(t, Sel.Release);
+        });
+    }
+
     protected override void Release()
     {
         if (_textures[0] == IntPtr.Zero && _surfaces[0] == null)
@@ -132,18 +160,20 @@ internal sealed class MetalTarget : OffscreenTarget
 
     /// <summary>
     /// CPU copies of frames. Raster images must not change once made (Skia caches GPU uploads by image id), so each
-    /// readback makes a new SKImage over pixel memory of a ring of three: the image handed out last is never written to.
+    /// readback makes a new SKImage over pixel memory of a ring of four: the last two images handed out stay valid and
+    /// their memory is never written to (a patch may hold an image for a frame), also across a size change.
     /// </summary>
-    sealed class Readback : IDisposable
+    sealed class Readback(Action<Action<bool>> freeLater) : IDisposable
     {
-        const int Slots = 3;
+        const int Slots = 4;
         readonly IntPtr[] _buffers = new IntPtr[Slots];        // async: shared MTLBuffers
         readonly IntPtr[] _commands = new IntPtr[Slots];       // async: the copy's command buffer, retained, until done
-        readonly long[] _order = new long[Slots];              // async: frame number of the copy in a slot
+        readonly long[] _order = new long[Slots];              // frame number of the copy in a slot
         readonly SKBitmap?[] _bitmaps = new SKBitmap?[Slots];  // sync: pixel memory
         Int2 _size;
-        int _latestSlot = -1, _next;
+        int _latestSlot = -1, _previousSlot = -1, _next;
         long _frame;
+        SKImage? _previous;
 
         public SKImage? Latest { get; private set; }
 
@@ -154,6 +184,7 @@ internal sealed class MetalTarget : OffscreenTarget
             var bitmap = _bitmaps[slot]!;
             if (!surface.ReadPixels(bitmap.Info, bitmap.GetPixels(), bitmap.RowBytes, 0, 0))
                 return Latest;
+            _order[slot] = ++_frame; // newer than any async copy still in flight
             return Publish(slot, bitmap.GetPixels());
         }
 
@@ -181,12 +212,12 @@ internal sealed class MetalTarget : OffscreenTarget
             if (newest >= 0 && (_latestSlot < 0 || _order[newest] > _order[_latestSlot] || Latest == null))
                 Publish(newest, P(_buffers[newest], Sel.Contents));
 
-            // A free slot for this frame's copy (not the one shown, not one the GPU still writes): none, skip this frame
+            // A free slot for this frame's copy (not one handed out, not one the GPU still writes): none, skip this frame
             var slot = -1;
             for (int k = 0; k < Slots; k++)
             {
                 var i = (_next + k) % Slots;
-                if (i != _latestSlot && _commands[i] == IntPtr.Zero)
+                if (i != _latestSlot && i != _previousSlot && _commands[i] == IntPtr.Zero)
                 {
                     slot = i;
                     break;
@@ -206,9 +237,17 @@ internal sealed class MetalTarget : OffscreenTarget
             return Latest;
         }
 
+        // A slot for a sync copy: not one of the two images handed out (an async copy in flight there is dropped)
         int NextSlot()
         {
-            var slot = _next == _latestSlot ? (_next + 1) % Slots : _next;
+            var slot = _next;
+            while (slot == _latestSlot || slot == _previousSlot)
+                slot = (slot + 1) % Slots;
+            if (_commands[slot] != IntPtr.Zero)
+            {
+                V(_commands[slot], Sel.Release);
+                _commands[slot] = IntPtr.Zero;
+            }
             _next = (slot + 1) % Slots;
             return slot;
         }
@@ -216,7 +255,8 @@ internal sealed class MetalTarget : OffscreenTarget
         SKImage? Publish(int slot, IntPtr pixels)
         {
             var info = new SKImageInfo(_size.X, _size.Y, SKColorType.Bgra8888, SKAlphaType.Premul);
-            Latest?.Dispose();
+            _previous?.Dispose();
+            (_previous, _previousSlot) = (Latest, _latestSlot);
             Latest = SKImage.FromPixels(info, pixels, info.RowBytes);
             _latestSlot = slot;
             return Latest;
@@ -226,6 +266,22 @@ internal sealed class MetalTarget : OffscreenTarget
         {
             if (size != _size)
             {
+                // The images handed out and their memory (bitmaps, Metal buffers) stay valid two more frames
+                if (Latest != null || _previous != null)
+                {
+                    var (latest, previous, bitmaps, buffers, commands) = (Latest, _previous, (SKBitmap?[])_bitmaps.Clone(),
+                        (IntPtr[])_buffers.Clone(), (IntPtr[])_commands.Clone());
+                    (Latest, _previous) = (null, null);
+                    Array.Clear(_bitmaps);
+                    Array.Clear(_buffers);
+                    Array.Clear(_commands);
+                    freeLater(_ =>
+                    {
+                        latest?.Dispose();
+                        previous?.Dispose();
+                        Free(bitmaps, buffers, commands);
+                    });
+                }
                 Clear();
                 _size = size;
             }
@@ -234,23 +290,29 @@ internal sealed class MetalTarget : OffscreenTarget
                     _bitmaps[i] = new SKBitmap(new SKImageInfo(size.X, size.Y, SKColorType.Bgra8888, SKAlphaType.Premul));
         }
 
+        static void Free(SKBitmap?[] bitmaps, IntPtr[] buffers, IntPtr[] commands)
+        {
+            for (int i = 0; i < Slots; i++)
+            {
+                if (commands[i] != IntPtr.Zero)
+                {
+                    V(commands[i], Sel.WaitUntilCompleted); // the GPU may still write into the buffer
+                    V(commands[i], Sel.Release);
+                }
+                if (buffers[i] != IntPtr.Zero)
+                    V(buffers[i], Sel.Release);
+                bitmaps[i]?.Dispose();
+                (commands[i], buffers[i], bitmaps[i]) = (IntPtr.Zero, IntPtr.Zero, null);
+            }
+        }
+
         public void Clear()
         {
             Latest?.Dispose();
-            Latest = null;
-            _latestSlot = -1;
-            for (int i = 0; i < Slots; i++)
-            {
-                if (_commands[i] != IntPtr.Zero)
-                {
-                    V(_commands[i], Sel.WaitUntilCompleted); // the GPU may still write into the buffer
-                    V(_commands[i], Sel.Release);
-                }
-                if (_buffers[i] != IntPtr.Zero)
-                    V(_buffers[i], Sel.Release);
-                _bitmaps[i]?.Dispose();
-                (_commands[i], _buffers[i], _bitmaps[i]) = (IntPtr.Zero, IntPtr.Zero, null);
-            }
+            _previous?.Dispose();
+            (Latest, _previous) = (null, null);
+            (_latestSlot, _previousSlot) = (-1, -1);
+            Free(_bitmaps, _buffers, _commands);
             _size = default;
         }
 
