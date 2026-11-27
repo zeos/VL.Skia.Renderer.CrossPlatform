@@ -186,6 +186,9 @@ Next steps, in order:
    the window's Mouse goes into the off-screen layer in window pixels, which only fits when Result is drawn 1:1 at the
    window's top left (as in VL.Skia's Renderer (OffScreen)). Idea: a way to say where Result is drawn (a rectangle or
    transformation), and the node maps positions into image pixels (and drops events outside, optional).
+11. TODO (the author, 2026-11-27): Raspberry Pi 5 (linux-arm64) when the Pi is at hand: the export with --rid linux-arm64
+   (libSDL3.so for arm64 is in runtimes/), with a desktop and without one (KMS/DRM), frame pacing measured there with
+   VL_SKIA_FRAME_LOG (the first real Linux hardware: tune the blocking swap, item 7).
 
 Touch and cancelled contacts (vvvv/VL.StandardLibs#728, "TouchNotificationKind - missing TouchCancel", open): VL has
 only TouchDown/Up/Move, and VL.Skia's WinForms TouchMessageProcessor and VL.Stride drop contacts the OS cancels
