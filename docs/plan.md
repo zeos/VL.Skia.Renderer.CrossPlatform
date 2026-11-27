@@ -88,6 +88,12 @@ Measured:
 11. vvvv: a branch for exporting VL.Skia on macOS/Linux is under way (forum.vvvv.org/t/25316); when it lands, check what
     it covers and drop the WinForms stand-in.
 12. Cross-platform video is a separate package (FFmpeg for playback, AVFoundation for macOS cameras).
+13. [integration] VL.Avalonia in Renderer (Cross-Platform) on all three systems, GPU accelerated: AvaloniaLayer is a
+    VL.Skia layer, so it should draw and get input as in VL.Skia's Renderer. Windows first (VL.Skia's render context,
+    ANGLE); macOS (Metal) and Linux (GLES) through the vector path of the WebRenderer spike (Avalonia records into our
+    GPU surface's canvas, VL.Avalonia-spike branch wip/webrenderer-vector), since VL.Avalonia's own GPU path expects
+    VL.Skia's GL context. Check: Avalonia and HarfBuzzSharp natives in osx-arm64 and linux-x64 exports; one
+    AvaloniaLayer per window. Not tried yet (the author, 2026-11-27); the Avalonia work waits for upstream changes.
 
 ## History
 
