@@ -10,7 +10,7 @@
       </p:NodeReference>
       <Patch Id="Xg8NvD5tLq3WzM7cRb2KsH">
         <Canvas Id="Yh2PkT9wMs6RxB4nLd8CzQ" CanvasType="Group">
-          <Node Bounds="1397,1089,105,19" Id="BfI7MLXWvC2M0ZKmc2tc52">
+          <Node Bounds="297,839,105,19" Id="BfI7MLXWvC2M0ZKmc2tc52">
             <p:NodeReference LastCategoryFullName="Graphics.Skia3d.Transform" LastDependency="VL.Skia3d.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="Camera (Orbit)" />
@@ -28,7 +28,7 @@
             <Pin Id="HfGl1RvdZdyOi5NHTDJ9mG" Name="Output" Kind="OutputPin" />
             <Pin Id="IbTjIoGSwZnL8iYpYbqBa1" Name="Idle" Kind="OutputPin" />
           </Node>
-          <Node Bounds="1241,496,145,19" Id="Ot5xv36tBTYOaTzMZTszj7">
+          <Node Bounds="141,246,145,19" Id="Ot5xv36tBTYOaTzMZTszj7">
             <p:NodeReference LastCategoryFullName="Graphics.Skia3d.Layers" LastDependency="VL.Skia3d.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="AxisAndGrid" />
@@ -45,7 +45,7 @@
             <Pin Id="ObDvqbzT02pOOeY0zHGb5P" Name="Enabled" Kind="InputPin" />
             <Pin Id="FapsvKiQdTcPrEBIQmgnyR" Name="Output" Kind="OutputPin" />
           </Node>
-          <Node Bounds="1427,366,85,19" Id="RT1OUjToo6GN5YbmeuUGtG">
+          <Node Bounds="327,116,85,19" Id="RT1OUjToo6GN5YbmeuUGtG">
             <p:NodeReference LastCategoryFullName="Collections.Spread" LastDependency="VL.Collections.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="RandomSpread (3d)" />
@@ -61,7 +61,7 @@
             </Pin>
             <Pin Id="IAcjeMIZHUdOUlV1l7ReSN" Name="Output" Kind="OutputPin" />
           </Node>
-          <Node Bounds="1398,1045,428,19" Id="Tl1jlRFV6AeLTcNnGCHjUp">
+          <Node Bounds="298,795,428,19" Id="Tl1jlRFV6AeLTcNnGCHjUp">
             <p:NodeReference LastCategoryFullName="Graphics.Skia3d" LastDependency="VL.Skia3d.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessNode" Name="Group" />
@@ -82,7 +82,7 @@
             <Pin Id="O2ntdhKhv7JNFuTNibLWip" Name="Enabled" Kind="InputPin" />
             <Pin Id="KaD5p5oZOf1L6Z2VObsB2V" Name="Output" Kind="OutputPin" />
           </Node>
-          <Node Bounds="1991,504,65,19" Id="FKTPbqilqsGPb7hRZbNnsI">
+          <Node Bounds="891,254,65,19" Id="FKTPbqilqsGPb7hRZbNnsI">
             <p:NodeReference LastCategoryFullName="Graphics.Skia3d.Layers" LastDependency="VL.Skia3d.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessNode" Name="Axis" />
@@ -101,7 +101,7 @@
             <Pin Id="NnEg2kb1lbfNIFrJ89Wb2I" Name="Enabled" Kind="InputPin" />
             <Pin Id="VHer84KCFZUMvl0YWLYDHs" Name="Output" Kind="StateOutputPin" />
           </Node>
-          <Node Bounds="2102,504,105,19" Id="KUICAVMMTuZNPkKOXxXCZP">
+          <Node Bounds="1002,254,105,19" Id="KUICAVMMTuZNPkKOXxXCZP">
             <p:NodeReference LastCategoryFullName="Graphics.Skia3d.Layers" LastDependency="VL.Skia3d.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessNode" Name="Grid" />
@@ -127,7 +127,7 @@
             <Pin Id="JLHPDOpSmuQOYOxdn5Tf9U" Name="Enabled" Kind="InputPin" />
             <Pin Id="HgnH7USww6ZPRDvq1Q5mCN" Name="Output" Kind="StateOutputPin" />
           </Node>
-          <Pad Id="ShsbnrHMaUXOe1hSVQ0UNq" Comment="Center" Bounds="1342,290,35,43" ShowValueBox="true" isIOBox="true" Value="-2.68, 1.22, 0">
+          <Pad Id="ShsbnrHMaUXOe1hSVQ0UNq" Comment="Center" Bounds="242,40,35,43" ShowValueBox="true" isIOBox="true" Value="-2.68, 1.22, 0">
             <p:TypeAnnotation LastCategoryFullName="3D" LastDependency="CoreLibBasics.vl">
               <Choice Kind="TypeFlag" Name="Vector3" />
             </p:TypeAnnotation>
@@ -135,12 +135,12 @@
               <p:precision p:Type="Int32">0</p:precision>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="KLtQ66goyB8LUs25poPRLw" Comment="Count" Bounds="1510,325,35,15" ShowValueBox="true" isIOBox="true" Value="17">
+          <Pad Id="KLtQ66goyB8LUs25poPRLw" Comment="Count" Bounds="410,75,35,15" ShowValueBox="true" isIOBox="true" Value="17">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="CoreLibBasics.vl">
               <Choice Kind="TypeFlag" Name="Integer32" />
             </p:TypeAnnotation>
           </Pad>
-          <Pad Id="Aw5ij33vhs8O18NEGxOdwh" Comment="Size" Bounds="1455,294,35,43" ShowValueBox="true" isIOBox="true" Value="1.78, 1.78, 1.78">
+          <Pad Id="Aw5ij33vhs8O18NEGxOdwh" Comment="Size" Bounds="355,44,35,43" ShowValueBox="true" isIOBox="true" Value="1.78, 1.78, 1.78">
             <p:TypeAnnotation LastCategoryFullName="3D" LastDependency="CoreLibBasics.vl">
               <Choice Kind="TypeFlag" Name="Vector3" />
             </p:TypeAnnotation>
@@ -148,7 +148,7 @@
               <p:precision p:Type="Int32">0</p:precision>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="GSHaRmccx6SQWuj7BG38iX" Comment="Point A" Bounds="1665,417,35,43" ShowValueBox="true" isIOBox="true" Value="2.02, -1.23, 0">
+          <Pad Id="GSHaRmccx6SQWuj7BG38iX" Comment="Point A" Bounds="565,167,35,43" ShowValueBox="true" isIOBox="true" Value="2.02, -1.23, 0">
             <p:TypeAnnotation LastCategoryFullName="3D" LastDependency="CoreLibBasics.vl">
               <Choice Kind="TypeFlag" Name="Vector3" />
             </p:TypeAnnotation>
@@ -156,7 +156,7 @@
               <p:precision p:Type="Int32">0</p:precision>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="BxOsC5l1SYuMgzyN9TTRwO" Comment="Point B" Bounds="1768,417,35,43" ShowValueBox="true" isIOBox="true" Value="2.11, 2.68, 0">
+          <Pad Id="BxOsC5l1SYuMgzyN9TTRwO" Comment="Point B" Bounds="668,167,35,43" ShowValueBox="true" isIOBox="true" Value="2.11, 2.68, 0">
             <p:TypeAnnotation LastCategoryFullName="3D" LastDependency="CoreLibBasics.vl">
               <Choice Kind="TypeFlag" Name="Vector3" />
             </p:TypeAnnotation>
@@ -164,7 +164,7 @@
               <p:precision p:Type="Int32">0</p:precision>
             </p:ValueBoxSettings>
           </Pad>
-          <Node Bounds="1860,547,80,19" Id="MkHzmy6lhrhL1KVG1lPF6t">
+          <Node Bounds="760,297,80,19" Id="MkHzmy6lhrhL1KVG1lPF6t">
             <p:NodeReference LastCategoryFullName="Graphics.Skia3d.Transform" LastDependency="VL.Skia3d.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="TransformSRT" />
@@ -185,7 +185,7 @@
             <Pin Id="PUWF1ogV2NyPDBruUIfi45" Name="Translation" Kind="InputPin" />
             <Pin Id="OQ5to7qgj5rNmapmPsIN60" Name="Output" Kind="StateOutputPin" />
           </Node>
-          <Pad Id="UMhR5bs05o4LYBUW8Tit1z" Comment="Center" Bounds="1862,437,35,43" ShowValueBox="true" isIOBox="true" Value="1.42, 2.68, 1.99">
+          <Pad Id="UMhR5bs05o4LYBUW8Tit1z" Comment="Center" Bounds="762,187,35,43" ShowValueBox="true" isIOBox="true" Value="1.42, 2.68, 1.99">
             <p:TypeAnnotation LastCategoryFullName="3D" LastDependency="CoreLibBasics.vl">
               <Choice Kind="TypeFlag" Name="Vector3" />
             </p:TypeAnnotation>
@@ -193,7 +193,7 @@
               <p:precision p:Type="Int32">0</p:precision>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="NruN33afTQTN0ub1duSZD3" Comment="Position" Bounds="2006,419,35,43" ShowValueBox="true" isIOBox="true" Value="2.5, 0, -0.5">
+          <Pad Id="NruN33afTQTN0ub1duSZD3" Comment="Position" Bounds="906,169,35,43" ShowValueBox="true" isIOBox="true" Value="2.5, 0, -0.5">
             <p:TypeAnnotation LastCategoryFullName="3D" LastDependency="CoreLibBasics.vl">
               <Choice Kind="TypeFlag" Name="Vector3" />
             </p:TypeAnnotation>
@@ -201,7 +201,7 @@
               <p:precision p:Type="Int32">0</p:precision>
             </p:ValueBoxSettings>
           </Pad>
-          <Node Bounds="1428,497,85,19" Id="Ok7PJDaMkZIP09OFirR8aU">
+          <Node Bounds="328,247,85,19" Id="Ok7PJDaMkZIP09OFirR8aU">
             <p:NodeReference LastCategoryFullName="Graphics.Skia3d.Layers" LastDependency="VL.Skia3d.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="PolyLine" />
@@ -218,7 +218,7 @@
             <Pin Id="N6BZTtf47bFQOeXkeNQzou" Name="Enabled" Kind="InputPin" />
             <Pin Id="QliNaRVspgXQKWdoHGQLG8" Name="Output" Kind="StateOutputPin" />
           </Node>
-          <Node Bounds="1860,502,85,19" Id="S5jUeQBRwShOAn7vRwrRab">
+          <Node Bounds="760,252,85,19" Id="S5jUeQBRwShOAn7vRwrRab">
             <p:NodeReference LastCategoryFullName="Graphics.Skia3d.Layers" LastDependency="VL.Skia3d.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="Box" />
@@ -236,7 +236,7 @@
             <Pin Id="VA4I42fX55lOxMSeUClG6S" Name="Enabled" Kind="InputPin" />
             <Pin Id="NZetguDuzlMNeAyZnuNKhs" Name="Output" Kind="StateOutputPin" />
           </Node>
-          <Node Bounds="1672,502,85,19" Id="G6rcbLxAKfnNledtQOsXgJ">
+          <Node Bounds="572,252,85,19" Id="G6rcbLxAKfnNledtQOsXgJ">
             <p:NodeReference LastCategoryFullName="Graphics.Skia3d.Layers" LastDependency="VL.Skia3d.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="Line" />
@@ -253,7 +253,7 @@
             <Pin Id="FSQu6pTMdTDOUjTHVts4AY" Name="Enabled" Kind="InputPin" />
             <Pin Id="K9xdKYP2kB2OQ9kJ8zz7JB" Name="Output" Kind="StateOutputPin" />
           </Node>
-          <Node Bounds="1963,675,105,19" Id="QQ9PE1py4SvLqYNHTWyOKU">
+          <Node Bounds="863,425,105,19" Id="QQ9PE1py4SvLqYNHTWyOKU">
             <p:NodeReference LastCategoryFullName="Graphics.Skia3d.Layers" LastDependency="VL.Skia3d.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="Circle" />
@@ -275,7 +275,7 @@
             <Pin Id="AYzgA1cz2YfQEunegdZiBO" Name="Enabled" Kind="InputPin" />
             <Pin Id="SPN3ps51gCmPZOJkysvvJF" Name="Output" Kind="OutputPin" />
           </Node>
-          <Pad Id="M12SF43PfrqN8X8a0obtQh" Comment="Center" Bounds="1970,619,35,43" ShowValueBox="true" isIOBox="true" Value="-1.5, 0, 0">
+          <Pad Id="M12SF43PfrqN8X8a0obtQh" Comment="Center" Bounds="870,369,35,43" ShowValueBox="true" isIOBox="true" Value="-1.5, 0, 0">
             <p:TypeAnnotation LastCategoryFullName="3D" LastDependency="CoreLibBasics.vl">
               <Choice Kind="TypeFlag" Name="Vector3" />
             </p:TypeAnnotation>
@@ -283,7 +283,7 @@
               <p:precision p:Type="Int32">0</p:precision>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="E6cWe9g4XoUNtKhFN62K6g" Comment="Center" Bounds="2094,620,35,43" ShowValueBox="true" isIOBox="true" Value="0, 0, 2">
+          <Pad Id="E6cWe9g4XoUNtKhFN62K6g" Comment="Center" Bounds="994,370,35,43" ShowValueBox="true" isIOBox="true" Value="0, 0, 2">
             <p:TypeAnnotation LastCategoryFullName="3D" LastDependency="CoreLibBasics.vl">
               <Choice Kind="TypeFlag" Name="Vector3" />
             </p:TypeAnnotation>
@@ -291,7 +291,7 @@
               <p:precision p:Type="Int32">0</p:precision>
             </p:ValueBoxSettings>
           </Pad>
-          <Node Bounds="1545,501,85,19" Id="Q3hlrDwPU8KMBH9lL4IMIm">
+          <Node Bounds="445,251,85,19" Id="Q3hlrDwPU8KMBH9lL4IMIm">
             <p:NodeReference LastCategoryFullName="Graphics.Skia3d.Layers" LastDependency="VL.Skia3d.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="Points" />
@@ -312,7 +312,7 @@
             <Pin Id="QdxxMye8yeDMUXdVnjByfj" Name="Enabled" Kind="InputPin" />
             <Pin Id="EJTEwzDV62qLmwmX5K72Sd" Name="Output" Kind="StateOutputPin" />
           </Node>
-          <Node Bounds="2091,674,85,19" Id="LQ4iR03VkA2ORjQxraK01U">
+          <Node Bounds="991,424,85,19" Id="LQ4iR03VkA2ORjQxraK01U">
             <p:NodeReference LastCategoryFullName="Graphics.Skia3d.Layers" LastDependency="VL.Skia3d.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="Rectangle" />
@@ -333,7 +333,7 @@
             <Pin Id="P7PH4xdMBWePdVrnvl0HsV" Name="Enabled" Kind="InputPin" />
             <Pin Id="DaX63npfsM1OOq7KClsLb8" Name="Output" Kind="OutputPin" />
           </Node>
-          <Node Bounds="1998,966,85,19" Id="PhtQEJpKK50PeWncLDhuLB">
+          <Node Bounds="898,716,85,19" Id="PhtQEJpKK50PeWncLDhuLB">
             <p:NodeReference LastCategoryFullName="Graphics.Skia3d.Layers" LastDependency="VL.Skia3d.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="Box" />
@@ -347,12 +347,12 @@
             <Pin Id="FWZkp3BuI2YNhvHTkDY4nt" Name="Enabled" Kind="InputPin" />
             <Pin Id="CQtunXNIVvgLpjC9SJu54y" Name="Output" Kind="OutputPin" />
           </Node>
-          <Pad Id="GYdrVMJCipQN82SVUqOkyb" Comment="Color" Bounds="2039,948,136,15" ShowValueBox="true" isIOBox="true" Value="1, 0, 0, 1">
+          <Pad Id="GYdrVMJCipQN82SVUqOkyb" Comment="Color" Bounds="939,698,136,15" ShowValueBox="true" isIOBox="true" Value="1, 0, 0, 1">
             <p:TypeAnnotation LastCategoryFullName="Color" LastDependency="CoreLibBasics.vl">
               <Choice Kind="TypeFlag" Name="RGBA" />
             </p:TypeAnnotation>
           </Pad>
-          <Node Bounds="1998,1002,64,19" Id="Bhpq70fhVkPPTFUz4KJK0e">
+          <Node Bounds="898,752,64,19" Id="Bhpq70fhVkPPTFUz4KJK0e">
             <p:NodeReference LastCategoryFullName="Graphics.Skia3d.Transform" LastDependency="VL.Skia3d.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="Transform" />
@@ -365,7 +365,7 @@
             <Pin Id="Ojfp9z2fXp9MkdxWpwyqfd" Name="Transform" Kind="InputPin" />
             <Pin Id="EIdcvTYJ0LwNaxN9StZ4g4" Name="Output" Kind="StateOutputPin" />
           </Node>
-          <Node Bounds="2059,843,58,19" Id="Pf5GHLYzqFaOvci6kiAiE6">
+          <Node Bounds="959,593,58,19" Id="Pf5GHLYzqFaOvci6kiAiE6">
             <p:NodeReference LastCategoryFullName="3D.Transform" LastDependency="CoreLibBasics.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="OperationCallFlag" Name="Translate" />
@@ -377,7 +377,7 @@
             <Pin Id="GaJht18ll1hPQiDTHIrcfK" Name="Translation" Kind="InputPin" />
             <Pin Id="TgJVOTbcai0Ocln8rMMrBQ" Name="Output" Kind="OutputPin" />
           </Node>
-          <Node Bounds="2059,878,45,19" Id="QLhpEXJyKzfLPNaQSh4Rxx">
+          <Node Bounds="959,628,45,19" Id="QLhpEXJyKzfLPNaQSh4Rxx">
             <p:NodeReference LastCategoryFullName="3D.Transform" LastDependency="CoreLibBasics.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="OperationCallFlag" Name="Rotate" />
@@ -389,7 +389,7 @@
             <Pin Id="LbMiIqx2NIIQXoIKNZpPgF" Name="Rotation" Kind="InputPin" />
             <Pin Id="FPcKNN0emb2Nl3AOLV2wBf" Name="Output" Kind="OutputPin" />
           </Node>
-          <Pad Id="FqmRTI3PeOtNefiySB2omJ" Comment="Translation" Bounds="2226,769,35,43" ShowValueBox="true" isIOBox="true" Value="0, 1.28, 7.37">
+          <Pad Id="FqmRTI3PeOtNefiySB2omJ" Comment="Translation" Bounds="1126,519,35,43" ShowValueBox="true" isIOBox="true" Value="0, 1.28, 7.37">
             <p:TypeAnnotation LastCategoryFullName="3D" LastDependency="CoreLibBasics.vl">
               <Choice Kind="TypeFlag" Name="Vector3" />
             </p:TypeAnnotation>
@@ -397,7 +397,7 @@
               <p:precision p:Type="Int32">0</p:precision>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="IL9oYqMHyqIOM044dzmdxw" Comment="Rotation" Bounds="2208,848,35,43" ShowValueBox="true" isIOBox="true" Value="0, 0, 0">
+          <Pad Id="IL9oYqMHyqIOM044dzmdxw" Comment="Rotation" Bounds="1108,598,35,43" ShowValueBox="true" isIOBox="true" Value="0, 0, 0">
             <p:TypeAnnotation LastCategoryFullName="3D" LastDependency="CoreLibBasics.vl">
               <Choice Kind="TypeFlag" Name="Vector3" />
             </p:TypeAnnotation>
@@ -405,12 +405,12 @@
               <p:precision p:Type="Int32">0</p:precision>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="AJlfrTtBUmWOSDOo99jrwf" Comment="Initial Interest" Bounds="1468,1180,35,43" ShowValueBox="true" isIOBox="true" Value="0, 0, 0">
+          <Pad Id="AJlfrTtBUmWOSDOo99jrwf" Comment="Initial Interest" Bounds="368,930,35,43" ShowValueBox="true" isIOBox="true" Value="0, 0, 0">
             <p:TypeAnnotation LastCategoryFullName="3D" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="Vector3" />
             </p:TypeAnnotation>
           </Pad>
-          <Node Bounds="1397,1160,165,19" Id="Wc5RnK8pXzT2vLq7HdM4bF">
+          <Node Bounds="297,910,165,19" Id="Wc5RnK8pXzT2vLq7HdM4bF">
             <p:NodeReference LastCategoryFullName="Graphics.Skia" LastDependency="VL.Skia.CrossPlatform.dll">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="Renderer (Cross-Platform)" />
@@ -425,7 +425,7 @@
             <Pin Id="Sf9YmQ5xGz3WdR8nCh4TtH" Name="Background FPS" Kind="InputPin" />
             <Pin Id="Tg5ZnR2yHb8XfS4pDj9VvJ" Name="Info" Kind="OutputPin" />
           </Node>
-          <Pad Id="Mx2CqT6vNs9KwB4hRz7LdP" Bounds="1600,1100,260,60" ShowValueBox="true" isIOBox="true" Value="Skia3d scene in a native window: Renderer (Cross-Platform) from VL.Skia.CrossPlatform (macOS). Drag to orbit, wheel to zoom.">
+          <Pad Id="Mx2CqT6vNs9KwB4hRz7LdP" Bounds="500,850,260,60" ShowValueBox="true" isIOBox="true" Value="Skia3d scene in a native window: Renderer (Cross-Platform) from VL.Skia.CrossPlatform (macOS). Drag to orbit, wheel to zoom.">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -434,7 +434,7 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Node Bounds="1397,1115,105,19" Id="Gq4LmT8xRc2WvN6bKs9HdP">
+          <Node Bounds="297,865,105,19" Id="Gq4LmT8xRc2WvN6bKs9HdP">
             <p:NodeReference LastCategoryFullName="Graphics.Skia" LastDependency="VL.Skia.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <CategoryReference Kind="Category" Name="Skia" NeedsToBeDirectParent="true" />
@@ -448,7 +448,7 @@
             <Pin Id="Nx9TdK6qBs2RwM8gWz5PmC" Name="Enabled" Kind="InputPin" />
             <Pin Id="Pz3VfM9rCt5SxN2hYb8QnD" Name="Output" Kind="OutputPin" />
           </Node>
-          <Node Bounds="1530,1080,105,19" Id="Qb7WgN2sDv8TzP5jZc3RqF">
+          <Node Bounds="430,830,105,19" Id="Qb7WgN2sDv8TzP5jZc3RqF">
             <p:NodeReference LastCategoryFullName="Graphics.Skia.Layers" LastDependency="VL.Skia.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="PerfMeter" />
@@ -462,17 +462,35 @@
             <Pin Id="Yk2FqW4cMf9CjX7sJm3ZyN" Name="Enabled" Kind="InputPin" />
             <Pin Id="Zm6GrX9dNg3DkY5tKn8BzP" Name="Output" Kind="OutputPin" />
           </Node>
-          <Node Bounds="1660,1020,69,19" Id="Bn4HsY7fPh2FmZ9vLp6CbQ">
-            <p:NodeReference LastCategoryFullName="Control" LastDependency="VL.CoreLib.vl">
+          <Node Bounds="700,700,53,19" Id="Fc6KqP3wRn8TzV2mLx5HbD">
+            <p:NodeReference LastCategoryFullName="Reactive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
-              <Choice Kind="ProcessAppFlag" Name="FrameDelay" />
+              <Choice Kind="ProcessAppFlag" Name="Channel" />
             </p:NodeReference>
-            <Pin Id="Cp8JtZ3gQj6GnB2wMq9DcR" Name="Node Context" Kind="InputPin" IsHidden="true" />
-            <Pin Id="Dq3KvB8hRk9HpC5xNr2FdS" Name="Initial Value" Kind="InputPin" IsHidden="true" DefaultValue="Renderer Info" />
-            <Pin Id="Fr7LwC2jSm4JqD8yPs6GfT" Name="Value" Kind="InputPin" />
-            <Pin Id="Gs2MxD6kTn8KrF3zQt9HgV" Name="Value" Kind="OutputPin" />
+            <Pin Id="Gd2LrQ7xSp4VbW9nMy3JcF" Name="Node Context" Kind="InputPin" IsHidden="true" />
+            <Pin Id="Hf8MsR3yTq9WcX5pNz7KdG" Name="Initial Value" Kind="InputPin" IsHidden="true" DefaultValue="Renderer Info">
+              <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+                <Choice Kind="TypeFlag" Name="String" />
+              </p:TypeAnnotation>
+            </Pin>
+            <Pin Id="Jg3NtS8zVr2XdY6qPb4LfH" Name="Value" Kind="InputPin" />
+            <Pin Id="Kh7PvT4bWs6YfZ2rQc9MgJ" Name="Output" Kind="OutputPin" />
+            <Pin Id="Lj2QwV9cXt3ZgB7sRd5NhK" Name="Value" Kind="OutputPin" />
+            <Pin Id="Mk6RxW5dYv8BhC3tSf9PjL" Name="Author" Kind="InputPin" IsHidden="true" />
           </Node>
-          <Node Bounds="1660,990,55,19" Id="Ht6NzF9mVp3LsG7bRv2JhW">
+          <Node Bounds="560,770,55,26" Id="Nm3SyX9fZw4CjD8vTg2QkM">
+            <p:NodeReference LastCategoryFullName="Reactive.Channel" LastDependency="VL.CoreLib.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <CategoryReference Kind="MutableInterfaceType" Name="Channel" NeedsToBeDirectParent="true" />
+              <Choice Kind="OperationCallFlag" Name="SetValue" />
+            </p:NodeReference>
+            <Pin Id="Pn8TzY4gBx9DkF3wVh7RmN" Name="Input" Kind="StateInputPin" />
+            <Pin Id="Qp3VbZ8hCy5FmG7xWj2SnP" Name="Value" Kind="InputPin" />
+            <Pin Id="Rq7WcB3jDz9GnH4yXk6TpQ" Name="Author" Kind="InputPin" IsHidden="true" />
+            <Pin Id="Sr2XdC7kFb4HpJ8zYm3VqR" Name="Apply" Kind="InputPin" DefaultValue="True" />
+            <Pin Id="Ts6YfD2mGc8JqK3bZn7WrS" Name="Output" Kind="StateOutputPin" />
+          </Node>
+          <Node Bounds="560,740,55,19" Id="Ht6NzF9mVp3LsG7bRv2JhW">
             <p:NodeReference LastCategoryFullName="System.Conversion" LastDependency="VL.CoreLib.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="OperationCallFlag" Name="ToString" />
@@ -480,7 +498,7 @@
             <Pin Id="Jv9PbG4nWq7MtH2cSw5KjX" Name="Input" Kind="InputPin" />
             <Pin Id="Kw3QcH8pXr2NvJ6dTx9LkY" Name="Result" Kind="OutputPin" />
           </Node>
-          <Node Bounds="1660,1050,105,19" Id="Lx8RdJ2qYs6PwK9fVz3MmZ">
+          <Node Bounds="700,800,105,19" Id="Lx8RdJ2qYs6PwK9fVz3MmZ">
             <p:NodeReference LastCategoryFullName="Graphics.Skia.Layers" LastDependency="VL.Skia.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="Text" />
@@ -490,7 +508,7 @@
             <Pin Id="Pb3VhM8tCw9SzN4jYd6QrD" Name="Position" Kind="InputPin" DefaultValue="0, -0.55" />
             <Pin Id="Qc8WjN4vDx2TbP7kZf3RsF" Name="Output" Kind="OutputPin" />
           </Node>
-          <Pad Id="Rd4XkP9wFy6VcQ2mBg8StG" Bounds="1530,1020,240,50" ShowValueBox="true" isIOBox="true" Value="PerfMeter: VL.Skia's layer, as with VL.Skia's Renderer. Info: what Renderer (Cross-Platform) runs on (OS, Metal GPU, sizes, VSync, display Hz, Skia).">
+          <Pad Id="Rd4XkP9wFy6VcQ2mBg8StG" Bounds="430,770,240,50" ShowValueBox="true" isIOBox="true" Value="PerfMeter: VL.Skia's layer, as with VL.Skia's Renderer. Info (through a String Channel, set each frame): what Renderer (Cross-Platform) runs on (OS, Metal GPU, sizes, VSync, display Hz, Skia).">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -542,8 +560,9 @@
         <Link Id="Wj6CqT3bKd9ZhV5rGm8XxL" Ids="Qc8WjN4vDx2TbP7kZf3RsF,Lv2RbF7mXq9NsK5dTw3PhJ" />
         <Link Id="Xk9DrV8cLf2BjW6sHn4YyM" Ids="Pz3VfM9rCt5SxN2hYb8QnD,Dq4HsN9vLc2MzT7wBx6KpR" />
         <Link Id="Ym3FsW4dMg7CkX2tJp9ZzN" Ids="Tg5ZnR2yHb8XfS4pDj9VvJ,Jv9PbG4nWq7MtH2cSw5KjX" />
-        <Link Id="Zn8GtX9fNh3DmY6vKq2BbP" Ids="Kw3QcH8pXr2NvJ6dTx9LkY,Fr7LwC2jSm4JqD8yPs6GfT" />
-        <Link Id="Bp4HvY5gPj8FnZ3wLr7CcQ" Ids="Gs2MxD6kTn8KrF3zQt9HgV,Nz7TgL3sBv5RyM8hXc2PqC" />
+        <Link Id="Zn8GtX9fNh3DmY6vKq2BbP" Ids="Kw3QcH8pXr2NvJ6dTx9LkY,Qp3VbZ8hCy5FmG7xWj2SnP" />
+        <Link Id="Vs4ZgF8nHd2KrL6cBp9XtT" Ids="Kh7PvT4bWs6YfZ2rQc9MgJ,Pn8TzY4gBx9DkF3wVh7RmN" />
+        <Link Id="Bp4HvY5gPj8FnZ3wLr7CcQ" Ids="Lj2QwV9cXt3ZgB7sRd5NhK,Nz7TgL3sBv5RyM8hXc2PqC" />
       </Patch>
     </Node>
   </Patch>
