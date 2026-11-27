@@ -7,7 +7,8 @@ namespace TestHost;
 
 /// <summary>
 /// Window lifecycle without a person: move/resize through the bounds API, full screen on and off, the app hidden
-/// (Cmd+H) and shown again (the window stays open), then the close button's action (performClose:). Logs what the
+/// (Cmd+H) and shown again (the window stays open), Quit (closes; opened again, the window stays open), then the
+/// close button's action (performClose:). Logs what the
 /// window reports at each step; the app must end by itself after.
 /// </summary>
 sealed class LifecycleTest(MacWindow window)
@@ -66,6 +67,15 @@ sealed class LifecycleTest(MacWindow window)
             case 5 when Visible || since >= 120:
                 // (visible, not CanDraw: another app's window may cover it)
                 Check("shown again after unhide", window.IsOpen && Visible, $"IsOpen {window.IsOpen}, visible {Visible}");
+                // Quit (what Cmd+Q's menu item calls): the window closes; opened again by the patch it stays open
+                V(MacApplication.App, Sel.Terminate, IntPtr.Zero);
+                window.Update();
+                Check("closed by Quit", !window.IsOpen, $"IsOpen {window.IsOpen}");
+                window.Show();
+                Next();
+                break;
+            case 6 when since >= 30:
+                Check("opened again after Quit, stays open", window.IsOpen, $"IsOpen {window.IsOpen}");
                 // What the red close button does
                 V(window.Handle, Sel.PerformClose, IntPtr.Zero);
                 window.Update();

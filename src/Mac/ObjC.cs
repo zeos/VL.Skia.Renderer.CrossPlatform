@@ -207,6 +207,8 @@ internal static class Sel
     public static readonly IntPtr SetAllowsNextDrawableTimeout = R("setAllowsNextDrawableTimeout:");
     public static readonly IntPtr NextDrawable = R("nextDrawable");
     public static readonly IntPtr Texture = R("texture");
+    public static readonly IntPtr Width = R("width");
+    public static readonly IntPtr Height = R("height");
     public static readonly IntPtr PresentedTime = R("presentedTime");
 
     // Metal

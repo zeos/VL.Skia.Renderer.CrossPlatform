@@ -23,6 +23,7 @@ internal sealed class MetalTarget : OffscreenTarget
     const ulong StoragePrivate = 2;
     const ulong ResourceStorageModeShared = 0;
     const long StatusCompleted = 4, StatusError = 5;
+    const int MaxTextureSize = 16384; // MTLGPUFamilyApple3 and later, Mac2
 
     readonly MetalContext.Handle _gpu;
     readonly IntPtr[] _textures = new IntPtr[RingSize];
@@ -46,6 +47,9 @@ internal sealed class MetalTarget : OffscreenTarget
 
     protected override bool Create(Int2 size)
     {
+        // Metal asserts (validation layer) or returns nil for these: no texture
+        if (size.X <= 0 || size.Y <= 0 || size.X > MaxTextureSize || size.Y > MaxTextureSize)
+            return false;
         var pool = objc_autoreleasePoolPush();
         try
         {

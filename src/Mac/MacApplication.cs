@@ -22,9 +22,6 @@ internal static unsafe class MacApplication
     static bool s_started, s_frameworksLoaded;
     static readonly bool s_debugEvents = Environment.GetEnvironmentVariable("VL_SKIA_DEBUG_EVENTS") == "1";
 
-    /// <summary>Set when the user chose Quit (Cmd+Q): windows close themselves, the app ends when none is left.</summary>
-    public static bool QuitRequested { get; private set; }
-
     public static IntPtr ViewClass { get; private set; }
 
     public static IntPtr App => s_app;
@@ -257,7 +254,10 @@ internal static unsafe class MacApplication
     [UnmanagedCallersOnly]
     static ulong ShouldTerminate(IntPtr self, IntPtr sel, IntPtr app)
     {
-        QuitRequested = true;
+        // Quit (Cmd+Q): each window open now closes in its next Update, the app ends when none is left. Once only: a
+        // window the patch opens again afterwards stays open
+        foreach (var window in s_windows.Values)
+            window.RequestQuit();
         return 0; // NSTerminateCancel
     }
 }

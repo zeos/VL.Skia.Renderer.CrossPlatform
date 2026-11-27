@@ -31,12 +31,15 @@ internal abstract class OffscreenTarget : IDisposable
 
     readonly List<(long Due, Action<bool> Free)> _graveyard = new();
     long _frame;
+    bool _failed; // the last Create (for Size) failed: not tried again until the size changes or Invalidate
 
     /// <summary>Moves to the next surface of the ring (a new ring when the size changed) and returns it.</summary>
     public SKSurface? Begin(Int2 size)
     {
         _frame++;
         FreeDue(all: false, alive: true);
+        if (_failed && size == Size)
+            return null; // e.g. 0 x 0, or too large for the GPU: once per size, not every frame
         if (size != Size || Current < 0)
         {
             if (Current >= 0)
@@ -44,9 +47,11 @@ internal abstract class OffscreenTarget : IDisposable
             else
                 Release();
             Size = size;
+            _failed = false;
             if (!Create(size))
             {
                 Current = -1;
+                _failed = true;
                 return null;
             }
             Current = 0;
@@ -70,7 +75,7 @@ internal abstract class OffscreenTarget : IDisposable
     public virtual SKImage? ReadAsync() => Image;
 
     /// <summary>The GPU resources are gone (device lost): the next <see cref="Begin"/> makes a new ring.</summary>
-    protected void Invalidate() => Current = -1;
+    protected void Invalidate() => (Current, _failed) = (-1, false);
 
     /// <summary>Frees <paramref name="free"/> <see cref="RingSize"/> frames from now (its argument: whether the GPU
     /// context is alive, so GPU objects may be deleted). Allocates: only for size changes, not per frame.</summary>

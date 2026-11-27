@@ -179,4 +179,89 @@ public class OffscreenTargetTests
         }
         Assert.Equal(IntPtr.Size, least);
     }
+
+    sealed class CountingTarget : OffscreenTarget
+    {
+        public int Creates, Releases;
+        readonly SKSurface?[] _surfaces = new SKSurface?[RingSize];
+        public override GRContext? Context => null;
+        public override string Description => "counting";
+        public override SKSurface? Surface(int index) => _surfaces[index];
+        protected override SKImage? ImageOf(int index) => null;
+        public override SKImage? End() => null;
+        protected override bool Create(Int2 size)
+        {
+            Creates++;
+            if (size.X <= 0 || size.Y <= 0)
+                return false;
+            for (int i = 0; i < RingSize; i++)
+                _surfaces[i] = SKSurface.Create(new SKImageInfo(size.X, size.Y));
+            return true;
+        }
+        protected override void Release()
+        {
+            Releases++;
+            for (int i = 0; i < RingSize; i++)
+            {
+                _surfaces[i]?.Dispose();
+                _surfaces[i] = null;
+            }
+        }
+    }
+
+    [Fact]
+    public void ASizeThatCannotBeMadeIsNotRetriedEveryFrame()
+    {
+        using var target = new CountingTarget();
+        for (int i = 0; i < 10; i++)
+            Assert.Null(target.Begin(new Int2(0, 0)));
+        Assert.Equal(1, target.Creates);
+        Assert.Equal(-1, target.Current);
+        Assert.NotNull(target.Begin(new Int2(8, 8))); // another size: tried again
+        Assert.Equal(2, target.Creates);
+        Assert.Null(target.Begin(new Int2(0, 8)));
+        Assert.Null(target.Begin(new Int2(0, 8)));
+        Assert.Equal(3, target.Creates);
+        Assert.NotNull(target.Begin(new Int2(8, 8)));
+        Assert.Equal(4, target.Creates);
+
+        foreach (var t in Targets())
+        {
+            using var _ = t;
+            Assert.Null(t.Begin(new Int2(0, 0)));
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 100; i++)
+                Assert.Null(t.Begin(new Int2(0, 0)));
+            Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+            Assert.NotNull(t.Begin(new Int2(16, 16)));
+            t.End();
+        }
+    }
+
+    [Fact]
+    public void AWindowSurfaceHasTheSizeOfItsDrawablesTexture()
+    {
+        if (!OperatingSystem.IsMacOS())
+            return;
+        using var gpu = MetalContext.Acquire(s_app);
+        var pool = ObjC.objc_autoreleasePoolPush();
+        var descriptor = ObjC.P(ObjC.Class("MTLTextureDescriptor"), Sel.Texture2DDescriptor, 80UL, 48UL, 20UL, (byte)0);
+        ObjC.V(descriptor, Sel.SetUsage, 1UL | 4UL);
+        ObjC.V(descriptor, Sel.SetStorageMode, 2UL);
+        var texture = ObjC.P(gpu.Context.Device, Sel.NewTextureWithDescriptor, descriptor);
+        ObjC.objc_autoreleasePoolPop(pool);
+        var cache = new MacWindow.SurfaceCache();
+        try
+        {
+            // The window says 64 x 64 (its size changed, this drawable is from before): the texture decides
+            var surface = cache.Get(gpu.Context.GRContext, texture)!;
+            Assert.Equal(new SKRectI(0, 0, 48, 20), surface.Canvas.DeviceClipBounds);
+            Assert.Same(surface, cache.Get(gpu.Context.GRContext, texture));
+        }
+        finally
+        {
+            cache.Clear();
+            ObjC.V(texture, Sel.Release);
+        }
+    }
 }

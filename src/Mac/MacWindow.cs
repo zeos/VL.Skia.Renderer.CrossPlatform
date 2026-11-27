@@ -43,6 +43,7 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
     // the frame and a frame never waits for a drawable. On the M1 (runs 6-9, 2026-11-27) the longest on-screen gaps
     // while resizing were 350-983 ms this way vs 1717-2083 ms presenting as usual. VL_SKIA_RESIZE_TRANSACTION=0: as usual.
     static readonly bool s_resizeTransaction = Environment.GetEnvironmentVariable("VL_SKIA_RESIZE_TRANSACTION") != "0";
+    bool _quitRequested;
     bool _open = true, _focused, _vsync = true, _showCursor = true, _cursorHidden, _disposed;
     double _scale, _viewWidth, _viewHeight;
     int _pixelWidth, _pixelHeight;
@@ -298,10 +299,17 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
     {
         if (_disposed)
             return;
-        if (MacApplication.QuitRequested && _open)
-            Close();
+        if (_quitRequested)
+        {
+            _quitRequested = false;
+            if (_open)
+                Close();
+        }
         UpdateState();
     }
+
+    /// <summary>The user chose Quit: the window closes in its next <see cref="Update"/>.</summary>
+    public void RequestQuit() => _quitRequested = true;
 
     /// <summary>A button VL holds that the mouse no longer presses (its mouse-up went to AppKit's resize or move
     /// loop) is released at the mouse's position. Called when such a loop ended.</summary>
@@ -381,7 +389,7 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
         if (drawable == IntPtr.Zero)
             return null;
         var texture = P(drawable, Sel.Texture);
-        return _surfaces.Get(_gpu.Context.GRContext, texture, _pixelWidth, _pixelHeight);
+        return _surfaces.Get(_gpu.Context.GRContext, texture);
     }
 
     /// <summary>Flushes Skia's work and presents the drawable after it on the same queue.</summary>
@@ -571,9 +579,10 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
     /// <summary>
     /// SKSurfaces for the layer's drawable textures. CAMetalLayer cycles through a few textures of the same size, so
     /// wrapping each once keeps the frame free of allocations. Textures are retained while cached, so a pointer always
-    /// means the same texture; a size change clears the cache.
+    /// means the same texture; a size change clears the cache. Each surface has its texture's size (a drawable made
+    /// before a size change keeps the old one), not the window's.
     /// </summary>
-    sealed class SurfaceCache
+    internal sealed class SurfaceCache
     {
         const int Capacity = 4;
         readonly IntPtr[] _textures = new IntPtr[Capacity];
@@ -581,14 +590,14 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
         readonly SKSurface?[] _surfaces = new SKSurface?[Capacity];
         int _count;
 
-        public SKSurface? Get(GRContext context, IntPtr texture, int width, int height)
+        public SKSurface? Get(GRContext context, IntPtr texture)
         {
             for (int i = 0; i < _count; i++)
                 if (_textures[i] == texture)
                     return _surfaces[i];
             if (_count == Capacity)
                 Clear();
-            var target = SkiaMetal.CreateRenderTarget(width, height, texture);
+            var target = SkiaMetal.CreateRenderTarget((int)U(texture, Sel.Width), (int)U(texture, Sel.Height), texture);
             var surface = SKSurface.Create(context, target, GRSurfaceOrigin.TopLeft, SKColorType.Bgra8888);
             if (surface == null)
             {
