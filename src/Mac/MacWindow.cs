@@ -39,6 +39,8 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
     readonly PresentQueue _presented = new();
     string _title = "";
     bool _eventFromScreen, _liveResize;
+    // VL_SKIA_RESIZE_TRANSACTION=0: present during a live resize as at any other time (for comparison)
+    static readonly bool s_resizeTransaction = Environment.GetEnvironmentVariable("VL_SKIA_RESIZE_TRANSACTION") != "0";
     bool _open = true, _focused, _vsync = true, _showCursor = true, _cursorHidden, _disposed;
     double _scale, _viewWidth, _viewHeight;
     int _pixelWidth, _pixelHeight;
@@ -329,13 +331,14 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
         // display beat against each other. Faster loops (Max FPS 0) wait for a drawable: that paces them to the display.
         // During a live resize the window server shows frames in step with the window's frame (presentsWithTransaction):
         // presentedTime is late or never set then, so nothing counts as waiting
-        var liveResize = B(_view, Sel.InLiveResize) != 0;
+        var inLiveResize = B(_view, Sel.InLiveResize) != 0;
+        var liveResize = s_resizeTransaction && inLiveResize;
         if (liveResize != _liveResize)
         {
             _liveResize = liveResize;
             V(_layer, Sel.SetPresentsWithTransaction, liveResize ? (byte)1 : (byte)0);
         }
-        if (timerPaced && _vsync && !liveResize && _presented.Pending() >= PresentQueue.MaxPending)
+        if (timerPaced && _vsync && !inLiveResize && _presented.Pending() >= PresentQueue.MaxPending)
         {
             Log?.Skip();
             return null;
@@ -343,7 +346,7 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
         Log?.BeginDrawable(timerPaced);
         drawable = P(_layer, Sel.NextDrawable);
         Log?.EndDrawable(drawable);
-        Log?.SetSize(_pixelWidth, _pixelHeight, liveResize);
+        Log?.SetSize(_pixelWidth, _pixelHeight, inLiveResize);
         if (drawable == IntPtr.Zero)
             return null;
         var texture = P(drawable, Sel.Texture);
