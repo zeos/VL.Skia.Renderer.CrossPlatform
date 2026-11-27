@@ -104,6 +104,9 @@ Set `VL_SKIA_DEBUG_EVENTS=1` to log every AppKit event the pump sees (stderr).
   yet; that needs NSTextInputClient.
 - Pinch, rotate and smart-zoom trackpad gestures are not forwarded yet (VL's GestureNotification is shaped after
   Windows' WM_GESTURE).
+- Cold start on macOS: Skia 2.88 gives up on a Metal shader that takes over 300 ms to compile ("Error compiling MSL
+  shader ... Compilation took longer than 300 ms" in the log); the first frame or two may miss a draw, then it is
+  cached. A newer Skia (longer timeout, persistent shader cache) fixes it.
 - Renderer (OffScreen Cross-Platform), several screens for Bounds (a rectangle off all screens), Always On Top,
   Commands: later steps of the plan.
 
