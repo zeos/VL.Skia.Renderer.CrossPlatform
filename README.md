@@ -79,8 +79,9 @@ Behaviour, as on Windows:
 
 - Set `GALLIUM_DRIVER=d3d12` for the GPU, otherwise Mesa draws on the CPU. Check the Info line (or the "Window ...
   opened" log line): it should name the GPU ("... on D3D12 (NVIDIA ...)"), not "llvmpipe".
-- `SDL_VIDEO_DRIVER=x11` or `SDL_VIDEO_DRIVER=wayland` picks the backend (SDL's default is X11 there). Wayland gives
-  native HiDPI (e.g. 1600 x 1200 px at scale 2 for an 800 x 600 window), X11 draws at scale 1.
+- `SDL_VIDEO_DRIVER=x11` or `SDL_VIDEO_DRIVER=wayland` picks the backend (SDL's default is X11 there). Under Wayland
+  the window draws at full HiDPI resolution (1600 x 1200 px at scale 2 for an 800 x 600 window, display 60 Hz); X11
+  draws at scale 1 (800 x 600 px, display 59.9 Hz).
 - EGL warnings at start are harmless in WSL (there is no DRM device node): on X11 "libEGL warning: DRI3 error: Could
   not get DRI3 device", on Wayland "libEGL warning: failed to get driver name for fd -1" and "MESA-LOADER: failed to
   retrieve device information".
