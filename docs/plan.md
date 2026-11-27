@@ -159,6 +159,9 @@ Next steps, in order:
    (native/sdl3/build.sh, Zig, glibc 2.27), EGL + OpenGL ES 3 shared per app, mouse, keys, text, touch with the cancel
    rule, 0 bytes per frame, unit tests with SDL's offscreen driver. Open: OffScreen on GL, export test, frame pacing,
    Raspberry Pi 5 (arm64, KMS/DRM).
+   Next Mac session: run the two-window test (test host `--twowindows`: shared Metal GRContext, a click only in its own
+   window, an off-screen image drawn in the second window, both windows at the display rate, the second keeps it and the
+   timer catch-up after the first closes; its Linux counterpart is a unit test).
 8. src/ restructure (agreed with the author, 2026-11-27), right after Linux works and before our own Windows path: what is
    common and what is platform specific, in folders. A common part (the nodes and their pins, frame pacing, logging,
    Info, input rules including the touch cancel rule), a shared GL part (EGL/GLES context, the off-screen ring and its

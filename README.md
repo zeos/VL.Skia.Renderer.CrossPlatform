@@ -156,6 +156,7 @@ the wheel, type text; the last notifications are listed. Options:
 | `--lifecycle` | SetClientBounds, full screen on and off, then the close button: the app must end by itself |
 | `--modal simulated` | a deferred mouse-down runs a tracking loop like AppKit's live resize (2 s of synthetic drags, the window grows): frames must keep running (`resize`, `move`: the same on the real corner and title bar, but synthetic events do not start AppKit's resize or move) |
 | `--offscreen [PNG]` | Renderer (OffScreen Cross-Platform): Result in the window, sync/async readback pixel checks, 0 allocations, GPU time at 1080p and 4K (Windows: the off-screen renderer alone, no window) |
+| `--twowindows` | a second Renderer (Cross-Platform): one Metal GRContext for both, a click only in its own window, an off-screen image drawn in the second window, both at the display rate, pacing handed over when the first closes |
 | `--deactivate N` | the app becomes inactive after N s (the window stays visible) |
 | `--empty` | draws nothing and logs the renderer's managed allocations per frame |
 | `--screenshot PATH` | after 2 s: `screencapture` of the window (needs Screen Recording permission) and the drawable read back to `PATH-drawable.png` |
