@@ -322,6 +322,7 @@ public sealed class RendererNode : IDisposable
         {
             canvas.RestoreToCount(saveCount);
         }
+        _window.Log?.EndLayer();
         AfterRender?.Invoke(surface);
         _window.EndFrame(surface, drawable);
         _stopwatch.EndRender();

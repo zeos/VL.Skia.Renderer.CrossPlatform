@@ -343,6 +343,7 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
         Log?.BeginDrawable(timerPaced);
         drawable = P(_layer, Sel.NextDrawable);
         Log?.EndDrawable(drawable);
+        Log?.SetSize(_pixelWidth, _pixelHeight, liveResize);
         if (drawable == IntPtr.Zero)
             return null;
         var texture = P(drawable, Sel.Texture);
@@ -355,6 +356,7 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
         var gr = _gpu.Context.GRContext;
         surface.Flush();
         gr.Submit();
+        Log?.EndFlush();
         Log?.BeginPresent();
         var commandBuffer = P(_gpu.Context.Queue, Sel.CommandBuffer);
         if (_liveResize)

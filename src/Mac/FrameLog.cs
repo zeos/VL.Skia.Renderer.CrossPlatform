@@ -26,6 +26,10 @@ internal sealed class FrameLog
         public double Presented;      // s when the display showed the frame, 0: not (yet) shown, -1: no drawable
         public int Gc0, Gc1, Gc2;
         public float Phase;           // ms from the wanted phase after a vsync (NaN unknown)
+        public float Layer;           // ms in the layer's Render (CPU: recording Skia's draw calls)
+        public float Flush;           // ms in Skia's flush + submit (where Metal pipelines get built)
+        public short Width, Height;   // drawable size in pixels
+        public bool LiveResize;       // during AppKit's live resize
         public byte Paced;            // 0 may wait for a drawable, 1 timer-paced (never waits), 2 skipped: frames still pending
     }
 
@@ -41,7 +45,7 @@ internal sealed class FrameLog
     readonly IntPtr[] _drawables = new IntPtr[Capacity]; // retained until presentedTime is read
     readonly string _file;
     int _count;
-    double _drawableStart, _phaseStart;
+    double _drawableStart, _phaseStart, _flushStart;
     bool _written;
     double _refreshRate;
 
@@ -99,6 +103,34 @@ internal sealed class FrameLog
             _drawables[_count] = drawable;
             Current.Presented = 0;
         }
+    }
+
+    /// <summary>Drawable size and live resize of this frame.</summary>
+    public void SetSize(int width, int height, bool liveResize)
+    {
+        if (_count >= Capacity)
+            return;
+        Current.Width = (short)Math.Min(width, short.MaxValue);
+        Current.Height = (short)Math.Min(height, short.MaxValue);
+        Current.LiveResize = liveResize;
+    }
+
+    /// <summary>The layer finished recording its draw calls.</summary>
+    public void EndLayer()
+    {
+        if (_count >= Capacity)
+            return;
+        var now = CACurrentMediaTime();
+        Current.Layer = Ms(now - _phaseStart);
+        _flushStart = now;
+    }
+
+    /// <summary>Skia's flush and submit finished.</summary>
+    public void EndFlush()
+    {
+        if (_count < Capacity && _flushStart > 0)
+            Current.Flush = Ms(CACurrentMediaTime() - _flushStart);
+        _flushStart = 0;
     }
 
     public void SetPhase(double seconds)
@@ -175,7 +207,7 @@ internal sealed class FrameLog
         var c = CultureInfo.InvariantCulture;
         var sb = new StringBuilder();
         sb.AppendLine($"# refresh {refreshRate.ToString(c)} Hz; times in ms; start and presented relative to the first frame");
-        sb.AppendLine("frame,start,interval,update,drawable,render,present,paced,presented,presentedInterval,latency,gc0,gc1,gc2,phase");
+        sb.AppendLine("frame,start,interval,update,drawable,render,present,paced,presented,presentedInterval,latency,gc0,gc1,gc2,phase,layer,flush,width,height,liveResize");
         double t0 = _count > 0 ? _records[0].Start : 0, lastPresented = 0;
         for (int i = 0; i < _count; i++)
         {
@@ -197,7 +229,9 @@ internal sealed class FrameLog
               .Append(',').Append(r.Render.ToString("F3", c)).Append(',').Append(r.Present.ToString("F3", c))
               .Append(',').Append(r.Paced)
               .Append(',').Append(presented).Append(',').Append(presentedInterval).Append(',').Append(latency)
-              .Append(',').Append(r.Gc0).Append(',').Append(r.Gc1).Append(',').Append(r.Gc2).Append(',').Append(r.Phase.ToString("F3", c)).Append('\n');
+              .Append(',').Append(r.Gc0).Append(',').Append(r.Gc1).Append(',').Append(r.Gc2).Append(',').Append(r.Phase.ToString("F3", c))
+              .Append(',').Append(r.Layer.ToString("F3", c)).Append(',').Append(r.Flush.ToString("F3", c))
+              .Append(',').Append(r.Width).Append(',').Append(r.Height).Append(',').Append(r.LiveResize ? 1 : 0).Append('\n');
         }
         try
         {
