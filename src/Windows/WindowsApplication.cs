@@ -31,6 +31,7 @@ internal static unsafe class WindowsApplication
     static readonly List<Win32Window> s_order = new(); // oldest first
     static MSG s_msg;
     static ushort s_class;
+    [ThreadStatic] static IntPtr t_charHook;
     static Win32Window? s_creating;
     static bool s_pumping, s_stopPump;
     static (IntPtr Hwnd, uint Msg, nint W, nint L) s_deferred;
@@ -48,9 +49,11 @@ internal static unsafe class WindowsApplication
     public static bool NeedsPump
         => SynchronizationContext.Current?.GetType().FullName != "System.Windows.Forms.WindowsFormsSynchronizationContext";
 
-    /// <summary>Registers the window class once.</summary>
+    /// <summary>Registers the window class once, and the character hook once per thread.</summary>
     public static void EnsureClass()
     {
+        if (t_charHook == IntPtr.Zero)
+            t_charHook = SetWindowsHookExW(WH_GETMESSAGE, &GetMessageHook, IntPtr.Zero, GetCurrentThreadId());
         if (s_class != 0)
             return;
         fixed (char* name = ClassName)
@@ -289,6 +292,31 @@ internal static unsafe class WindowsApplication
                 s_draining = false;
             }
         }
+    }
+
+    /// <summary>
+    /// Typed characters (WM_CHAR) of our windows go to them as soon as the thread's loop takes them from the queue,
+    /// whoever runs that loop. The vvvv editor's WinForms loop hands keyboard messages of windows it does not know to
+    /// IsDialogMessage, which swallows WM_CHAR for a top-level window (key downs and ups get through: WM_GETDLGCODE);
+    /// our own pump gets the same path, so a character arrives once either way.
+    /// </summary>
+    [UnmanagedCallersOnly]
+    static nint GetMessageHook(int code, nint w, nint l)
+    {
+        try
+        {
+            var m = (MSG*)l;
+            if (code >= 0 && w == PM_REMOVE && m->message == WM_CHAR && s_windows.TryGetValue(m->hwnd, out var window))
+            {
+                window.HandleMessage(WM_CHAR, m->wParam, m->lParam, out _);
+                m->message = WM_NULL; // handled: nobody else sees it
+            }
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine($"[VL.Skia.CrossPlatform] character hook: {e}");
+        }
+        return CallNextHookEx(IntPtr.Zero, code, w, l);
     }
 
     [UnmanagedCallersOnly]

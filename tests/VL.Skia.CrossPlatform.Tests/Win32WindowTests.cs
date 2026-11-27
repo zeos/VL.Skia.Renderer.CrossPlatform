@@ -201,6 +201,50 @@ public unsafe class Win32WindowTests
         window.Close();
     }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int IsDialogMessageW(IntPtr dialog, MSG* msg);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetFocus();
+
+    /// <summary>
+    /// The vvvv editor's WinForms message loop gives keyboard messages of windows that are not WinForms controls to
+    /// IsDialogMessage (dialog navigation for native dialogs): the window must ask for all keys and characters
+    /// (WM_GETDLGCODE), or the keys never reach it.
+    /// </summary>
+    [Fact]
+    public void KeysArriveThroughAWinFormsStyleLoop()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        using var gpu = new Gpu();
+        using var window = new Win32Window(() => gpu.Context, null, new RectangleF(100, 100, 200, 100), "test", show: false);
+        var got = new List<KeyNotification>();
+        using var _ = window.Notifications.OfType<KeyNotification>().Subscribe(got.Add);
+        SetFocus(window.Handle); // IsDialogMessage hands characters to the focused window
+        var focused = GetFocus();
+        Post(window, WM_KEYDOWN, (nint)Keys.Left, 0x014B0001);
+        Post(window, WM_KEYDOWN, (nint)Keys.Tab, 0x000F0001);
+        Post(window, WM_KEYDOWN, (nint)Keys.Enter, 0x001C0001);
+        Post(window, WM_CHAR, 'x', 0x002D0001);
+        Post(window, WM_KEYUP, (nint)Keys.Left, unchecked((nint)0xC14B0001));
+        MSG m;
+        var trace = new List<string>();
+        while (PeekMessageW(&m, IntPtr.Zero, 0, 0, PM_REMOVE) != 0)
+        {
+            trace.Add($"{m.message:X}/{m.wParam:X}:{got.Count}");
+            if (m.message is >= WM_KEYDOWN and <= 0x0109 && IsDialogMessageW(window.Handle, &m) != 0)
+            {
+                trace.Add("dlg:" + got.Count);
+                continue;
+            } // as WinForms' PreTranslateMessage does for a window it does not know
+            TranslateMessage(&m);
+            DispatchMessageW(&m);
+        }
+        var downs = got.OfType<KeyDownNotification>().Select(n => n.KeyCode).ToList();
+        Assert.Equal([Keys.Left, Keys.Tab, Keys.Enter], downs);
+        Assert.True(focused == window.Handle, $"focus {focused} window {window.Handle}");
+        Assert.True(got.Any(n => n is KeyPressNotification { KeyChar: 'x' }), string.Join(" ", trace));
+        Assert.Contains(got, n => n is KeyUpNotification { KeyCode: Keys.Left });
+    }
+
     [Fact]
     public void WheelUsesClientPositionsAndNotches()
     {

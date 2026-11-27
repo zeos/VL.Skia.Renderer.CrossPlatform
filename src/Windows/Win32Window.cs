@@ -393,6 +393,11 @@ internal sealed unsafe class Win32Window : SkiaWindow
             case WM_CLOSE:
                 Close();
                 return true;
+            case WM_GETDLGCODE:
+                // All keys and characters are ours: the vvvv editor's WinForms loop hands keyboard messages of windows
+                // it does not know to IsDialogMessage, which keeps them (dialog navigation) unless the window asks
+                result = DLGC_WANTALLKEYS | DLGC_WANTARROWS | DLGC_WANTTAB | DLGC_WANTCHARS;
+                return true;
             case WM_ERASEBKGND:
                 result = 1; // the swap chain covers the client area: no flicker from GDI
                 return true;
