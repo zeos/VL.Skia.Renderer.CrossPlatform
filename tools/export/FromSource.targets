@@ -15,6 +15,10 @@
     <ProjectReference Include="$(VLSkiaCrossPlatformRepo)src\VL.Skia.CrossPlatform.csproj"
                       AdditionalProperties="OutputPath=$(VLSkiaCrossPlatformRepo)artifacts\exportlib\" />
   </ItemGroup>
+  <!-- Linux exports: the package's libSDL3.so (a NuGet package brings runtimes/<rid>/native itself) -->
+  <ItemGroup Condition="$(RuntimeIdentifier.StartsWith('linux-')) And '$(OutputType)' != 'Library'">
+    <None Include="$(VLSkiaCrossPlatformRepo)runtimes\$(RuntimeIdentifier)\native\libSDL3.so" Link="libSDL3.so" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
   <!-- Temporary workaround for a VL.Skia issue (tools/winforms-standin): macOS and Linux exports get a stand-in
        System.Windows.Forms.dll, or VL.Skia nodes that touch VL.Skia's adaptive helper struct cannot load there. -->
   <ItemGroup Condition="'$(_VLSkiaCPNonWindows)' == 'true' And '$(OutputType)' != 'Library'">

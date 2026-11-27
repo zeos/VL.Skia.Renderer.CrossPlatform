@@ -159,7 +159,8 @@ Next steps, in order:
    (native/sdl3/build.sh, Zig, glibc 2.27), EGL + OpenGL ES 3 shared per app, mouse, keys, text, touch with the cancel
    rule, 0 bytes per frame, unit tests with SDL's offscreen driver. Renderer (OffScreen Cross-Platform) on GL done
    (LinuxGlTarget: the GlTarget ring, RGBA, PBO readback; WSL headless test host passes, 0 bytes per frame, 1080p
-   0.5–0.6 ms, 4K 1.1–1.6 ms). Open: export test, frame pacing,
+   0.5–0.6 ms, 4K 1.1–1.6 ms). Console export of HowTo_Skia3D for linux-x64 (vvvvc 0399, net10.0, the WinForms
+   stand-in, libSkiaSharp.so and libSDL3.so next to the app) runs in WSLg on D3D12 (RTX), 2026-11-27. Open: frame pacing,
    Raspberry Pi 5 (arm64, KMS/DRM).
    Two-window test on the Mac passed 2026-11-27 (M1, macOS 26.6.1, 76d068f; test host `--twowindows`): one Metal
    GRContext for both windows, a click on the second window reaches only its layer, the off-screen image drawn in the

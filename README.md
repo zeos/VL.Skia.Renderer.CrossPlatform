@@ -140,7 +140,7 @@ samples/TestHost/          the node under VL's own console export host, with a C
 ```
 
 VL.Core, VL.Core.Skia (2026.8.0-0392) and SkiaSharp 2.88.8 are compile-only references (vvvv provides them);
-SkiaSharp.NativeAssets.macOS 2.88.8 is a real dependency so macOS exports get libSkiaSharp.dylib.
+SkiaSharp.NativeAssets.macOS and .Linux 2.88.8 are real dependencies so macOS and Linux exports get libSkiaSharp.
 
 ## Build and test on a Mac (.NET 10 SDK)
 
@@ -212,6 +212,11 @@ Build `src` (Release), then point a package repository at this repo and export w
 with a `HowTo_Skia3D.targets` next to the patch that imports `tools/export/FromSource.targets` (as `help/` has). Zip with
 `python tools/zip-mac.py <app folder> <zip> <AppName>` so the executable bits survive, unzip on the Mac and run
 `./HowTo_Skia3D` in the folder (framework-dependent: needs the .NET 10 runtime).
+
+For Linux the same with `--rid linux-x64` (or `linux-arm64`): the export gets libSkiaSharp.so (SkiaSharp.NativeAssets.Linux)
+and the package's libSDL3.so next to the app; run `./HowTo_Skia3D` (`chmod +x` after copying from Windows; needs the
+.NET 10 runtime). Tested in WSLg (Ubuntu 24.04): in WSL set `GALLIUM_DRIVER=d3d12`, or Mesa draws on the CPU
+(the Info line names the GPU, "llvmpipe" means software).
 
 ## License
 

@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Native GPU Skia windows for vvvv gamma on macOS (Linux later). vvvv provides VL.Core, VL.Core.Skia and SkiaSharp
+  <!-- Native GPU Skia windows for vvvv gamma on macOS and Linux. vvvv provides VL.Core, VL.Core.Skia and SkiaSharp
        at runtime: they are compile-only references here, as in vvvv's own packs. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -23,6 +23,8 @@
     <PackageReference Include="SkiaSharp" Version="2.88.8" PrivateAssets="all" ExcludeAssets="runtime" />
     <!-- libSkiaSharp.dylib for macOS exports (stock 2.88.8, the same native library as vvvv's) -->
     <PackageReference Include="SkiaSharp.NativeAssets.macOS" Version="2.88.8" />
+    <!-- libSkiaSharp.so for Linux exports (vvvv ships no Linux native) -->
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="2.88.8" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="VL.Skia.CrossPlatform.Tests" />
