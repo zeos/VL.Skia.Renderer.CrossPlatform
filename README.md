@@ -76,21 +76,28 @@ one its Renderer and Renderer (OffScreen) use): Result is a GPU image, and drawi
 nothing. It stays valid until two frames later (a ring of two textures, so a layer may draw the previous Result:
 feedback). A frame allocates nothing (VL.Skia's own Renderer (OffScreen) makes a new image per frame).
 
-Readback (optional pin) gives Raster Image, a CPU copy for nodes that need pixels: Sync waits for the GPU each frame,
-Async hands out the newest frame the GPU has finished (one or two frames old) without waiting (Metal: a blit into a
-shared buffer; Windows: glReadPixels into a pixel buffer with a fence). Without a GPU and on Linux for now it draws on
-the CPU (`VL_SKIA_OFFSCREEN_CPU=1` forces that).
+Without a GPU, and on Linux for now, it draws on the CPU (`VL_SKIA_OFFSCREEN_CPU=1` forces that).
 
-Readback defaults to Off: as long as Result stays on the GPU (drawn in a renderer, used as an image in other layers,
-fed back into the next frame) nothing is copied. Turn it on only where pixels must reach the CPU: saving images,
-video encoding, streaming, pixel analysis.
+### Readback
 
-Why a pin, when VL.Skia's Renderer (OffScreen) has none: VL.Skia reads its GPU images back implicitly, synchronously,
-whenever a node asks for pixels, but only on its own ANGLE render context. On macOS Result lives on this package's
-Metal context, where that implicit readback does not work, so the CPU copy has to come from the node itself. And Async,
-a copy without waiting for the GPU, is something VL.Skia does not offer; it matters for video, saving every frame or
-analysis. On Windows Result is on VL.Skia's own render context, so VL.Skia's nodes still read it back the usual way and
-the pin is an extra there.
+Readback is an optional pin that defaults to Off. It is not needed as long as Result stays on the GPU, which is the
+usual case: Result drawn in a renderer, used as an image or shader input in other layers, or fed back into the next
+frame. With Readback off nothing is copied and it costs nothing.
+
+It is needed when the pixels have to reach the CPU, for example to save images or image sequences, to encode video, to
+stream (as VL.WebRenderer does) or to read pixels with Pipet or other analysis. Raster Image then holds a CPU copy.
+
+- Off gives no Raster Image.
+- Sync gives a copy of this frame, and the CPU waits for the GPU every frame.
+- Async gives the newest frame the GPU has finished, usually one or two frames old, and nothing waits (Metal blits
+  into a shared buffer, Windows reads into a pixel buffer with a fence).
+
+VL.Skia's Renderer (OffScreen) has no such pin because VL.Skia reads its GPU images back implicitly whenever a node asks
+for pixels, always synchronously and only on its own ANGLE render context. On macOS Result lives on this package's Metal
+context, where that hidden readback cannot work, so the CPU copy has to come from the node itself. Async, a copy
+without waiting, does not exist in VL.Skia, and it matters for video, for saving every frame and for analysis. On
+Windows Result is on VL.Skia's own render context, so VL.Skia's nodes still read it back as usual and the pin is an
+extra there.
 
 Test scene (gradient, 400 circles, text), GPU time per frame:
 
