@@ -166,6 +166,33 @@ public class AngleTargetTests
     }
 
     [Fact]
+    public unsafe void ASizeTheGpuCannotMakeIsTriedOnceWithoutGlErrors()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        using var gpu = new Gpu();
+        using var target = new AngleTarget(() => gpu.Context, null);
+        using var current = target.MakeCurrent();
+        int max;
+        Gl.Gles.glGetIntegerv(Gl.Gles.MAX_TEXTURE_SIZE, &max);
+        Assert.True(max >= 2048);
+        foreach (var size in new[] { new Int2(0, 0), new Int2(0, 16), new Int2(max + 1, 16), new Int2(16, max + 1) })
+        {
+            Assert.Null(target.Begin(size));
+            Assert.Equal(Gl.Gles.NO_ERROR, Gl.Gles.glGetError());
+            for (int i = 0; i < 4; i++)
+                Assert.Null(target.Begin(size)); // the ring of the size before goes (once)
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 100; i++)
+                Assert.Null(target.Begin(size));
+            Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+            Assert.Null(target.ReadAsync());
+            target.Begin(new Int2(32, 32))!.Canvas.Clear(SKColors.Orange);
+            Assert.Equal(SKColors.Orange, Pixel(target.End()!, 4, 4));
+        }
+    }
+
+    [Fact]
     public void ReadsBackSyncAndAsync()
     {
         if (!OperatingSystem.IsWindows())

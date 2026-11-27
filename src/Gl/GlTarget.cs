@@ -26,6 +26,7 @@ internal abstract unsafe class GlTarget : OffscreenTarget
     readonly SKSurface?[] _surfaces = new SKSurface?[RingSize];
     readonly SKImage?[] _images = new SKImage?[RingSize];
     readonly Readback _readback;
+    int _maxSize; // GL_MAX_TEXTURE_SIZE of the context, asked on the first Create
 
     /// <param name="internalFormat">GL format of the textures (BGRA8_EXT on ANGLE, RGBA8 elsewhere).</param>
     /// <param name="readFormat">GL format of the async readback (BGRA_EXT on ANGLE, RGBA elsewhere).</param>
@@ -44,6 +45,15 @@ internal abstract unsafe class GlTarget : OffscreenTarget
     {
         var gr = Context!;
         while (glGetError() != NO_ERROR) { } // errors left by others must not fail this
+        if (_maxSize == 0)
+        {
+            int max;
+            glGetIntegerv(MAX_TEXTURE_SIZE, &max);
+            _maxSize = max > 0 ? max : 16384;
+        }
+        // GL would only set an error (and ANGLE log it): no texture, no GL call (Begin tries a size once)
+        if (size.X <= 0 || size.Y <= 0 || size.X > _maxSize || size.Y > _maxSize)
+            return false;
         for (int i = 0; i < RingSize; i++)
         {
             uint texture, framebuffer;

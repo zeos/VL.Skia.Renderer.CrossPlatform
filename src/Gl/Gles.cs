@@ -30,6 +30,7 @@ internal static unsafe class Gles
     public const uint WAIT_FAILED = 0x911D;
     public const uint RENDERER = 0x1F01;
     public const uint NO_ERROR = 0;
+    public const uint MAX_TEXTURE_SIZE = 0x0D33;
 
     static Gles() => Interop.NativeLibraries.Register();
 
@@ -39,6 +40,7 @@ internal static unsafe class Gles
     [DllImport(Lib)] public static extern uint glGetError();
     [DllImport(Lib)] public static extern byte* glGetString(uint name);
     [DllImport(Lib)] public static extern void glFlush();
+    [DllImport(Lib)] public static extern void glGetIntegerv(uint name, int* data);
 
     [DllImport(Lib)] public static extern void glGenTextures(int n, uint* textures);
     [DllImport(Lib)] public static extern void glDeleteTextures(int n, uint* textures);
