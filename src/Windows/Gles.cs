@@ -33,7 +33,8 @@ internal static unsafe class Gles
 
     static Gles()
     {
-        // The libGLESv2.dll VL.Core.Skia loaded (vvvv's own ANGLE), wherever it came from; otherwise the usual search
+        // The libGLESv2.dll VL.Core.Skia loaded (vvvv's own ANGLE), wherever it came from. All GL work stays on the
+        // thread of the render context (the VL main thread): no worker threads.
         NativeLibrary.SetDllImportResolver(typeof(Gles).Assembly, Resolve);
     }
 
@@ -41,7 +42,10 @@ internal static unsafe class Gles
     {
         if (name != Lib || !OperatingSystem.IsWindows())
             return IntPtr.Zero;
-        return GetModuleHandleW("libGLESv2.dll");
+        // Never load it by name: a second ANGLE next to VL.Skia's would get the GL calls (black images, crashes)
+        var loaded = GetModuleHandleW("libGLESv2.dll");
+        return loaded != IntPtr.Zero ? loaded
+            : throw new DllNotFoundException("libGLESv2.dll is not loaded: VL.Skia's render context must exist before the first GL call");
     }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
