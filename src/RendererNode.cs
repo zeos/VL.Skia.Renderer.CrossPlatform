@@ -226,7 +226,7 @@ public sealed class RendererNode : IDisposable
                         && TimerCatchUp.IsMultipleOfPeriod(TimerCatchUp.Shared.IsAdjusting ? TimerCatchUp.Shared.Base : fc.DesiredTimeDifference, 1.0 / hz)
                         ? TimerCatchUp.PhaseError(updateStart, vsync, 1.0 / hz, double.IsNaN(s_phaseOffsetMs) ? 0.5 / hz : s_phaseOffsetMs / 1000) : double.NaN;
                     log?.SetPhase(phaseError);
-                    var interval = TimerCatchUp.Shared.Update(frame, frame, fc.DesiredTimeDifference, vSync && foreground && !paced && _timerPaced, phaseError);
+                    var interval = TimerCatchUp.Shared.Update(frame, frame, fc.DesiredTimeDifference, vSync && _window.CanDraw && !paced && _timerPaced, phaseError);
                     if (!double.IsNaN(interval))
                         fc.DesiredTimeDifference = interval;
                 }

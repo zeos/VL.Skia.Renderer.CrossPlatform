@@ -32,11 +32,11 @@ using (var host = new ConsoleAppHost(c => new Patch(c, options), s => { ((Patch)
 Out.Log($"host ended: exit code {Patch.ExitCode}");
 return Patch.ExitCode;
 
-sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool SelfTest, bool Lifecycle, bool Empty, CommonSpace Space, RectangleF Bounds, string? Modal, string? Offscreen)
+sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool SelfTest, bool Lifecycle, bool Empty, CommonSpace Space, RectangleF Bounds, string? Modal, string? Offscreen, double Deactivate)
 {
     public static Options Parse(string[] args)
     {
-        double maxFps = 60, seconds = 0; string? shot = null; bool self = false, life = false, empty = false; string? modal = null, offscreen = null;
+        double maxFps = 60, seconds = 0, deactivate = 0; string? shot = null; bool self = false, life = false, empty = false; string? modal = null, offscreen = null;
         var space = CommonSpace.Normalized; var bounds = default(RectangleF);
         for (int i = 0; i < args.Length; i++)
         {
@@ -48,6 +48,7 @@ sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool Se
                 case "--selftest": self = true; break;
                 case "--empty": empty = true; break;
                 case "--modal": modal = args[++i]; break;
+                case "--deactivate": deactivate = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--offscreen": offscreen = i + 1 < args.Length && !args[i + 1].StartsWith("--") ? args[++i] : ""; break;
                 case "--lifecycle": life = true; break;
                 case "--space": space = Enum.Parse<CommonSpace>(args[++i]); break;
@@ -57,7 +58,7 @@ sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool Se
                     break;
             }
         }
-        return new(maxFps, seconds, shot, self, life, empty, space, bounds, modal, offscreen);
+        return new(maxFps, seconds, shot, self, life, empty, space, bounds, modal, offscreen, deactivate);
     }
 }
 
@@ -76,7 +77,7 @@ sealed class Patch : IDisposable
     Stopwatch _sinceCreate = new();
     double _lastFps;
     int _frames, _framesSinceFps;
-    bool _shotTaken, _closed;
+    bool _shotTaken, _closed, _deactivated;
     long _allocInRenderer;
 
     public Patch(NodeContext context, Options options)
@@ -159,6 +160,15 @@ sealed class Patch : IDisposable
                 Out.Log($"drawable read back: {drawn} ({image.Width}x{image.Height})");
             };
             Out.Log($"screenshot: {path}");
+        }
+
+        // --deactivate N: the app becomes inactive (the window stays visible): pacing must not change
+        if (_options.Deactivate > 0 && !_deactivated && t > _options.Deactivate)
+        {
+            _deactivated = true;
+            Out.Log("deactivating the app");
+            VL.Skia.CrossPlatform.Interop.ObjC.V(VL.Skia.CrossPlatform.Interop.ObjC.P(VL.Skia.CrossPlatform.Interop.ObjC.Class("NSApplication"),
+                VL.Skia.CrossPlatform.Interop.Sel.SharedApplication), VL.Skia.CrossPlatform.Interop.ObjC.sel_registerName("deactivate"));
         }
 
         _selfTest?.Update(_frames);
