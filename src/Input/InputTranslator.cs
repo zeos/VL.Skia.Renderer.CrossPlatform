@@ -58,13 +58,16 @@ internal sealed class InputTranslator : IDisposable
     public void MouseMove(Vector2 position)
     {
         var inside = Contains(position);
-        if (inside != _inside)
+        if (inside && !_inside)
         {
-            _inside = inside;
-            if (inside)
-                _other.OnNext(new GotFocusNotification(_sender, Modifiers));
-            else if (_pressed == MouseButtons.None)
-                _other.OnNext(new LostFocusNotification(_sender, Modifiers));
+            _inside = true;
+            _other.OnNext(new GotFocusNotification(_sender, Modifiers));
+        }
+        else if (!inside && _inside && _pressed == MouseButtons.None)
+        {
+            // While a button is held the window keeps the mouse: it leaves on release
+            _inside = false;
+            _other.OnNext(new LostFocusNotification(_sender, Modifiers));
         }
         // Moves outside the window only while dragging (the window keeps the mouse), as on Windows
         if (inside || _pressed != MouseButtons.None)
