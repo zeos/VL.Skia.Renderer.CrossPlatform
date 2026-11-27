@@ -138,6 +138,9 @@ Next steps, in order:
    made current with `RenderContext.MakeCurrent(forRendering: true)` per frame as VL.Skia does, device lost → new
    ring. Readback Sync (ReadPixels), Async (glReadPixels into pixel pack buffers + fences, newest finished copy).
    0 bytes per frame. RTX 4070 Ti SUPER: 0.3–0.5 ms GPU at 1080p, 1.3–1.6 ms at 4K (test host, headless).
+   In vvvv 0399 (the author, over RDP): Result drawn in Renderer (Cross-Platform), Mouse/Keyboard from the window into
+   the off-screen layer (Camera (Orbit) at 1:1) work. Mouse positions are not mapped when Result is drawn scaled or
+   placed elsewhere (as in VL.Skia).
 3. Unit tests and a test-host run (offscreen image drawn in the window, readback pixels, GPU time at 1080p and 4K),
    help patch HowTo_OffScreen.vl (PC). Unit tests and test host done (abeec8f; Windows: AngleTargetTests, test host
    `--offscreen` headless); the help patch is open (with the author).
