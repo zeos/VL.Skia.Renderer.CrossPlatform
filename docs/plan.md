@@ -1,6 +1,6 @@
 # VL.Skia.CrossPlatform: plan
 
-Status (2026-11-26): planned, not started. VL.WebRenderer is finished first.
+Status: see "Status / next steps" at the end.
 
 ## Goal
 
@@ -80,3 +80,58 @@ GPU context on macOS/Linux) to avoid duplicate work; when it lands, the WinForms
 - GitHub repo for VL.Skia.CrossPlatform (private at first?).
 - .NET 10 SDK on the Mac session.
 - Ask the vvvv team whether VL.Skia's "RenderWindow (Upcoming Experimental)" is meant to become cross-platform.
+
+## Status / next steps (2026-11-27)
+
+Done (macOS, Apple M1): Renderer (Cross-Platform), plan steps 1–5; the HowTo_Skia3D export runs natively (the author,
+2026-11-27). Windows: the node shows VL.Skia's renderer window. Package .vl, help patch, logging, Background FPS, Info.
+
+Frame pacing (Mac session, commit 9aa2e92):
+
+- Cause of the frame drops: VL's PreciseMainLoopTimer schedules each tick an interval after the previous one *fired*,
+  so late ticks add up (59.8 fps on average) and beat against the 60 Hz display; with three drawables queued
+  nextDrawable blocked up to 16 ms per frame.
+- Fix, with VSync on and the timer pacing the loop (Max FPS ≤ refresh rate): timer catch-up through
+  FrameClock.DesiredTimeDifference (patch value restored when the window closes), Update phase-locked half a period
+  after a vsync (CAMetalDrawable.presentedTime), a frame is skipped instead of waiting when two still wait for the
+  display (a frame counts as waiting for 100 ms at most). Max FPS 0: unchanged, display-paced by nextDrawable.
+  Switches for comparison: VL_SKIA_CATCHUP=0, VL_SKIA_PHASE=off|ms, VL_SKIA_MAX_PENDING=N.
+- Per-frame timing: VL_SKIA_FRAME_LOG=path.csv (+ VL_SKIA_FRAME_LOG_SECONDS=N), see README.
+- Measured in the HowTo_Skia3D export, 28 s each:
+
+  | | before (2 runs) | after |
+  |---|---|---|
+  | frames shown twice | 6, 8 | 4 (0–5 over several runs) |
+  | ticks > 20 ms | 10, 15 | 3 |
+  | frames blocked in nextDrawable | 1061, 1569 | 0 |
+  | Update → on screen | 53–59 ms (max 89) | 25 ms |
+  | mainloop interval mean | 16.74 ms | 16.667 ms |
+
+  Test host: before 4 doubled frames, 71 ms latency; after 2, 32 ms. Max FPS 0: 60 fps, 0 doubled, 64 ms latency.
+  0 bytes allocated per frame. Export copy with the new DLL: artifacts/export-vsync-fix/ (on the Mac).
+
+Open, frame pacing:
+
+1. The doubled frames left (≈1 per 7 s) come with the phase locked and Update < 2 ms: the compositor shows the frame a
+   vsync late. Try: other phase offsets per machine, CAMetalLayer presentsWithTransaction or
+   presentDrawable:afterMinimumDuration:, full screen (direct to display), measuring GPU completion of Skia's work.
+2. Max FPS 0 has 3 frames of latency (64 ms): maximumDrawableCount 2 or the same phase lock driven by the display.
+3. 120 Hz ProMotion displays and Max FPS 50 on 60 Hz (catch-up only, no phase lock) are untested.
+4. the author to confirm in his export that the PerfMeter stays green.
+
+Next steps, in order:
+
+1. Shader warm-up when a window opens (draw typical primitives into an offscreen surface on the shared GRContext
+   before the first present). The cold-start "Error compiling MSL shader ... 300 ms" was not reproducible on the M1
+   (Metal caches deleted, CPU loaded); measure the first frame before/after anyway.
+2. Renderer (OffScreen Cross-Platform): Layer → SKImage on the shared Metal GRContext (ring of two MTLTextures with
+   cached surfaces and images: zero-copy in Renderer (Cross-Platform), feedback-safe), pins as VL.Skia's
+   Renderer (OffScreen) (Layer, Color, Clear, Space, Width, Height, Mouse, Keyboard, Enabled → Result), optional
+   Readback / Async Readback (Metal blit to a shared buffer) → Raster Image, CPU raster fallback. Mac WIP: git stash
+   "Mac WIP: Renderer (OffScreen Cross-Platform) targets" (ring base class + raster target); Metal backend-texture
+   interop (SkiaMetal.CreateBackendTexture, blit selectors) is already in 9aa2e92. Windows: wrap VL.Skia's
+   Renderer (OffScreen); the PC has an unfinished stash for that side.
+3. Unit tests and a test-host run (offscreen image drawn in the window, readback pixels, GPU time at 1080p and 4K),
+   help patch HowTo_OffScreen.vl (PC).
+4. Later: touch and gestures (Mac trackpad pinch/rotate, touchscreen Macs via external displays), Linux via SDL3
+   (not GLFW).
