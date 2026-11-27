@@ -51,13 +51,16 @@ Measured:
    deferred mouse-down is pending), Cmd+H (a hidden app's windows stay open; Hide, Hide Others, Show All in the app
    menu), autorelease pools (Metal context creation, Client Bounds, Refresh Rate, Show/Close), MetalTarget retires
    its ring and readback memory two frames late. Checked by the author in the HowTo_Skia3D export (export-fix8,
-   2026-11-27): Cmd+H and Dock restore, Hide Others / Show All, Cmd+Q, minimize/restore, resize work. Still to
-   check by hand: a title-bar click on the other of two windows (needs an osx-arm64 export of
-   tests/vvvv/Two_Windows.vl from the PC; VL.ImGui ships no macOS cimgui, so copy libcimgui.dylib from
-   VL.WebRenderer's runtimes/osx-arm64/native next to the exported binary, or the ImGui layer throws
-   DllNotFoundException every frame; with it both windows open, 2026-11-27). Lower, open: QuitRequested never resets after Cmd+Q; MetalTarget at
-   0 x 0 retries every frame; window surfaces sized from the window rather than the drawable texture; async readback
-   allocates 252 B per frame (a new SKImage per copy).
+   2026-11-27): Cmd+H and Dock restore, Hide Others / Show All, Cmd+Q, minimize/restore, resize work. Two windows
+   checked by the author in the tests/vvvv/Two_Windows.vl export (2026-11-27): works. VL.ImGui ships no macOS cimgui:
+   that export needed libcimgui.dylib from VL.WebRenderer's runtimes/osx-arm64/native copied next to the binary
+   (without it the ImGui layer throws DllNotFoundException every frame). Lower items fixed (29f627f): Quit closes
+   the windows open then, a window opened again stays open (--lifecycle checks it); a size the off-screen target
+   cannot make (0 x 0, over 16384) is tried once per size, not every frame, and MetalTarget does not ask Metal for
+   it (at 0 x 0 the validation layer asserts); window surfaces take their drawable texture's size. Kept: async
+   readback makes a new SKImage per copy (252 B per frame, only with Readback on), since Skia caches GPU uploads by
+   image id and an image's pixels must not change. For the PC: GlTarget and AngleTarget at 0 x 0 (fail quietly
+   on the first try).
 1. Windows: pacing on a local display (VL_SKIA_FRAME_LOG); a DPI or refresh rate change between screens; touch on a
    touch screen. (Two windows in a console export, title-bar clicks, close button, typing, drag and resize: tested by
    the author over RDP, 2026-11-27, tests/vvvv/Two_Windows.vl.)

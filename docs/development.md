@@ -56,7 +56,7 @@ wheel, type text.
 | `--space NAME`, `--bounds X,Y,W,H`, `--maxfps N` | space, initial bounds, MainLoop's Max FPS |
 | `--modal menu` | Windows: opens the system menu; frames must keep running in DefWindowProc's menu loop |
 | `--selftest` | macOS: synthetic AppKit mouse, key and scroll events, checks what the layer gets; nothing autoreleased into the caller's pool |
-| `--lifecycle` | macOS: bounds, full screen on and off, Cmd+H and unhide (the window stays open), close button; the app must end by itself |
+| `--lifecycle` | macOS: bounds, full screen on and off, Cmd+H and unhide (the window stays open), Quit then opened again (stays open), close button; the app must end by itself |
 | `--modal simulated` | macOS: a deferred mouse-down runs a tracking loop like a live resize; frames must keep running |
 | `--twowindows` | macOS: a second window: shared GRContext, input per window (the mouse-up stays behind a deferred mouse-down), pacing handed over |
 | `--deactivate N` | macOS: the app becomes inactive after N s; pacing must not change |
