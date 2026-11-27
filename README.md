@@ -23,6 +23,7 @@ Status: milestone 1 (plan steps 1–4, macOS) works in a test host on Apple Sili
 | Mouse, Keyboard | out | VL's Mouse and Keyboard devices of the window |
 | Client Bounds | out | Client area in DIP |
 | Is Open | out | False once the user closed the window |
+| Log To Console (optional) | in | Log messages (Information and above) also go to stdout as "VL.Skia.CrossPlatform <level>: ..." lines, for exported apps; they always go to vvvv's log. Default on |
 | Render Time | out | µs to draw and submit the frame |
 | Info | out | RendererInfo: OS, windowing (AppKit), graphics (Metal) and GPU, drawable pixels, window size, scale, color format, VSync, display refresh rate, Skia version. A new object only when something changes; ToString is a readable summary |
 
@@ -103,6 +104,15 @@ Set `VL_SKIA_DEBUG_EVENTS=1` to log every AppKit event the pump sees (stderr).
   Windows' WM_GESTURE).
 - Renderer (OffScreen Cross-Platform), several screens for Bounds (a rectangle off all screens), Always On Top,
   Commands: later steps of the plan.
+
+## Edit the help patch in vvvv (Windows)
+
+    start.bat
+
+builds `src`, makes `%LOCALAPPDATA%\VL.Skia.CrossPlatform\package-repository` (a junction to this repo) and starts the
+latest vvvv gamma with `help\HowTo_Skia3D.vl` and that package repository (`start.bat nobuild other.vl` for another
+patch). Close vvvv before building: it locks `lib
+et10.0\VL.Skia.CrossPlatform.dll`. On Windows the node is inert.
 
 ## Export a patch for macOS (from Windows)
 

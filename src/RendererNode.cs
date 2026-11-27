@@ -7,7 +7,9 @@ using VL.Core.Import;
 using VL.Lib.IO;
 using VL.Lib.Animation;
 using VL.Lib.IO.Notifications;
+using Microsoft.Extensions.Logging;
 using VL.Model;
+using VL.Skia.CrossPlatform.Logging;
 using VL.Skia.CrossPlatform.Mac;
 using static VL.Skia.CrossPlatform.Interop.ObjC;
 
@@ -42,6 +44,8 @@ public sealed class RendererNode : IDisposable
     readonly IFrameClock? _clock;
     double _frameFallback;
     RendererInfo _info = RendererInfo.None;
+    readonly ILogger _logger;
+    bool _wasOpen, _wasFullScreen, _wasPaced;
 
     /// <param name="nodeContext"></param>
     /// <param name="bounds">Initial client bounds in DIP from the top left of the primary screen. Empty: 600x400, centered.</param>
@@ -49,6 +53,7 @@ public sealed class RendererNode : IDisposable
     {
         _nodeContext = nodeContext;
         _appHost = nodeContext.AppHost;
+        _logger = ConsoleMirrorLogger.Create<RendererNode>(_appHost);
         if (!OperatingSystem.IsMacOS())
         {
             // Windows and Linux come later (on Windows VL.Skia's Renderer does the job): stay inert so patches using
@@ -57,7 +62,18 @@ public sealed class RendererNode : IDisposable
             _disposed = true;
             return;
         }
-        _native = new MacWindow(_appHost, bounds, "Skia");
+        try
+        {
+            _native = new MacWindow(_appHost, bounds, "Skia");
+        }
+        catch (Exception e)
+        {
+            // No Metal device, no window server (e.g. over SSH), not on the main thread: say why, stay inert
+            _logger.LogError(e, "Renderer (Cross-Platform) could not open its window: {Reason}", e.Message);
+            _subscription = System.Reactive.Disposables.Disposable.Empty;
+            _disposed = true;
+            return;
+        }
         _subscription = _window.Notifications.Subscribe(OnNotification);
         _window.LiveResize = OnLiveResize;
         _keepAlive = _appHost.KeepAlive();
@@ -94,6 +110,7 @@ public sealed class RendererNode : IDisposable
     /// <param name="enabled">Render. When off the window keeps its last image and still delivers input.</param>
     /// <param name="backgroundFps">Frame rate of the whole app while it is in the background: the app inactive, or the
     /// window minimized or covered. -1: the same as in the foreground (MainLoop).</param>
+    /// <param name="logToConsole">Log messages (Information and above) also go to the console (stdout), for exported apps.</param>
     /// <param name="isOpen">False once the user closed the window.</param>
     /// <param name="renderTime">Time to draw the layer in µs.</param>
     public void Update(
@@ -107,11 +124,13 @@ public sealed class RendererNode : IDisposable
         [DefaultValue(true)] bool enableKeyboardShortcuts,
         [DefaultValue(true)] bool enabled,
         [Pin(Name = "Background FPS", Visibility = PinVisibility.Optional)][DefaultValue(-1f)] float backgroundFps,
+        [Pin(Name = "Log To Console", Visibility = PinVisibility.Optional)][DefaultValue(true)] bool logToConsole,
         out bool isOpen,
         out float renderTime)
     {
         renderTime = 0;
         isOpen = false;
+        ConsoleMirrorLogger.Enabled = logToConsole;
         if (_disposed)
             return;
         _enabled = enabled;
@@ -132,13 +151,34 @@ public sealed class RendererNode : IDisposable
             UpdateKeepAlive();
 
             isOpen = _window.IsOpen;
+            if (isOpen != _wasOpen)
+            {
+                _wasOpen = isOpen;
+                if (!isOpen)
+                    _logger.LogInformation("Window \"{Title}\" closed", _window.Title);
+                else if (!ReferenceEquals(_info, RendererInfo.None))
+                    _logger.LogInformation("Window \"{Title}\" shown again", _window.Title);
+            }
             if (isOpen)
             {
                 UpdateInfo(vSync);
+                var fullScreen = _window.FullScreen;
+                if (fullScreen != _wasFullScreen)
+                {
+                    _wasFullScreen = fullScreen;
+                    _logger.LogInformation("Full screen {State}", fullScreen ? "on" : "off");
+                }
                 // Background FPS: the first renderer of a frame may hold the mainloop back (BackgroundPacer)
+                var foreground = MacApplication.IsActive && _window.CanDraw;
+                var paced = !foreground && backgroundFps > 0;
+                if (paced != _wasPaced)
+                {
+                    _wasPaced = paced;
+                    if (_logger.IsEnabled(LogLevel.Debug))
+                        _logger.LogDebug(paced ? "In the background: Background FPS {Fps}" : "In the foreground again (Background FPS {Fps})", backgroundFps);
+                }
                 var frame = _clock != null ? _clock.Time.Seconds : ++_frameFallback;
-                BackgroundPacer.WaitUntil(BackgroundPacer.Shared.Report(frame, Stopwatch.GetTimestamp(),
-                    MacApplication.IsActive && _window.CanDraw, backgroundFps));
+                BackgroundPacer.WaitUntil(BackgroundPacer.Shared.Report(frame, Stopwatch.GetTimestamp(), foreground, backgroundFps));
             }
             if (!enabled || !isOpen)
             {
@@ -165,8 +205,17 @@ public sealed class RendererNode : IDisposable
         if (!ReferenceEquals(i, RendererInfo.None) && i.SizeInPixels == pixels && i.WindowSize == size && i.Scaling == scale
             && i.VSync == vSync && i.RefreshRate == hz)
             return;
+        var first = ReferenceEquals(i, RendererInfo.None);
         _info = new RendererInfo(RendererInfo.OperatingSystemName(), "AppKit", "Metal", _window.DeviceName, pixels, size, scale,
             "BGRA 8 bit", "sRGB", vSync, hz, RendererInfo.SkiaVersions());
+        if (first)
+            _logger.LogInformation("Window \"{Title}\" opened: {Info}", _window.Title, _info.ToString().Replace(Environment.NewLine, "; "));
+        else if (scale != i.Scaling || hz != i.RefreshRate)
+            _logger.LogInformation("Screen changed: scale {Scale}, {Hz} Hz, {Width} x {Height} px", scale, hz, pixels.X, pixels.Y);
+        else if (vSync != i.VSync)
+            _logger.LogInformation("VSync {State}", vSync ? "on" : "off");
+        else if (_logger.IsEnabled(LogLevel.Debug))
+            _logger.LogDebug("Resized: {Width} x {Height} px ({PointsWidth} x {PointsHeight} pt)", pixels.X, pixels.Y, size.X, size.Y);
     }
 
     /// <summary>Draws the current layer into the next drawable and presents it. Inside an autorelease pool.</summary>
