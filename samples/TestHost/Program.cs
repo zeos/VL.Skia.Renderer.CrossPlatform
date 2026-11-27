@@ -15,6 +15,7 @@ using VL.Skia.CrossPlatform.Mac;
 //   --selftest          post synthetic AppKit input events and check the notifications the layer gets
 //   --lifecycle         resize, full screen on/off, close button: the app must end by itself
 //   --modal resize|move a synthetic drag on the window's corner or title bar: do frames run during AppKit's loop?
+//   --offscreen [PNG]   Renderer (OffScreen Cross-Platform): Result in the window, readback checks, GPU time 1080p/4K
 //   --empty             draw nothing and log the managed allocations per frame of the renderer itself
 //   --space NAME        Normalized (default), DIP, DIPTopLeft, PixelTopLeft
 //   --bounds X,Y,W,H    initial client bounds in DIP
@@ -31,11 +32,11 @@ using (var host = new ConsoleAppHost(c => new Patch(c, options), s => { ((Patch)
 Out.Log($"host ended: exit code {Patch.ExitCode}");
 return Patch.ExitCode;
 
-sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool SelfTest, bool Lifecycle, bool Empty, CommonSpace Space, RectangleF Bounds, string? Modal)
+sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool SelfTest, bool Lifecycle, bool Empty, CommonSpace Space, RectangleF Bounds, string? Modal, string? Offscreen)
 {
     public static Options Parse(string[] args)
     {
-        double maxFps = 60, seconds = 0; string? shot = null; bool self = false, life = false, empty = false; string? modal = null;
+        double maxFps = 60, seconds = 0; string? shot = null; bool self = false, life = false, empty = false; string? modal = null, offscreen = null;
         var space = CommonSpace.Normalized; var bounds = default(RectangleF);
         for (int i = 0; i < args.Length; i++)
         {
@@ -47,6 +48,7 @@ sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool Se
                 case "--selftest": self = true; break;
                 case "--empty": empty = true; break;
                 case "--modal": modal = args[++i]; break;
+                case "--offscreen": offscreen = i + 1 < args.Length && !args[i + 1].StartsWith("--") ? args[++i] : ""; break;
                 case "--lifecycle": life = true; break;
                 case "--space": space = Enum.Parse<CommonSpace>(args[++i]); break;
                 case "--bounds":
@@ -55,7 +57,7 @@ sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool Se
                     break;
             }
         }
-        return new(maxFps, seconds, shot, self, life, empty, space, bounds, modal);
+        return new(maxFps, seconds, shot, self, life, empty, space, bounds, modal, offscreen);
     }
 }
 
@@ -69,6 +71,7 @@ sealed class Patch : IDisposable
     readonly SelfTest? _selfTest;
     readonly LifecycleTest? _lifecycle;
     readonly ModalTest? _modal;
+    readonly OffscreenTest? _offscreen;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     Stopwatch _sinceCreate = new();
     double _lastFps;
@@ -91,6 +94,8 @@ sealed class Patch : IDisposable
             _selfTest = new SelfTest(window, _layer);
         if (options.Lifecycle)
             _lifecycle = new LifecycleTest(window);
+        if (options.Offscreen != null)
+            _offscreen = new OffscreenTest(context, options.Offscreen.Length > 0 ? options.Offscreen : null);
         if (options.Modal != null)
             _modal = new ModalTest(window, options.Modal);
         Out.Log($"patch Create: window {window.WindowNumber}, GPU {window.DeviceName}, client bounds {window.ClientBounds}, " +
@@ -99,8 +104,22 @@ sealed class Patch : IDisposable
 
     public void Update()
     {
+        try
+        {
+            UpdateCore();
+        }
+        catch (Exception e)
+        {
+            Out.Log($"patch Update: {e}");
+            throw;
+        }
+    }
+
+    void UpdateCore()
+    {
         var before = GC.GetAllocatedBytesForCurrentThread();
-        _renderer.Update(_layer, "Renderer (Cross-Platform) test", new Color4(0.08f, 0.09f, 0.12f, 1), true, _options.Space,
+        _offscreen?.Update(_frames);
+        _renderer.Update(_offscreen?.Composite(_layer) ?? (ILayer)_layer, "Renderer (Cross-Platform) test", new Color4(0.08f, 0.09f, 0.12f, 1), true, _options.Space,
             true, true, true, true, -1f, true, out var isOpen, out var renderTime);
         if (_frames >= 120)
             _allocInRenderer += GC.GetAllocatedBytesForCurrentThread() - before;
@@ -145,7 +164,7 @@ sealed class Patch : IDisposable
         _selfTest?.Update(_frames);
         _lifecycle?.Update(_frames);
         _modal?.Update(_frames);
-        if (_modal is { Done: true } && !_closed)
+        if ((_modal is { Done: true } || _offscreen is { Done: true }) && !_closed)
         {
             _closed = true;
             _renderer.Window!.Close();
@@ -173,6 +192,9 @@ sealed class Patch : IDisposable
             ExitCode = 1;
         if (_modal != null && !_modal.Passed)
             ExitCode = 1;
+        if (_offscreen != null && !_offscreen.Passed)
+            ExitCode = 1;
+        _offscreen?.Dispose();
         _renderer.Dispose();
     }
 }
