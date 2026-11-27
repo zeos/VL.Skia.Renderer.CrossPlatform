@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs VL's own export host (VL.App.Console's ConsoleAppHost, as in Program.Main of a vvvv console export) with a
+       probe instead of a patch, and logs which thread the mainloop runs on. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The vvvv gamma build on this PC (8.0-0392), the same one the author's macOS exports use -->
+    <PackageReference Include="VL.App.Console" Version="2026.8.0-0392-g3c6e4e5632" />
+  </ItemGroup>
+</Project>

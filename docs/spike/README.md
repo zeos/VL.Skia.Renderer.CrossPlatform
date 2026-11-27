@@ -1,8 +1,9 @@
 # SkiaDesktop spike
 
-The spike that proved the approach (2026-11-26): what was measured and found before the package was written. The two
-prototypes (MainThreadProbe, MetalWindow) were removed on 2026-11-27, their code grew into `src/`; they are in the git
-history (`git show d526c65:spike/MetalWindow/Program.cs`). The logs are in `results/`.
+The spike that proved the approach (2026-11-26): what was measured and found before the package was written. The Metal
+window prototype (MetalWindow) was removed on 2026-11-27, its code grew into `src/` (git history:
+`git show d526c65:spike/MetalWindow/Program.cs`). The main-thread probe lives on in `tools/MainThreadProbe` (now also
+for Linux: `dotnet run --project tools/MainThreadProbe`). The logs are in `results/`.
 
 ## MainThreadProbe
 

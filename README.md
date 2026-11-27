@@ -89,6 +89,7 @@ VL.Skia.CrossPlatform.vl   the package document (references lib/net10.0/VL.Skia.
 help/                      HowTo_Skia3D.vl: a VL.Skia3d scene with Camera (Orbit) in Renderer (Cross-Platform)
 tools/export/              FromSource.targets: exports of patches here build the node from src (no pack needed)
 tools/winforms-standin/    stand-in System.Windows.Forms.dll for macOS/Linux exports (VL.Skia issue, as in VL.WebRenderer)
+tools/MainThreadProbe/     VL's console export host with a probe: which thread the mainloop runs on (macOS, Linux)
 tools/zip-mac.py           zips an export for the Mac with the executable bits kept (from Windows)
 tools/frames.py            summary of a VL_SKIA_FRAME_LOG csv (fps, long frames, doubled frames, latency, GCs)
 docs/spike/                the spike that proved the approach: findings and logs
