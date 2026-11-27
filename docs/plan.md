@@ -48,8 +48,8 @@ Windows, usable in the editor and in exports. A package of its own, not part of 
 About 8–10 developer days in size; milestone "HowTo_Skia3D natively with orbiting" after steps 1–5. With the setup below
 the calendar time is a few days of sessions.
 
-Later: Linux (GLFW, OpenGL via GLX/EGL, libglfw for linux-x64/arm64 built for old glibc; testable in WSL), ~3–4 days.
-Own Windows path (Win32 window + ANGLE, enables Windows console exports), ~2–3 days, low priority. Nice-to-haves from the
+Later: Linux (SDL3 instead of GLFW, decided since; OpenGL via GLX/EGL; testable in WSL), ~3–4 days.
+Own Windows path (Win32 window + ANGLE, enables Windows console exports), ~2–3 days, right after Linux (see next steps). Nice-to-haves from the
 survey (touch, always on top, title bar, commands). Cross-platform video is a separate package (FFmpeg for playback,
 AVFoundation for macOS cameras), ~1–2 weeks.
 
@@ -121,10 +121,12 @@ Open, frame pacing:
 
 Next steps, in order:
 
-1. Shader warm-up when a window opens (draw typical primitives into an offscreen surface on the shared GRContext
-   before the first present). The cold-start "Error compiling MSL shader ... 300 ms" was not reproducible on the M1
-   (Metal caches deleted, CPU loaded); measure the first frame before/after anyway.
-2. Renderer (OffScreen Cross-Platform): Layer → SKImage on the shared Metal GRContext (ring of two MTLTextures with
+1. Done (68359a1): shader warm-up when a window opens. HowTo_Skia3D's first frame: flush/submit 7 → 3 ms (warm Metal
+   cache), 191 ms → once 1.9 s before the window appears (empty cache); the rest of its first frame (26–38 ms) is the
+   patch's own first Layer.Render on the CPU. Also done since: frames during AppKit's resize/move loops (b03f65e), no
+   stuck button after them and presentation during live resize (6c9b091), catch-up/phase lock while the app is inactive
+   but visible (be396ae).
+2. Done on the Mac (abeec8f): Renderer (OffScreen Cross-Platform): Layer → SKImage on the shared Metal GRContext (ring of two MTLTextures with
    cached surfaces and images: zero-copy in Renderer (Cross-Platform), feedback-safe), pins as VL.Skia's
    Renderer (OffScreen) (Layer, Color, Clear, Space, Width, Height, Mouse, Keyboard, Enabled → Result), optional
    Readback / Async Readback (Metal blit to a shared buffer) → Raster Image, CPU raster fallback. Mac WIP: git stash
@@ -132,15 +134,21 @@ Next steps, in order:
    interop (SkiaMetal.CreateBackendTexture, blit selectors) is already in 9aa2e92. Windows: wrap VL.Skia's
    Renderer (OffScreen); the PC has an unfinished stash for that side.
 3. Unit tests and a test-host run (offscreen image drawn in the window, readback pixels, GPU time at 1080p and 4K),
-   help patch HowTo_OffScreen.vl (PC).
+   help patch HowTo_OffScreen.vl (PC). Unit tests and test host done (abeec8f); the help patch and the Windows wrap are open.
 4. Done (2026-11-27): Mac trackpad pinch/rotate/smart zoom as VL gesture notifications (WM_GESTURE shaped: GestureBegin,
    GestureZoom with the finger distance (1000 at the start), GestureRotate with GID_ROTATE_ANGLE_TO_ARGUMENT,
    GestureTwoFingerTap for smart zoom, GestureEnd).
 5. Later, not a priority: touchscreen Macs (new models have one): first check what current macOS/AppKit offers for
    direct touch on the built-in screen, then map it to VL touch notifications (external USB touch monitors only act as
-   a mouse on macOS); Linux via SDL3 (not GLFW), which has touchscreen events.
+   a mouse on macOS).
 6. Raw trackpad finger touches (NSTouch, indirect, normalized 0..1 on the trackpad) as VL touch notifications,
    optional, after gestures.
+7. Linux via SDL3 (not GLFW; it has touchscreen events), OpenGL GRContext. Functional tests in WSL2/WSLg (GUI windows,
+   GPU through Mesa D3D12; frame timing there is not representative), measurements on real Linux hardware.
+8. Then our own Windows path (decided by the author, 2026-11-27): Win32 window via P/Invoke, own message pump in Update,
+   ANGLE (libEGL/libGLESv2) + GRContext.CreateGl, no WinForms, own input including the touch-cancel rule below. Goal:
+   one console export that runs on all three systems. It replaces the VL.Skia WinForms fallback for exports; whether
+   the editor keeps VL.Skia's window is decided then.
 
 Touch and cancelled contacts (vvvv/VL.StandardLibs#728, "TouchNotificationKind - missing TouchCancel", open): VL has
 only TouchDown/Up/Move, and VL.Skia's WinForms TouchMessageProcessor and VL.Stride drop contacts the OS cancels
@@ -149,4 +157,5 @@ this package: every touch source we add (Mac NSTouch with phase Cancelled, Linux
 for each outstanding id on cancel, capture or focus loss, hide and dispose; TouchCancel once vvvv adds it. The same
 principle as the mouse-button release after AppKit's loops. Already so for mouse, keys and gestures: losing the focus,
 closing and disposing release held buttons (MouseUp), held keys (KeyUp) and end a gesture (GestureEnd with GF_END).
-The Windows path uses VL.Skia's window and inherits that bug until upstream fixes it.
+The Windows path uses VL.Skia's window and inherits that bug until upstream fixes it (or our own Windows path, item 8,
+replaces it).
