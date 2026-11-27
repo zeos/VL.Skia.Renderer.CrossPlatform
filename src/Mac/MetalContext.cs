@@ -35,7 +35,12 @@ internal sealed class MetalContext
         Queue = P(Device, Sel.NewCommandQueue);
         DeviceName = ToManagedString(P(Device, Sel.Name)) ?? "Metal";
         GRContext = SkiaMetal.CreateContext(Device, Queue);
+        if (ShaderWarmUp.Enabled)
+            WarmUpMilliseconds = ShaderWarmUp.Run(GRContext);
     }
+
+    /// <summary>Time the shader warm-up took when the context was created (ms), NaN when it did not run.</summary>
+    public double WarmUpMilliseconds { get; } = double.NaN;
 
     /// <summary>The context of the given app, created on first use. Dispose the handle when done.</summary>
     public static Handle Acquire(object app)

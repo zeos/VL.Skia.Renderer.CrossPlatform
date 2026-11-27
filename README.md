@@ -120,9 +120,11 @@ display before one is skipped, default 2).
   yet; that needs NSTextInputClient.
 - Pinch, rotate and smart-zoom trackpad gestures are not forwarded yet (VL's GestureNotification is shaped after
   Windows' WM_GESTURE).
-- Cold start on macOS: Skia 2.88 gives up on a Metal shader that takes over 300 ms to compile ("Error compiling MSL
-  shader ... Compilation took longer than 300 ms" in the log); the first frame or two may miss a draw, then it is
-  cached. A newer Skia (longer timeout, persistent shader cache) fixes it.
+- Cold start on macOS: Skia compiles a Metal pipeline the first time a primitive is drawn (60–300 ms each with an empty
+  Metal cache, and Skia 2.88 gives up on one that takes over 300 ms: "Error compiling MSL shader ... Compilation took
+  longer than 300 ms"). So the first window of an app draws typical primitives off-screen before it appears (shader
+  warm-up, `VL_SKIA_WARMUP=0` turns it off): about 50 ms with a warm Metal cache, about 3–4 s once per machine with an
+  empty one (Apple M1). First visible frame on the M1: 10–50 ms → 4–5 ms (warm cache), 840 ms → 40 ms (empty cache).
 - Renderer (OffScreen Cross-Platform), several screens for Bounds (a rectangle off all screens), Always On Top,
   Commands: later steps of the plan.
 

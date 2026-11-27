@@ -264,7 +264,11 @@ public sealed class RendererNode : IDisposable
         _info = new RendererInfo(RendererInfo.OperatingSystemName(), "AppKit", "Metal", _window.DeviceName, pixels, size, scale,
             "BGRA 8 bit", "sRGB", vSync, hz, RendererInfo.SkiaVersions());
         if (first)
+        {
             _logger.LogInformation("Window \"{Title}\" opened: {Info}", _window.Title, _info.ToString().Replace(Environment.NewLine, "; "));
+            if (!double.IsNaN(_window.Gpu.WarmUpMilliseconds))
+                _logger.LogInformation("Shader warm-up: {Ms:F1} ms", _window.Gpu.WarmUpMilliseconds);
+        }
         else if (scale != i.Scaling || hz != i.RefreshRate)
             _logger.LogInformation("Screen changed: scale {Scale}, {Hz} Hz, {Width} x {Height} px", scale, hz, pixels.X, pixels.Y);
         else if (vSync != i.VSync)
