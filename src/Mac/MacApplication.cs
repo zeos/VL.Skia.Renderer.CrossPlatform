@@ -85,6 +85,12 @@ internal static unsafe class MacApplication
 
     public static void Unregister(MacWindow window) => s_windows.Remove(window.Handle);
 
+    public static void ReleaseStuckButtons()
+    {
+        foreach (var window in s_windows.Values)
+            window.ReleaseStuckButtons();
+    }
+
     /// <summary>
     /// Drains all waiting events without blocking. Call inside an autorelease pool. Cheap when nothing is waiting, so
     /// every window may call it each frame.

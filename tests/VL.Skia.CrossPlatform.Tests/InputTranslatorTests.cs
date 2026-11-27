@@ -226,4 +226,31 @@ public class InputTranslatorTests : IDisposable
         _input.MouseDown(new Vector2(1000, 700), MouseButtons.Left);
         Assert.Equal(new Vector2(1024, 768), Single<MouseDownNotification>().ClientArea);
     }
+
+    [Fact]
+    public void ReleasesButtonsWhoseMouseUpWasLost()
+    {
+        // A mouse-down that started AppKit's live resize: the loop takes the mouse-up
+        _input.MouseDown(new Vector2(795, 595), MouseButtons.Left);
+        _input.MouseDown(new Vector2(795, 595), MouseButtons.Right);
+        _input.ReleaseButtonsNotPressed(MouseButtons.Right, new Vector2(700, 500)); // right still held
+        var up = Single<MouseUpNotification>();
+        Assert.Equal(MouseButtons.Left, up.Buttons);
+        Assert.Equal(new Vector2(700, 500), up.Position);
+        Assert.Equal(MouseButtons.Right, _input.PressedButtons);
+        _input.ReleaseButtonsNotPressed(MouseButtons.None, new Vector2(700, 500));
+        Assert.Equal(MouseButtons.None, _input.PressedButtons);
+        Assert.Equal(2, _got.OfType<MouseUpNotification>().Count());
+        _input.ReleaseButtonsNotPressed(MouseButtons.None, new Vector2(700, 500)); // nothing held: nothing sent
+        Assert.Equal(2, _got.OfType<MouseUpNotification>().Count());
+    }
+
+    [Theory]
+    [InlineData(0UL, MouseButtons.None)]
+    [InlineData(1UL, MouseButtons.Left)]
+    [InlineData(2UL, MouseButtons.Right)]
+    [InlineData(5UL, MouseButtons.Left | MouseButtons.Middle)]
+    [InlineData(24UL, MouseButtons.XButton1 | MouseButtons.XButton2)]
+    public void PressedMouseButtonsMask(ulong mask, MouseButtons expected)
+        => Assert.Equal(expected, InputTranslator.ButtonsFromPressedMask(mask));
 }

@@ -40,7 +40,7 @@ internal static unsafe class ModalLoop
     static readonly SingleThreadedSynchronizationContext.Frame s_drainFrame = new();
     static SingleThreadedSynchronizationContext? s_context;
     static IntPtr s_event, s_timer, s_commonModes;
-    static bool s_draining;
+    static bool s_draining, s_looped;
 
     /// <summary>Inside AppKit's own loop (started by a deferred event): <see cref="MacApplication.Pump"/> does nothing.</summary>
     public static bool Active { get; private set; }
@@ -81,6 +81,7 @@ internal static unsafe class ModalLoop
             CFRunLoopTimerSetNextFireDate(s_timer, CFAbsoluteTimeGetCurrent() + PollInterval);
             CFRunLoopAddTimer(CFRunLoopGetMain(), s_timer, s_commonModes);
             Active = true;
+            s_looped = false;
             if (SendEventForTest != null)
                 SendEventForTest(e);
             else
@@ -90,6 +91,8 @@ internal static unsafe class ModalLoop
         {
             Active = false;
             CFRunLoopRemoveTimer(CFRunLoopGetMain(), s_timer, s_commonModes);
+            if (s_looped)
+                MacApplication.ReleaseStuckButtons(); // AppKit's loop took the mouse-up
             V(e, Sel.Release);
             objc_autoreleasePoolPop(pool);
         }
@@ -111,6 +114,7 @@ internal static unsafe class ModalLoop
         var context = s_context;
         if (!Active || s_draining || context == null)
             return;
+        s_looped = true; // sendEvent: did not return at once: AppKit runs a loop
         s_draining = true;
         var before = MacApplication.FramesPumped;
         try

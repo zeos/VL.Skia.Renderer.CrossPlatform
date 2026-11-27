@@ -223,6 +223,9 @@ internal static class Sel
     public static readonly IntPtr EndEncoding = R("endEncoding");
     public static readonly IntPtr Status = R("status");
     public static readonly IntPtr WaitUntilCompleted = R("waitUntilCompleted");
+    public static readonly IntPtr WaitUntilScheduled = R("waitUntilScheduled");
+    public static readonly IntPtr Present = R("present");
+    public static readonly IntPtr SetPresentsWithTransaction = R("setPresentsWithTransaction:");
     public static readonly IntPtr GPUStartTime = R("GPUStartTime");
     public static readonly IntPtr GPUEndTime = R("GPUEndTime");
     public static readonly IntPtr SetLabel = R("setLabel:");
@@ -265,6 +268,7 @@ internal static class Sel
     public static readonly IntPtr SetFrameSize = R("setFrameSize:");
     public static readonly IntPtr InLiveResize = R("inLiveResize");
     public static readonly IntPtr MouseLocation = R("mouseLocation");
+    public static readonly IntPtr PressedMouseButtons = R("pressedMouseButtons");
     public static readonly IntPtr WindowNumberAtPoint = R("windowNumberAtPoint:belowWindowWithWindowNumber:");
     public static readonly IntPtr ConvertPointFromScreen = R("convertPointFromScreen:");
     public static readonly IntPtr SetOpaque = R("setOpaque:");

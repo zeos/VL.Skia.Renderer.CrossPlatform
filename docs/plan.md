@@ -137,3 +137,5 @@ Next steps, in order:
 5. Later, not a priority: touchscreen Macs (new models have one): first check what current macOS/AppKit offers for
    direct touch on the built-in screen, then map it to VL touch notifications (external USB touch monitors only act as
    a mouse on macOS); Linux via SDL3 (not GLFW), which has touchscreen events.
+6. Raw trackpad finger touches (NSTouch, indirect, normalized 0..1 on the trackpad) as VL touch notifications,
+   optional, after gestures.

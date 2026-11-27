@@ -113,9 +113,10 @@ sealed unsafe class ModalTest(MacWindow window, string kind)
             Thread.Sleep(300);
             var end = window.ClientBounds;
             var fps = _framesDuringDrag / _drag.Elapsed.TotalSeconds;
-            Passed = _framesDuringDrag >= DragSeconds * 60 * 0.8 && end != start;
+            var held = window.PressedButtons;
+            Passed = _framesDuringDrag >= DragSeconds * 60 * 0.8 && end != start && held == VL.Lib.IO.MouseButtons.None;
             Out.Log($"modal test ({kind}): {_framesDuringDrag} frames during the {_drag.Elapsed.TotalSeconds:F1} s drag ({fps:F0} fps), " +
-                $"longest gap {_maxGapMs:F0} ms, {_sizesSeen} sizes seen, bounds now {end}: {(Passed ? "PASSED" : "FAILED")}");
+                $"longest gap {_maxGapMs:F0} ms, {_sizesSeen} sizes seen, bounds now {end}, buttons VL still holds: {held}: {(Passed ? "PASSED" : "FAILED")}");
             _done = true;
         }) { IsBackground = true, Name = "ModalTest" };
         thread.Start();

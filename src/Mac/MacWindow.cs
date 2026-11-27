@@ -38,7 +38,7 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
     readonly SurfaceCache _surfaces = new();
     readonly PresentQueue _presented = new();
     string _title = "";
-    bool _eventFromScreen;
+    bool _eventFromScreen, _liveResize;
     bool _open = true, _focused, _vsync = true, _showCursor = true, _cursorHidden, _disposed;
     double _scale, _viewWidth, _viewHeight;
     int _pixelWidth, _pixelHeight;
@@ -99,6 +99,9 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
     }
 
     public IntPtr Handle => _window;
+
+    /// <summary>The buttons VL holds (after a MouseDown, until its MouseUp).</summary>
+    internal VL.Lib.IO.MouseButtons PressedButtons => _input.PressedButtons;
     public IntPtr View => _view;
 
     /// <summary>Called while the user resizes the window (AppKit's live resize loop): draw a frame at the new size.</summary>
@@ -267,6 +270,19 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
         UpdateState();
     }
 
+    /// <summary>A button VL holds that the mouse no longer presses (its mouse-up went to AppKit's resize or move
+    /// loop) is released at the mouse's position. Called when such a loop ended.</summary>
+    public void ReleaseStuckButtons()
+    {
+        if (_disposed || _input.PressedButtons == MouseButtons.None)
+            return;
+        var pressed = InputTranslator.ButtonsFromPressedMask(U(Class("NSEvent"), Sel.PressedMouseButtons));
+        if ((_input.PressedButtons & ~pressed) == MouseButtons.None)
+            return;
+        var p = Point(_window, Sel.ConvertPointFromScreen, Point(Class("NSEvent"), Sel.MouseLocation));
+        _input.ReleaseButtonsNotPressed(pressed, Geometry.ToClientPixels(p.X, p.Y, _viewHeight, _scale));
+    }
+
     void UpdateState()
     {
         if (_open && B(_window, Sel.IsVisible) == 0 && B(_window, Sel.IsMiniaturized) == 0)
@@ -311,7 +327,15 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
         // Paced by the mainloop's timer: never wait for a drawable. When two frames are still waiting for the display,
         // this one is skipped (the display has enough to show); waiting would make this frame late and the timer and the
         // display beat against each other. Faster loops (Max FPS 0) wait for a drawable: that paces them to the display.
-        if (timerPaced && _vsync && _presented.Pending() >= PresentQueue.MaxPending)
+        // During a live resize the window server shows frames in step with the window's frame (presentsWithTransaction):
+        // presentedTime is late or never set then, so nothing counts as waiting
+        var liveResize = B(_view, Sel.InLiveResize) != 0;
+        if (liveResize != _liveResize)
+        {
+            _liveResize = liveResize;
+            V(_layer, Sel.SetPresentsWithTransaction, liveResize ? (byte)1 : (byte)0);
+        }
+        if (timerPaced && _vsync && !liveResize && _presented.Pending() >= PresentQueue.MaxPending)
         {
             Log?.Skip();
             return null;
@@ -333,8 +357,18 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
         gr.Submit();
         Log?.BeginPresent();
         var commandBuffer = P(_gpu.Context.Queue, Sel.CommandBuffer);
-        V(commandBuffer, Sel.PresentDrawable, drawable);
-        V(commandBuffer, Sel.Commit);
+        if (_liveResize)
+        {
+            // In the window's own transaction, so the content changes size together with the frame (no stretching)
+            V(commandBuffer, Sel.Commit);
+            V(commandBuffer, Sel.WaitUntilScheduled);
+            V(drawable, Sel.Present);
+        }
+        else
+        {
+            V(commandBuffer, Sel.PresentDrawable, drawable);
+            V(commandBuffer, Sel.Commit);
+        }
         _presented.Add(drawable);
         Log?.EndPresent();
     }
@@ -363,6 +397,8 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
                 break;
             case MouseMoved or LeftMouseDragged or RightMouseDragged or OtherMouseDragged:
                 _input.SetModifierFlags(U(e, Sel.ModifierFlags));
+                if (type == MouseMoved && _input.PressedButtons != MouseButtons.None)
+                    _input.ReleaseButtonsNotPressed(MouseButtons.None, Position(e)); // a move without a button: a mouse-up was lost
                 _input.MouseMove(Position(e));
                 UpdateCursor();
                 break;

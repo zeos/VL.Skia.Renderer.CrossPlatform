@@ -235,6 +235,29 @@ internal sealed class InputTranslator : IDisposable
 
     bool Contains(Vector2 p) => p.X >= 0 && p.Y >= 0 && p.X < ClientArea.X && p.Y < ClientArea.Y;
 
+    /// <summary>The buttons of +[NSEvent pressedMouseButtons] (bit 0 left, 1 right, 2 middle, 3/4 back/forward).</summary>
+    public static MouseButtons ButtonsFromPressedMask(ulong mask)
+    {
+        var buttons = MouseButtons.None;
+        for (int i = 0; i < 5; i++)
+            if ((mask & (1UL << i)) != 0)
+                buttons |= ButtonFromNumber(i);
+        return buttons;
+    }
+
+    /// <summary>
+    /// Releases (MouseUp) the buttons VL holds that are no longer pressed. AppKit's own loops (resizing or moving the
+    /// window, a menu) take the mouse-up of a click that started them, so VL would think the button is still held.
+    /// </summary>
+    public void ReleaseButtonsNotPressed(MouseButtons pressed, Vector2 position)
+    {
+        if (_pressed == MouseButtons.None)
+            return;
+        foreach (var b in s_buttons)
+            if ((_pressed & b) != 0 && (pressed & b) == 0)
+                MouseUp(position, b);
+    }
+
     /// <summary>The VL button for an AppKit buttonNumber (0 left, 1 right, 2 middle, 3/4 back/forward).</summary>
     public static MouseButtons ButtonFromNumber(long buttonNumber) => buttonNumber switch
     {
