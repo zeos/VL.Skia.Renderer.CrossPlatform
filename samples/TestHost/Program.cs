@@ -11,10 +11,10 @@ using VL.Skia.CrossPlatform.Mac;
 // Options:
 //   --maxfps N          MainLoop's Max FPS (0: as fast as possible); default 60
 //   --seconds N         close the window after N seconds (the app should then end by itself)
-//   --screenshot PATH   capture the window to PATH after 2 seconds (screencapture -l)
-//   --selftest          post synthetic AppKit input events and check the notifications the layer gets
-//   --lifecycle         resize, full screen on/off, close button: the app must end by itself
-//   --modal resize|move a synthetic drag on the window's corner or title bar: do frames run during AppKit's loop?
+//   --screenshot PATH   capture the window to PATH after 2 seconds (macOS: screencapture -l; else the drawable read back)
+//   --selftest          (macOS) post synthetic AppKit input events and check the notifications the layer gets
+//   --lifecycle         (macOS) resize, full screen on/off, close button: the app must end by itself
+//   --modal resize|move|simulated (macOS) a synthetic drag on the window's corner or title bar: do frames run during AppKit's loop?
 //   --modal menu        (Windows) the window's system menu (DefWindowProc's modal menu loop): do frames run in it?
 //   --offscreen [PNG]   Renderer (OffScreen Cross-Platform): Result in the window, readback checks, GPU time 1080p/4K
 //                       (Windows, Linux: without a window, only the off-screen renderer)
@@ -24,6 +24,11 @@ using VL.Skia.CrossPlatform.Mac;
 //   --bounds X,Y,W,H    initial client bounds in DIP
 var options = Options.Parse(args);
 Out.Log($"start: pid {Environment.ProcessId}, args [{string.Join(' ', args)}]");
+if (options.NotOnThisSystem() is { } unsupported)
+{
+    Out.Log($"not on this system: {unsupported}");
+    return 2;
+}
 if (!OperatingSystem.IsMacOS() && options.Offscreen != null)
     return HeadlessOffscreen.Run(options);
 if (OperatingSystem.IsLinux() || OperatingSystem.IsWindows())
@@ -67,6 +72,23 @@ sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool Se
             }
         }
         return new(maxFps, seconds, shot, self, life, empty, space, bounds, modal, offscreen, deactivate, two);
+    }
+
+    /// <summary>The options given that this system's test patch does not have (null: none), instead of ignoring them.</summary>
+    public string? NotOnThisSystem()
+    {
+        var names = new List<string>();
+        if (!OperatingSystem.IsMacOS())
+        {
+            if (SelfTest) names.Add("--selftest");
+            if (Lifecycle) names.Add("--lifecycle");
+            if (Modal is "resize" or "move" or "simulated") names.Add($"--modal {Modal}");
+            if (Deactivate > 0) names.Add("--deactivate");
+            if (TwoWindows) names.Add("--twowindows");
+        }
+        if (Modal == "menu" && !OperatingSystem.IsWindows()) names.Add("--modal menu");
+        if (Modal is not (null or "resize" or "move" or "simulated" or "menu")) names.Add($"--modal {Modal}");
+        return names.Count > 0 ? string.Join(", ", names) : null;
     }
 }
 
@@ -227,10 +249,10 @@ sealed class Patch : IDisposable
 }
 
 /// <summary>
-/// Renderer (Cross-Platform) on Linux (SDL 3 window): the test layer, frame rate and Info in the log, --seconds,
-/// --screenshot (the drawable read back after 2 s), --empty (allocations per frame of the renderer).
+/// The test patch on Linux (SDL 3 window) and Windows (Win32 window); the Mac's has AppKit specific tests. The test
+/// layer, frame rate and Info in the log, --seconds, --screenshot (the drawable read back after 2 s), --empty
+/// (allocations per frame of the renderer), --modal menu on Windows.
 /// </summary>
-/// <summary>The test patch on Linux and Windows (the Mac's has AppKit specific tests).</summary>
 sealed class WindowPatch : IDisposable
 {
     readonly Options _options;
@@ -361,8 +383,8 @@ sealed class WindowPatch : IDisposable
 }
 
 /// <summary>
-/// --offscreen where Renderer (Cross-Platform) has no window of its own yet (Windows: VL.Skia's WinForms window, which
-/// this host does not load): the off-screen test alone, under the same console export host. Ends when the test is done.
+/// --offscreen on Windows and Linux: the off-screen test alone, without a window (none appears; on Linux it also runs
+/// with SDL's offscreen driver), under the same console export host. Ends when the test is done.
 /// </summary>
 sealed class HeadlessOffscreen(NodeContext context, Options options)
 {

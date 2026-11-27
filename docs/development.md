@@ -45,7 +45,7 @@ junction to this repo) and starts the latest vvvv gamma with the patch and that 
 
 TestHost runs Program.Main of a vvvv console export (`VL.App.ConsoleHost.ConsoleAppHost`) with a C# patch that uses
 Renderer (Cross-Platform) and a test layer: drag the square with the left mouse, rotate with the right, scale with the
-wheel, type text.
+wheel, type text. An option this system's test patch does not have ends the host with exit code 2.
 
 | Option | |
 |---|---|
