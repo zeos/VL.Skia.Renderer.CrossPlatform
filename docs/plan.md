@@ -230,8 +230,9 @@ Next steps, in order:
    - Pacing: the shared RendererPacing (Background FPS, catch-up). VSync with eglSwapInterval on the oldest drawn
      window only (as on Linux). Phase lock from DWM's composition timing (DwmGetCompositionTimingInfo: the last
      vblank in QPC time, the period); ANGLE's swap chain and its DXGI frame statistics are not reachable.
-   - Switch: VL_SKIA_WINDOWS=native (our window) or vlskia (VL.Skia's renderer window, as before). Default for now:
-     native in console exports, VL.Skia's window in the vvvv editor, until decided with the author.
+   - Decided by the author (2026-11-27 16:16): the VL.Skia fallback is removed, our window in the editor too.
+   - (Before that: VL_SKIA_WINDOWS=native (our window) or vlskia (VL.Skia's renderer window). Default then:
+     native in console exports, VL.Skia's window in the vvvv editor.)
    - Same pins, outputs and Info as Mac and Linux (windowing "Win32", ANGLE's renderer string with the adapter).
    Status (2026-11-27, PC): window, pump, EGL surface, input and the modal loops work. 187 tests pass (hidden windows:
    drawing and reading back the back buffer, a new render context after a device loss, mouse/keys/text/wheel through
@@ -247,7 +248,7 @@ Next steps, in order:
    win-x64 console export of help/HowTo_Skia3D (vvvvc 0399, `--rid win-x64 --output-type Exe`, artifacts/export/win-x64):
    runs with our window (Info: Win32, ANGLE on VL.Skia's render context, 1600 x 1200 px at scale 2), 60.09 fps over
    8 s, no frame > 23 ms, update 0.16 ms mean. VL.Core.Skia brings libEGL/libGLESv2/d3dcompiler_47 into the export.
-   Next: the editor with the author (VL_SKIA_WINDOWS=native; move/resize by hand), pacing on a local display.
+   Next: the editor with the author (move/resize by hand), pacing on a local display.
 10. TODO (the author, 2026-11-27): Renderer (OffScreen Cross-Platform): map the mouse onto a scaled or moved Result. Today
    the window's Mouse goes into the off-screen layer in window pixels, which only fits when Result is drawn 1:1 at the
    window's top left (as in VL.Skia's Renderer (OffScreen)). Idea: a way to say where Result is drawn (a rectangle or

@@ -66,9 +66,8 @@ Behaviour, as on Windows:
   VL.Skia render context (ANGLE on Direct3D 11, the one VL.Skia's renderers use: no second ANGLE, images go between
   them without a copy) through an EGL window surface. In a console export it pumps the window messages itself; while
   Windows moves or resizes the window or shows its system menu (DefWindowProc's modal loops) the frames keep running.
-  Touch comes from WM_POINTER with the cancel rule below. `VL_SKIA_WINDOWS=vlskia` opens VL.Skia's own renderer window
-  instead (WinForms + ANGLE, with Clear, Color and Space in front of the layer); without the variable that is still the
-  default inside the vvvv editor (`VL_SKIA_WINDOWS=native` for ours there), console exports use ours.
+  Touch comes from WM_POINTER with the cancel rule below. The same window in the vvvv editor and in exports (VL.Skia's
+  WinForms renderer window is no longer used).
 - On Linux the node opens an SDL 3 window (X11, Wayland or KMS/DRM without a desktop) and draws with Skia on an
   OpenGL ES 3 context through EGL (desktop OpenGL 3.3 through EGL when a driver has no GLES), shared by all windows of
   the app. Info shows the GL renderer, so a software fallback (llvmpipe) is visible at once. Mouse, wheel, keys
@@ -156,7 +155,7 @@ src/                       VL.Skia.CrossPlatform.csproj -> lib/net10.0/VL.Skia.C
                            Skia Metal, MetalTarget, ObjC runtime, AppKit coordinates
   Linux/                   LinuxRenderer (the frame), SDL 3 window and event pump, EGL/GLES context, LinuxGlTarget
   Windows/                 WindowsRenderer (the frame), Win32 window, message pump and modal loops, Win32 calls,
-                           VLSkiaRenderer (VL.Skia's renderer window), AngleTarget (the GL ring on VL.Skia's context)
+                           AngleTarget (the GL ring on VL.Skia's context)
 tests/                     xunit tests of the mapping, the input translator and the coordinates (dotnet test)
 samples/TestHost/          the node under VL's own console export host, with a C# test layer
 ```
@@ -225,7 +224,7 @@ mainloop stands still, a resize redraws the last layer).
 builds `src`, makes `%LOCALAPPDATA%\VL.Skia.CrossPlatform\package-repository` (a junction to this repo) and starts the
 latest vvvv gamma with `help\HowTo_Skia3D.vl` and that package repository (`start.bat nobuild other.vl` for another
 patch). Close vvvv before building: it locks `lib
-et10.0\VL.Skia.CrossPlatform.dll`. In the editor the node shows VL.Skia's renderer window unless vvvv runs with `VL_SKIA_WINDOWS=native`.
+et10.0\VL.Skia.CrossPlatform.dll`.
 
 ## Export a patch for macOS (from Windows)
 

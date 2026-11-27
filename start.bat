@@ -2,7 +2,7 @@
 rem Builds VL.Skia.CrossPlatform and opens help\HowTo_Skia3D.vl (or the given .vl) in vvvv gamma with this repo as a
 rem source package. Usage: start.bat [nobuild] [patch.vl]
 rem vvvv.exe comes from the VVVV environment variable, otherwise the latest vvvv gamma under C:\Program Files\vvvv\.
-rem On Windows the node shows VL.Skia's renderer window in the editor; set VL_SKIA_WINDOWS=native first for our own window.
+rem On Windows the node opens its own Win32 window, in the editor as in exports.
 setlocal EnableDelayedExpansion
 set "REPO=%~dp0"
 set "REPO=%REPO:~0,-1%"
