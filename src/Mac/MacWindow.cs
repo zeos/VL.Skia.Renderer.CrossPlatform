@@ -39,8 +39,9 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
     readonly PresentQueue _presented = new();
     string _title = "";
     bool _eventFromScreen, _liveResize;
-    // VL_SKIA_RESIZE_TRANSACTION=0: present during a live resize as at any other time (for comparison)
-    static readonly bool s_resizeTransaction = Environment.GetEnvironmentVariable("VL_SKIA_RESIZE_TRANSACTION") != "0";
+    // VL_SKIA_RESIZE_TRANSACTION=1: present in the window's transaction during a live resize (presentsWithTransaction).
+    // Off by default: on the M1 it did not show more frames and looked less smooth to the author (runs 6 and 7, 2026-11-27)
+    static readonly bool s_resizeTransaction = Environment.GetEnvironmentVariable("VL_SKIA_RESIZE_TRANSACTION") == "1";
     bool _open = true, _focused, _vsync = true, _showCursor = true, _cursorHidden, _disposed;
     double _scale, _viewWidth, _viewHeight;
     int _pixelWidth, _pixelHeight;
@@ -329,8 +330,8 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
         // Paced by the mainloop's timer: never wait for a drawable. When two frames are still waiting for the display,
         // this one is skipped (the display has enough to show); waiting would make this frame late and the timer and the
         // display beat against each other. Faster loops (Max FPS 0) wait for a drawable: that paces them to the display.
-        // During a live resize the window server shows frames in step with the window's frame (presentsWithTransaction):
-        // presentedTime is late or never set then, so nothing counts as waiting
+        // During a live resize the window server shows only some frames (in step with its resize): presentedTime is late
+        // or never set then, so nothing counts as waiting and no frame is skipped
         var inLiveResize = B(_view, Sel.InLiveResize) != 0;
         var liveResize = s_resizeTransaction && inLiveResize;
         if (liveResize != _liveResize)
