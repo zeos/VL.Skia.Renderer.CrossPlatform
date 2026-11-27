@@ -174,6 +174,57 @@ public class LinuxWindowTests
     }
 
     [Fact]
+    public unsafe void ATextEventOfAnyLengthArrivesWhole()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        using var window = new LinuxWindow(s_app, new RectangleF(0, 0, 100, 100), "test");
+        var received = new List<INotification>();
+        using var _ = window.Notifications.Subscribe(received.Add);
+        var id = window.Id;
+        // a long input method commit: 2- and 3-byte characters across the 64-char pieces, a 4-byte one (a surrogate pair)
+        var text = "a" + new string('ä', 40) + new string('日', 50) + "\U0001F600" + "z";
+        var bytes = System.Text.Encoding.UTF8.GetBytes(text + "\0");
+        var memory = System.Runtime.InteropServices.Marshal.AllocHGlobal(bytes.Length);
+        try
+        {
+            System.Runtime.InteropServices.Marshal.Copy(bytes, 0, memory, bytes.Length);
+            Push(Sdl.EVENT_TEXT_INPUT, e => { Set(e, Sdl.WindowId, id); Set(e, Sdl.TextText, memory); });
+            LinuxApplication.Pump();
+        }
+        finally
+        {
+            System.Runtime.InteropServices.Marshal.FreeHGlobal(memory);
+        }
+        Assert.Equal(text, new string(received.OfType<KeyPressNotification>().Select(k => k.KeyChar).ToArray()));
+    }
+
+    [Fact]
+    public void MinimizeAndHideEndTheContactsWithoutAFocusLoss()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        using var window = new LinuxWindow(s_app, new RectangleF(0, 0, 100, 100), "test");
+        var received = new List<INotification>();
+        using var _ = window.Notifications.Subscribe(received.Add);
+        var id = window.Id;
+        foreach (var hide in new[] { Sdl.EVENT_WINDOW_MINIMIZED, Sdl.EVENT_WINDOW_HIDDEN })
+        {
+            received.Clear();
+            Push(Sdl.EVENT_FINGER_DOWN, e => { Set(e, Sdl.FingerWindowId, id); Set(e, Sdl.FingerId, 5L); Set(e, Sdl.FingerX, 0.5f); Set(e, Sdl.FingerY, 0.5f); });
+            Push(hide, e => Set(e, Sdl.WindowId, id));
+            LinuxApplication.Pump();
+            var touches = received.OfType<TouchNotification>().ToList();
+            Assert.Equal(2, touches.Count);
+            Assert.True(touches[0].IsTouchDown);
+            Assert.True(touches[1].IsTouchUp && touches[1].Id == touches[0].Id);
+            Assert.Empty(received.OfType<LostFocusNotification>());
+            Push(Sdl.EVENT_WINDOW_RESTORED, e => Set(e, Sdl.WindowId, id));
+            LinuxApplication.Pump();
+        }
+    }
+
+    [Fact]
     public void SeveralWindowsShareTheContextAndGetTheirOwnInput()
     {
         if (!OperatingSystem.IsLinux())

@@ -113,8 +113,10 @@ internal sealed unsafe class LinuxGpu
     /// <summary>A window goes: the context must not stay current with its drawable.</summary>
     public void Forget(IntPtr window)
     {
-        if (_currentWindow == window)
-            MakeCurrent(_helperWindow);
+        if (_currentWindow != window)
+            return;
+        _currentWindow = IntPtr.Zero; // never made current with a destroyed window, also when the call below fails
+        MakeCurrent(_helperWindow);
     }
 
     /// <summary>The context of the given app, created on first use. Dispose the handle when done.</summary>

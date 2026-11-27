@@ -21,6 +21,7 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
     readonly InputTranslator _input;
     readonly IObservable<INotification> _notifications;
     readonly char[] _text = new char[64];
+    readonly Decoder _utf8 = Encoding.UTF8.GetDecoder(); // a text event of any length, in pieces of _text
     SKSurface? _surface;
     GRBackendRenderTarget? _target;
     Int2 _pixels;
@@ -199,6 +200,10 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
                 break;
             case Sdl.EVENT_WINDOW_MINIMIZED:
                 _minimized = true;
+                _input.CancelTouches(); // hidden: its contacts end, also without a focus loss
+                break;
+            case Sdl.EVENT_WINDOW_HIDDEN:
+                _input.CancelTouches();
                 break;
             case Sdl.EVENT_WINDOW_RESTORED:
             case Sdl.EVENT_WINDOW_SHOWN:
@@ -268,9 +273,15 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
                 if (text == IntPtr.Zero)
                     break;
                 var utf8 = new ReadOnlySpan<byte>((byte*)text, StrLen((byte*)text));
-                var count = Encoding.UTF8.GetChars(utf8.Length <= _text.Length ? utf8 : utf8[.._text.Length], _text);
-                for (int i = 0; i < count; i++)
-                    _input.KeyPress(_text[i]);
+                _utf8.Reset();
+                var completed = false;
+                while (!completed)
+                {
+                    _utf8.Convert(utf8, _text, flush: true, out var used, out var count, out completed);
+                    utf8 = utf8[used..];
+                    for (int i = 0; i < count; i++)
+                        _input.KeyPress(_text[i]);
+                }
                 break;
             }
             case Sdl.EVENT_FINGER_DOWN:
@@ -363,11 +374,24 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
         _input.Dispose();
         LinuxApplication.Unregister(this);
         var gpu = Gpu;
-        gpu.MakeCurrent(_window);
-        _surface?.Dispose();
-        _target?.Dispose();
-        gpu.Forget(_window);
-        Sdl.SDL_DestroyWindow(_window);
-        _gpu.Dispose();
+        try
+        {
+            gpu.MakeCurrent(_window);
+            _surface?.Dispose();
+            _target?.Dispose();
+        }
+        finally
+        {
+            // also when the context cannot be made current: the window and the app's GL context go anyway
+            try
+            {
+                gpu.Forget(_window);
+            }
+            finally
+            {
+                Sdl.SDL_DestroyWindow(_window);
+                _gpu.Dispose();
+            }
+        }
     }
 }
