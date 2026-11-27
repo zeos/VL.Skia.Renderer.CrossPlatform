@@ -146,6 +146,7 @@ internal static unsafe class Win32
     [DllImport(Kernel32)] public static extern uint GetCurrentThreadId();
     [DllImport(User32)] public static extern IntPtr SetWindowsHookExW(int idHook, delegate* unmanaged<int, nint, nint, nint> proc, IntPtr module, uint threadId);
     [DllImport(User32)] public static extern nint CallNextHookEx(IntPtr hook, int code, nint wParam, nint lParam);
+    [DllImport(User32)] public static extern int UnhookWindowsHookEx(IntPtr hook);
     public const int WH_GETMESSAGE = 3;
     [DllImport(Dwmapi)] public static extern int DwmGetCompositionTimingInfo(IntPtr hwnd, byte* timingInfo);
 

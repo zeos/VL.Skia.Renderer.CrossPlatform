@@ -348,6 +348,56 @@ public unsafe class Win32WindowTests
     }
 
     [Fact]
+    public void TheCharacterHookGoesWithTheLastWindow()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        using var gpu = new Gpu();
+        var a = new Win32Window(() => gpu.Context, null, new RectangleF(100, 100, 64, 64), "a", show: false);
+        var b = new Win32Window(() => gpu.Context, null, new RectangleF(100, 100, 64, 64), "b", show: false);
+        Assert.True(WindowsApplication.HasCharHook);
+        a.Dispose();
+        Assert.True(WindowsApplication.HasCharHook);
+        b.Dispose();
+        Assert.False(WindowsApplication.HasCharHook);
+        using var c = new Win32Window(() => gpu.Context, null, new RectangleF(100, 100, 64, 64), "c", show: false);
+        Assert.True(WindowsApplication.HasCharHook); // installed again: typed characters still arrive
+        var got = new List<KeyNotification>();
+        using var _ = c.Notifications.OfType<KeyNotification>().Subscribe(got.Add);
+        Post(c, WM_CHAR, 'k', 0x00250001);
+        WindowsApplication.Pump();
+        Assert.Contains(got, n => n is KeyPressNotification { KeyChar: 'k' });
+    }
+
+    [Fact]
+    public void AModalLoopDrainThatThrewDoesNotEndTheNextOneEarly()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        var previous = SynchronizationContext.Current;
+        var context = new Microsoft.VisualStudio.Threading.SingleThreadedSynchronizationContext();
+        SynchronizationContext.SetSynchronizationContext(context);
+        var error = Console.Error;
+        Console.SetError(TextWriter.Null);
+        try
+        {
+            WindowsApplication.ModalLoop.Post(); // takes this context (and runs nothing deferred)
+            Assert.True(WindowsApplication.ModalLoop.Drain());
+            context.Post(_ => throw new InvalidOperationException("a frame that throws"), null);
+            Assert.False(WindowsApplication.ModalLoop.Drain()); // its stop stays queued
+            var ran = 0;
+            context.Post(_ => ran++, null); // the next frame VL's timer sends
+            Assert.True(WindowsApplication.ModalLoop.Drain());
+            Assert.Equal(1, ran);
+        }
+        finally
+        {
+            Console.SetError(error);
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+    }
+
+    [Fact]
     public void AQuitMessageDoesNotHoldBackInput()
     {
         if (!OperatingSystem.IsWindows())

@@ -324,7 +324,7 @@ sealed class WindowPatch : IDisposable
             return;
         if (_frames == 60)
         {
-            _modalBefore = VL.Skia.CrossPlatform.Windows.WindowsApplication.FramesInModalLoop;
+            _modalBefore = VL.Skia.CrossPlatform.Windows.WindowsApplication.DrainsInModalLoop;
             Out.Log("opening the system menu");
             PostMessageW(window.Handle, 0x0112 /* WM_SYSCOMMAND */, 0xF100 /* SC_KEYMENU */, ' ');
             _menuOpenedAt = _frames;
@@ -332,7 +332,7 @@ sealed class WindowPatch : IDisposable
         }
         else if (_menuOpenedAt > 0 && VL.Skia.CrossPlatform.Windows.WindowsApplication.InModalLoop && _frames - _menuOpenedAt >= 60)
         {
-            var inLoop = VL.Skia.CrossPlatform.Windows.WindowsApplication.FramesInModalLoop - _modalBefore;
+            var inLoop = VL.Skia.CrossPlatform.Windows.WindowsApplication.DrainsInModalLoop - _modalBefore;
             var seconds = _clock.Elapsed.TotalSeconds - _menuOpenedTime;
             Out.Log($"modal menu: {_frames - _menuOpenedAt} frames in {seconds:F2} s ({(_frames - _menuOpenedAt) / seconds:F0} fps), {inLoop} drains; closing the menu");
             EndMenu();

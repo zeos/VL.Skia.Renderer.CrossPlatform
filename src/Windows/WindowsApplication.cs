@@ -68,8 +68,12 @@ internal static unsafe class WindowsApplication
     /// <summary>Messages dispatched by <see cref="Pump"/> (test hook).</summary>
     public static long MessagesPumped { get; private set; }
 
-    /// <summary>How often the waiting messages (frames) were run inside DefWindowProc's modal loops (test hook).</summary>
-    public static long FramesInModalLoop { get; private set; }
+    /// <summary>How often the synchronization context was drained inside DefWindowProc's modal loops (test hook): each
+    /// drain runs what waits then (VL's frame, if its timer sent one, and continuations), not necessarily a frame.</summary>
+    public static long DrainsInModalLoop { get; private set; }
+
+    /// <summary>Whether this thread has the character hook (test hook): from the first window until the last one goes.</summary>
+    internal static bool HasCharHook => t_charHook != IntPtr.Zero;
 
     /// <summary>Inside DefWindowProc's modal loop started by a deferred message: <see cref="Pump"/> does nothing.</summary>
     public static bool InModalLoop { get; private set; }
@@ -78,7 +82,7 @@ internal static unsafe class WindowsApplication
     public static bool NeedsPump
         => SynchronizationContext.Current?.GetType().FullName != "System.Windows.Forms.WindowsFormsSynchronizationContext";
 
-    /// <summary>Registers the window class once, and the character hook once per thread.</summary>
+    /// <summary>Registers the window class once, and the character hook on this thread while it has windows.</summary>
     public static void EnsureClass()
     {
         if (t_charHook == IntPtr.Zero)
@@ -140,6 +144,11 @@ internal static unsafe class WindowsApplication
     {
         s_windows.Remove(hwnd);
         s_order.Remove(window);
+        if (s_windows.Count == 0 && t_charHook != IntPtr.Zero)
+        {
+            UnhookWindowsHookEx(t_charHook); // the next window installs it again
+            t_charHook = IntPtr.Zero;
+        }
     }
 
     /// <summary>Whether the app is active: the foreground window is one of ours.</summary>
@@ -237,7 +246,7 @@ internal static unsafe class WindowsApplication
     static void Drain()
     {
         if (InModalLoop && ModalLoop.Drain())
-            FramesInModalLoop++;
+            DrainsInModalLoop++;
     }
 
     /// <summary>
@@ -294,10 +303,16 @@ internal static unsafe class WindowsApplication
 
     /// <summary>The console app's synchronization context: frames after the current one, frames inside a modal loop.
     /// Its own class, so Microsoft.VisualStudio.Threading (which the console app ships) loads only there.</summary>
-    static class ModalLoop
+    internal static class ModalLoop
     {
         static readonly SendOrPostCallback s_runDeferred = _ => RunDeferred();
-        static readonly SendOrPostCallback s_stop = f => ((SingleThreadedSynchronizationContext.Frame)f!).Continue = false;
+        // A drain ends with the last stop posted: one left behind by a drain that threw does not end the next one early
+        static readonly SendOrPostCallback s_stop = f =>
+        {
+            if (--s_stopsPosted == 0)
+                ((SingleThreadedSynchronizationContext.Frame)f!).Continue = false;
+        };
+        static int s_stopsPosted;
         static readonly SingleThreadedSynchronizationContext.Frame s_drainFrame = new();
         static SingleThreadedSynchronizationContext? s_context;
         static bool s_draining;
@@ -319,6 +334,7 @@ internal static unsafe class WindowsApplication
             {
                 if (!s_drainFrame.Continue)
                     s_drainFrame.Continue = true;
+                s_stopsPosted++;
                 context.Post(s_stop, s_drainFrame);
                 context.PushFrame(s_drainFrame);
                 return true;
