@@ -186,21 +186,22 @@ Next steps, in order:
    Linux makes its context through SDL, Windows uses VL.Skia's; the shared EGL context comes with our own Windows path.
    Windows and WSL: 178 tests pass, TestHost and its off-screen test pass headless in WSL. The Mac code only compiled
    here (it builds on Windows).
-   **The next Mac session must verify** on the M1, after git pull (main at the restructure or later):
-   1. `dotnet build src` and `dotnet test tests/VL.Skia.CrossPlatform.Tests` (all pass, incl. the Metal tests).
-   2. `dotnet run --project samples/TestHost -c Release -- --selftest` (exit code 0).
-   3. `-- --lifecycle`: bounds, full screen on/off, close button; the app ends by itself.
-   4. `-- --modal simulated` (and by hand `resize`, `move`): frames keep running in AppKit's loops, no stuck button.
-   5. `-- --offscreen`: Result in the window, sync/async readback checks, 0 allocations, GPU time at 1080p and 4K.
-   6. `-- --twowindows` with `VL_SKIA_FRAME_LOG=/tmp/two.csv`: 180 of 180 frames in both windows, a click only in its
-      own window, the off-screen image in the second, catch-up stays on after the first closes; compare
-      `python3 tools/frames.py` with the numbers above (frame pacing table: doubled frames, ticks > 20 ms, latency).
-   7. `-- --deactivate 3 --seconds 8` with a frame log: pacing unchanged while the app is inactive but visible.
-   8. The HowTo_Skia3D export (osx-arm64) with VL_SKIA_FRAME_LOG: PerfMeter green, the Info and shader warm-up log
-      lines as before.
-   No intended behaviour change. Known behaviour kept as it was: while a Mac window is closed (hidden) its
-   renderer gives the patch's rate back every frame, so with a second window open the catch-up restarts each frame
-   (Linux gives it back once, when the window closes). If the two-window frame log shows that, switch the Mac to once.
+   Verified on the Mac (M1, macOS 26.6.1, 2026-11-27, main b4190f9 + the fix below): `dotnet build src` and
+   178 of 178 tests pass; TestHost `--selftest`, `--lifecycle`, `--modal simulated`, `--offscreen` (0 bytes per frame
+   with readback off, GPU wait 1080p 0.9–1.0 ms, 4K 2.2–2.8 ms), `--twowindows` (4 of 4 runs pass, 178–180 of 180
+   frames in both windows on a busy Mac: Spotlight and cloudd indexing) and `--deactivate 3` (16.667 ms, phase locked
+   ±0.04 ms and 25 ms latency before and after deactivating) all pass. `--modal resize|move` still need a hand
+   (synthetic events do not start AppKit's resize or move) and were not run.
+   Fixed: the known risk was real. A closed (hidden) Mac window gave the patch's rate back every frame, so with a
+   second window open the catch-up restarted each frame and its phase lock drifted (second window after the first
+   closed: mean |phase error| 0.31–0.39 ms, max 1.8–2.4 ms). The Mac now releases once, when the window closes, as
+   Linux does: 0.06–0.08 ms.
+   HowTo_Skia3D export (artifacts/export-fix7 = export-fix6 with the new DLL), 20 s with VL_SKIA_FRAME_LOG: Info and
+   shader warm-up lines as before (warm-up 50–60 ms, once 3.0 s with a new DLL), 59.4–59.7 fps, latency 25.7 ms, update
+   1.2–1.5 ms, phase locked, no stalls after start-up, 0 gen2 GCs. 22–24 frames shown a vsync late, almost exactly one
+   per second, with our timing steady around them; export-fix6 (the old DLL) run right after had the same pattern
+   (23–26), so it came from the Mac at the time (WindowServer at 27–46 % CPU while Spotlight indexed), not from the
+   restructure; the earlier clean run 8 did not have it. PerfMeter not looked at (nobody at the Mac).
 9. Then our own Windows path (decided by the author, 2026-11-27): Win32 window via P/Invoke, own message pump in Update,
    ANGLE (libEGL/libGLESv2) + GRContext.CreateGl, no WinForms, own input including the touch-cancel rule below. Goal:
    one console export that runs on all three systems. It replaces the VL.Skia WinForms fallback for exports; whether

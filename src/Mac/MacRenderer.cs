@@ -88,7 +88,12 @@ internal sealed class MacRenderer : IDisposable
             {
                 _wasOpen = isOpen;
                 if (!isOpen)
+                {
                     _logger.LogInformation("Window \"{Title}\" closed", _window.Title);
+                    // The patch's own rate again, once (as on Linux): every frame would restart the catch-up of
+                    // another window that is still open
+                    _pacing.Release();
+                }
                 else if (!ReferenceEquals(_info, RendererInfo.None))
                     _logger.LogInformation("Window \"{Title}\" shown again", _window.Title);
             }
@@ -107,8 +112,6 @@ internal sealed class MacRenderer : IDisposable
                 if (RendererPacing.CatchUp)
                     log?.SetPhase(phaseError);
             }
-            else
-                _pacing.Release(); // the patch's own rate again
             if (!enabled || !isOpen)
             {
                 _stopwatch.Reset();
