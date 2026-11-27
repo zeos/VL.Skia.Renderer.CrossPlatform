@@ -1,0 +1,24 @@
+<Project>
+  <!-- Exports a patch that uses VL.Skia.CrossPlatform from this repo (a source package), from the vvvv editor or vvvvc.
+       vvvv writes a PackageReference to VL.Skia.CrossPlatform without a version, which no feed can restore (NU1101).
+       This replaces it with a ProjectReference to src/VL.Skia.CrossPlatform.csproj. Import it from <Patch>.targets next
+       to the patch, which vvvv's export project imports. -->
+  <PropertyGroup>
+    <VLSkiaCrossPlatformRepo>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)..\..'))</VLSkiaCrossPlatformRepo>
+    <_VLSkiaCPNonWindows Condition="'$(RuntimeIdentifier)' != '' And !$(RuntimeIdentifier.StartsWith('win'))">true</_VLSkiaCPNonWindows>
+    <UseWindowsForms Condition="'$(_VLSkiaCPNonWindows)' == 'true'">false</UseWindowsForms>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Remove="VL.Skia.CrossPlatform" />
+    <PackageVersion Remove="VL.Skia.CrossPlatform" />
+    <!-- Builds into artifacts/exportlib: vvvv may keep lib/net10.0/VL.Skia.CrossPlatform.dll open -->
+    <ProjectReference Include="$(VLSkiaCrossPlatformRepo)src\VL.Skia.CrossPlatform.csproj"
+                      AdditionalProperties="OutputPath=$(VLSkiaCrossPlatformRepo)artifacts\exportlib\" />
+  </ItemGroup>
+  <!-- Temporary workaround for a VL.Skia issue (tools/winforms-standin): macOS and Linux exports get a stand-in
+       System.Windows.Forms.dll, or VL.Skia nodes that touch VL.Skia's adaptive helper struct cannot load there. -->
+  <ItemGroup Condition="'$(_VLSkiaCPNonWindows)' == 'true' And '$(OutputType)' != 'Library'">
+    <ProjectReference Include="$(VLSkiaCrossPlatformRepo)tools\winforms-standin\System.Windows.Forms.csproj" ReferenceOutputAssembly="false" />
+    <Reference Include="System.Windows.Forms" HintPath="$(VLSkiaCrossPlatformRepo)artifacts\winforms-standin\System.Windows.Forms.dll" Private="true" />
+  </ItemGroup>
+</Project>

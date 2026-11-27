@@ -55,6 +55,10 @@ Behaviour, as on Windows:
 ## Layout
 
 ```
+VL.Skia.CrossPlatform.vl   the package document (references lib/net10.0/VL.Skia.CrossPlatform.dll)
+help/                      HowTo_Skia3D.vl: a VL.Skia3d scene with Camera (Orbit) in Renderer (Cross-Platform)
+tools/export/              FromSource.targets: exports of patches here build the node from src (no pack needed)
+tools/winforms-standin/    stand-in System.Windows.Forms.dll for macOS/Linux exports (VL.Skia issue, as in VL.WebRenderer)
 src/                       VL.Skia.CrossPlatform.csproj -> lib/net10.0/VL.Skia.CrossPlatform.dll
   RendererNode.cs          the node (ProcessNode "Renderer (Cross-Platform)")
   SkiaWindow.cs            the public window object
@@ -91,10 +95,24 @@ Set `VL_SKIA_DEBUG_EVENTS=1` to log every AppKit event the pump sees (stderr).
 
 ## Open
 
-- LICENSE: to decide.
 - Text input is per key (NSEvent characters): dead keys and input methods (accents via Option+e, CJK) do not compose
   yet; that needs NSTextInputClient.
 - Pinch, rotate and smart-zoom trackpad gestures are not forwarded yet (VL's GestureNotification is shaped after
   Windows' WM_GESTURE).
 - Renderer (OffScreen Cross-Platform), several screens for Bounds (a rectangle off all screens), Always On Top,
   Commands: later steps of the plan.
+
+## Export a patch for macOS (from Windows)
+
+Build `src` (Release), then point a package repository at this repo and export with vvvvc (vvvv 0392):
+
+    vvvvc.exe <dir>\HowTo_Skia3D.vl --package-repositories <folder with a junction VL.Skia.CrossPlatform -> this repo>
+              --rid osx-arm64 --output-type Exe --self-contained false --output-directory artifacts\export\osx-arm64
+
+with a `HowTo_Skia3D.targets` next to the patch that imports `tools/export/FromSource.targets` (as `help/` has). Zip with
+`python spike/zip-mac.py <app folder> <zip> <AppName>` so the executable bits survive, unzip on the Mac and run
+`./HowTo_Skia3D` in the folder (framework-dependent: needs the .NET 10 runtime).
+
+## License
+
+MIT, see [LICENSE](LICENSE).
