@@ -47,18 +47,13 @@ Measured:
 
 ## Open
 
-0. Mac to-do from the audit of 2026-11-27 (fixed on Windows and Linux, needs a Mac session to fix and test):
-   - Two windows: after a deferred mouse-down, another window's Pump in the same frame still sends events to AppKit
-     (the mouse-up before the mouse-down). Pump returns while `ModalLoop` holds an event (MacApplication.Pump).
-   - Hiding the app (Cmd+H, Hide Others) may count as closing the window (`isVisible` is NO while hidden): check
-     `[NSApp isHidden]` or detect closing through `windowWillClose:` (MacWindow.UpdateState).
-   - Autorelease pools: MetalContext.Acquire runs before the pool in MacWindow's constructor; MetalTarget's
-     constructor and ClientBounds/SetClientBounds (`+[NSScreen screens]`) have none (a leak per frame when Client
-     Bounds is read).
-   - MetalTarget frees its ring at once on a size change: retire it through OffscreenTarget.FreeLater as GlTarget
-     does, so Result stays valid two frames (then also enable the check in OffscreenTargetTests for Metal).
-   - Lower: QuitRequested never resets after Cmd+Q; MetalTarget at 0 x 0 retries every frame; window surfaces sized
-     from the window rather than the drawable texture.
+0. Mac audit of 2026-11-27: fixed and tested on the M1 (1af03c2, bdfba46): two windows (the pump waits while a
+   deferred mouse-down is pending), Cmd+H (a hidden app's windows stay open; Hide, Hide Others, Show All in the app
+   menu), autorelease pools (Metal context creation, Client Bounds, Refresh Rate, Show/Close), MetalTarget retires
+   its ring and readback memory two frames late. Still to check by hand in an export (the author): Cmd+H and Hide Others,
+   a title-bar click on the other of two windows (tests/vvvv/Two_Windows.vl). Lower, open: QuitRequested never
+   resets after Cmd+Q; MetalTarget at 0 x 0 retries every frame; window surfaces sized from the window rather than
+   the drawable texture; async readback allocates 252 B per frame (a new SKImage per copy).
 1. Windows: pacing on a local display (VL_SKIA_FRAME_LOG); a DPI or refresh rate change between screens; touch on a
    touch screen. (Two windows in a console export, title-bar clicks, close button, typing, drag and resize: tested by
    the author over RDP, 2026-11-27, tests/vvvv/Two_Windows.vl.)
@@ -88,4 +83,5 @@ Measured:
 - 2026-11-27: macOS window, input, pacing (9aa2e92), shader warm-up (68359a1), modal loops (b03f65e, 6c9b091),
   off-screen renderer (abeec8f), gestures; Linux with SDL 3 (b61527f export, b535ef3 pacing); src/ restructure into
   Common, Gl, Mac, Linux, Windows (0b81be2, de699c0); our own Windows path (2fba350), fallback removed (89207a9),
-  keyboard in the editor (f234e09), HowTo_Skia3D keyboard into the off-screen renderer (1b223ed).
+  keyboard in the editor (f234e09), HowTo_Skia3D keyboard into the off-screen renderer (1b223ed); audit fixes on
+  Windows and Linux (7189780, d27dc0a, 5ae5ef4) and macOS (1af03c2, bdfba46).
