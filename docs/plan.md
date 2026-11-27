@@ -59,8 +59,15 @@ Measured:
    cannot make (0 x 0, over 16384) is tried once per size, not every frame, and MetalTarget does not ask Metal for
    it (at 0 x 0 the validation layer asserts); window surfaces take their drawable texture's size. Kept: async
    readback makes a new SKImage per copy (252 B per frame, only with Readback on), since Skia caches GPU uploads by
-   image id and an image's pixels must not change. For the PC: GlTarget and AngleTarget at 0 x 0 (fail quietly
-   on the first try).
+   image id and an image's pixels must not change. Windows, Linux and shared low items fixed (2026-11-27,
+   e8823c1..c4755fa): GlTarget and AngleTarget at 0 x 0 or over GL_MAX_TEXTURE_SIZE make no GL call and are tried
+   once per size; FrameLog's exit handler goes once written; Linux: minimize/hide end touches, Dispose without a
+   current context, text events of any length; Windows: the character hook goes with the last window, a drain that
+   threw no longer ends the next one early; Log To Console per renderer; TestHost refuses options its system lacks;
+   tests without desktop or load timing; resolver and WM_DPICHANGED tests; build.sh on arm64 hosts with a video driver
+   check; a clear error for Linux RIDs without libSDL3.so; start.bat picks vvvv by version; frames.py on short logs;
+   dead code. Left: the modal-loop waker thread lives for the process (one idle thread); end-to-end tests of the
+   nodes (need an AppHost: the test host covers them) and export contents.
 1. Windows: pacing on a local display (VL_SKIA_FRAME_LOG); a DPI or refresh rate change between screens; touch on a
    touch screen. (Two windows in a console export, title-bar clicks, close button, typing, drag and resize: tested by
    the author over RDP, 2026-11-27, tests/vvvv/Two_Windows.vl.)
