@@ -233,6 +233,13 @@ Next steps, in order:
    - Switch: VL_SKIA_WINDOWS=native (our window) or vlskia (VL.Skia's renderer window, as before). Default for now:
      native in console exports, VL.Skia's window in the vvvv editor, until decided with the author.
    - Same pins, outputs and Info as Mac and Linux (windowing "Win32", ANGLE's renderer string with the adapter).
+   Status (2026-11-27, PC): window, pump, EGL surface, input and the modal loops work. 187 tests pass (hidden windows:
+   drawing and reading back the back buffer, a new render context after a device loss, mouse/keys/text/wheel through
+   the pump, touch cancel rule, DIP bounds at 200 %, 0 bytes per frame). TestHost under VL's console host (= export):
+   60 fps, 1200 x 800 px at scale 2, 0.0 bytes per frame (empty layer, 480 frames), `--modal menu`: 60 fps inside the
+   system menu's loop (WM_TIMER gave 30 fps: a thread on a high resolution waitable timer posts a message every
+   millisecond instead). Under RDP the display reports 32 Hz (EnumDisplaySettings); DWM's rate is taken when it is
+   within 1 Hz of it. Next: pacing on a real display, the win-x64 export, the editor with the author (move/resize by hand).
 10. TODO (the author, 2026-11-27): Renderer (OffScreen Cross-Platform): map the mouse onto a scaled or moved Result. Today
    the window's Mouse goes into the off-screen layer in window pixels, which only fits when Result is drawn 1:1 at the
    window's top left (as in VL.Skia's Renderer (OffScreen)). Idea: a way to say where Result is drawn (a rectangle or

@@ -1,0 +1,304 @@
+using System.Reactive;
+using System.Reactive.Linq;
+using System.Reactive.Subjects;
+using SkiaSharp;
+using Stride.Core.Mathematics;
+using VL.Lib.IO;
+using VL.Lib.IO.Notifications;
+using VL.Skia.CrossPlatform.Windows;
+using VL.Skia.Egl;
+using Xunit;
+using static VL.Skia.CrossPlatform.Windows.Win32;
+
+namespace VL.Skia.CrossPlatform.Tests;
+
+/// <summary>
+/// Our own Windows window (Win32 + an EGL window surface on a VL.Skia render context), hidden: nothing appears on the
+/// desktop (no test shows one). Messages are posted into the thread's queue as Windows would send them and pumped by
+/// <see cref="WindowsApplication.Pump"/>. Windows only.
+/// </summary>
+[Collection("Win32")] // one thread at a time owns the windows and the GL context
+public unsafe class Win32WindowTests
+{
+    /// <summary>A VL.Skia render context as an app gets one, without the app (D3D11 device, EGL display and context).</summary>
+    sealed class Gpu : IDisposable
+    {
+        readonly EglDevice _device;
+        readonly EglDisplay _display;
+        public RenderContext Context;
+
+        public Gpu()
+        {
+            if (!OperatingSystem.IsWindowsVersionAtLeast(6, 1))
+                throw new PlatformNotSupportedException();
+            _device = EglDevice.NewD3D11();
+            _display = EglDisplay.FromDevice(_device);
+            Context = RenderContext.New(EglContext.New(_display));
+        }
+
+        public void Dispose()
+        {
+            Context.Dispose();
+            _display.Dispose();
+            _device.Dispose();
+        }
+    }
+
+    sealed class Drawer(Action<SKSurface> draw) : Win32Window.IFrameDrawer
+    {
+        public void Draw(SKSurface surface) => draw(surface);
+    }
+
+    static nint Lp(int x, int y) => (nint)((y << 16) | (x & 0xFFFF));
+
+    // Posted as a per-monitor aware sender, so mouse coordinates arrive as they are (an unaware sender's get scaled)
+    static void Post(Win32Window window, uint msg, nint w, nint l)
+    {
+        using (DpiScope.PerMonitorV2())
+            Assert.NotEqual(0, PostMessageW(window.Handle, msg, w, l));
+    }
+
+    [Fact]
+    public void DrawsIntoTheWindowsBackBuffer()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        using var gpu = new Gpu();
+        using var window = new Win32Window(() => gpu.Context, null, new RectangleF(100, 100, 320, 200), "test", show: false);
+        try
+        {
+            window.Update();
+            Assert.True(window.CanDraw);
+            Assert.True(window.SizeInPixels.X >= 320 && window.SizeInPixels.Y >= 200, $"{window.SizeInPixels}");
+            SKColor center = default;
+            Int2 size = default;
+            Assert.True(window.Render(new Drawer(surface =>
+            {
+                surface.Canvas.Clear(SKColors.Red);
+                surface.Canvas.DrawRect(0, 0, 10, 10, new SKPaint { Color = SKColors.Lime });
+                surface.Canvas.Flush();
+                using var pixels = new SKBitmap(surface.Canvas.DeviceClipBounds.Width, surface.Canvas.DeviceClipBounds.Height);
+                size = new Int2(pixels.Width, pixels.Height);
+                Assert.True(surface.ReadPixels(pixels.Info, pixels.GetPixels(), pixels.RowBytes, 0, 0));
+                center = pixels.GetPixel(pixels.Width / 2, pixels.Height / 2);
+                Assert.Equal(SKColors.Lime, pixels.GetPixel(5, 5)); // top left: origin and orientation as in VL.Skia
+            })));
+            Assert.Equal(SKColors.Red, center);
+            Assert.Equal(window.SizeInPixels, size);
+            Assert.StartsWith("ANGLE", window.Renderer);
+            Assert.Same(gpu.Context, window.Context);
+        }
+        finally
+        {
+            window.Close();
+        }
+        Assert.False(window.IsOpen);
+        Assert.False(window.Render(new Drawer(_ => throw new Exception("closed windows do not draw"))));
+    }
+
+    [Fact]
+    public void AFrameAllocatesNothing()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        using var gpu = new Gpu();
+        using var window = new Win32Window(() => gpu.Context, null, new RectangleF(100, 100, 64, 64), "test", show: false);
+        var drawer = new Drawer(s => s.Canvas.Clear(SKColors.Blue));
+        window.VSync = false; // no waiting for a hidden window's vblanks
+        for (int i = 0; i < 300; i++) // warm: JIT tiers, Skia's caches
+        {
+            WindowsApplication.Pump();
+            window.Update();
+            window.Render(drawer);
+        }
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 300; i++)
+        {
+            WindowsApplication.Pump();
+            window.Update();
+            window.Render(drawer);
+        }
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        window.Close();
+    }
+
+    [Fact]
+    public void ANewRenderContextGetsANewSurface()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        using var gpu = new Gpu();
+        var lost = new Subject<Unit>();
+        using var window = new Win32Window(() => gpu.Context, lost, new RectangleF(100, 100, 64, 64), "test", show: false);
+        SKSurface? first = null, second = null;
+        Assert.True(window.Render(new Drawer(s => first = s)));
+        // The device goes (as VL.Skia's provider says before it makes a new one)
+        lost.OnNext(Unit.Default);
+        var old = gpu.Context;
+        gpu.Context = RenderContext.New(EglContext.New(old.EglContext.Display));
+        try
+        {
+            Assert.True(window.Render(new Drawer(s =>
+            {
+                second = s;
+                s.Canvas.Clear(SKColors.Red);
+            })));
+            Assert.NotSame(first, second);
+            Assert.Same(gpu.Context, window.Context);
+        }
+        finally
+        {
+            window.Close();
+            old.Dispose();
+        }
+    }
+
+    [Fact]
+    public void PumpsMouseKeysAndText()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        using var gpu = new Gpu();
+        using var window = new Win32Window(() => gpu.Context, null, new RectangleF(100, 100, 200, 100), "test", show: false);
+        var got = new List<INotification>();
+        using var _ = window.Notifications.Subscribe(got.Add);
+        window.Update();
+
+        Post(window, WM_MOUSEMOVE, 0, Lp(10, 20));
+        Post(window, WM_LBUTTONDOWN, 1, Lp(10, 20));
+        Post(window, WM_MOUSEMOVE, 1, Lp(-30, 20)); // dragged outside: the window keeps the mouse
+        Post(window, WM_LBUTTONUP, 0, Lp(-30, 20));
+        Post(window, WM_XBUTTONDOWN, 2 << 16, Lp(10, 20));
+        Post(window, WM_XBUTTONUP, 2 << 16, Lp(10, 20));
+        Post(window, WM_KEYDOWN, (nint)Keys.A, 0x001E0001);
+        Post(window, WM_CHAR, 'ä', 0x001E0001);
+        Post(window, WM_CHAR, 3, 0x002E0001); // Ctrl+C: no text
+        Post(window, WM_KEYUP, (nint)Keys.A, unchecked((nint)0xC01E0001));
+        WindowsApplication.Pump();
+
+        // Windows adds moves of the real mouse (WM_MOUSELEAVE, a move after the capture goes): not checked
+        var mouse = got.OfType<MouseNotification>().ToList();
+        var moves = mouse.OfType<MouseMoveNotification>().Select(n => n.Position).ToList();
+        Assert.Equal(new Vector2(10, 20), moves[0]);
+        Assert.Contains(new Vector2(-30, 20), moves); // dragged outside: still the window's
+
+        Assert.Collection(mouse.Where(n => n is MouseDownNotification or MouseUpNotification), // (VL adds clicks)
+            n => Assert.Equal(MouseButtons.Left, ((MouseDownNotification)n).Buttons),
+            n => Assert.Equal(MouseButtons.Left, ((MouseUpNotification)n).Buttons),
+            n => Assert.Equal(MouseButtons.XButton2, ((MouseDownNotification)n).Buttons),
+            n => Assert.Equal(MouseButtons.XButton2, ((MouseUpNotification)n).Buttons));
+        Assert.Equal(new Vector2(window.SizeInPixels.X, window.SizeInPixels.Y), mouse[0].ClientArea);
+        var keys = got.OfType<KeyNotification>().ToList();
+        Assert.Collection(keys.Where(n => n is not KeyPressNotification),
+            n => Assert.Equal(Keys.A, ((KeyDownNotification)n).KeyCode),
+            n => Assert.Equal(Keys.A, ((KeyUpNotification)n).KeyCode));
+        // 'ä' as posted; the key down also typed its character of the keyboard layout (TranslateMessage); Ctrl+C none
+        var typed = keys.OfType<KeyPressNotification>().Select(n => n.KeyChar).ToList();
+        Assert.Contains('ä', typed);
+        Assert.DoesNotContain('\r', typed);
+        Assert.DoesNotContain('\u0003', typed);
+        Assert.Equal(IntPtr.Zero, GetCapture()); // released with the last button
+        window.Close();
+    }
+
+    [Fact]
+    public void WheelUsesClientPositionsAndNotches()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        using var gpu = new Gpu();
+        using var window = new Win32Window(() => gpu.Context, null, new RectangleF(100, 100, 200, 100), "test", show: false);
+        var got = new List<MouseNotification>();
+        using var _ = window.Mouse.Notifications.Subscribe(got.Add);
+        window.Update();
+        var origin = new POINT();
+        using (DpiScope.PerMonitorV2())
+            ClientToScreen(window.Handle, &origin);
+        Post(window, WM_MOUSEWHEEL, 120 << 16, Lp(origin.X + 5, origin.Y + 6));
+        Post(window, WM_MOUSEWHEEL, 60 << 16, Lp(origin.X + 5, origin.Y + 6));  // half a notch (precision touchpad)
+        Post(window, WM_MOUSEWHEEL, 60 << 16, Lp(origin.X + 5, origin.Y + 6));
+        Post(window, WM_MOUSEHWHEEL, 120 << 16, Lp(origin.X + 5, origin.Y + 6)); // right
+        WindowsApplication.Pump();
+        var wheels = got.OfType<MouseWheelNotification>().ToList();
+        Assert.Equal([120, 60, 60], wheels.Select(n => n.WheelDelta));
+        Assert.Equal(new Vector2(5, 6), wheels[0].Position);
+        Assert.Equal(120, got.OfType<MouseHorizontalWheelNotification>().Single().WheelDelta);
+        window.Close();
+    }
+
+    [Fact]
+    public void EveryTouchContactGetsItsTouchUp()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        using var gpu = new Gpu();
+        using var window = new Win32Window(() => gpu.Context, null, new RectangleF(100, 100, 200, 100), "test", show: false);
+        var got = new List<TouchNotification>();
+        using var _ = window.Notifications.OfType<TouchNotification>().Subscribe(got.Add);
+        window.Update();
+
+        window.Touch(WM_POINTERDOWN, 7, new Vector2(10, 10), canceled: false);
+        window.Touch(WM_POINTERDOWN, 8, new Vector2(20, 10), canceled: false);
+        window.Touch(WM_POINTERDOWN, 9, new Vector2(30, 10), canceled: false);
+        window.Touch(WM_POINTERUPDATE, 7, new Vector2(11, 10), canceled: false);
+        window.Touch(WM_POINTERUPDATE, 7, new Vector2(12, 10), canceled: true);  // Windows cancels the contact
+        window.Touch(WM_POINTERCAPTURECHANGED, 8, new Vector2(20, 10), canceled: false); // another window took it
+        Assert.Equal(1, got.Count(n => n.Kind == TouchNotificationKind.TouchUp && n.Id == 0));
+        Assert.Equal(1, got.Count(n => n.Kind == TouchNotificationKind.TouchUp && n.Id == 1));
+        window.Close(); // hiding ends the last one
+        Assert.Equal(3, got.Count(n => n.Kind == TouchNotificationKind.TouchDown));
+        Assert.Equal(3, got.Count(n => n.Kind == TouchNotificationKind.TouchUp));
+        window.Touch(WM_POINTERUP, 9, new Vector2(30, 10), canceled: false); // late up: nothing more
+        Assert.Equal(3, got.Count(n => n.Kind == TouchNotificationKind.TouchUp));
+    }
+
+    [Fact]
+    public void ClosingHides()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        using var gpu = new Gpu();
+        using var window = new Win32Window(() => gpu.Context, null, new RectangleF(100, 100, 200, 100), "test", show: false);
+        Assert.True(window.IsOpen);
+        Post(window, WM_CLOSE, 0, 0);
+        WindowsApplication.Pump();
+        Assert.False(window.IsOpen);
+        Assert.Equal(0, IsWindowVisible(window.Handle));
+        Assert.NotEqual(IntPtr.Zero, window.Handle); // hidden, not destroyed: Show brings it back
+    }
+
+    [Fact]
+    public void ClientBoundsAreDipFromThePrimaryScreen()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        using var gpu = new Gpu();
+        using var window = new Win32Window(() => gpu.Context, null, new RectangleF(100, 120, 300, 200), "test", show: false);
+        window.Update();
+        var b = window.ClientBounds;
+        Assert.Equal(300, b.Width, 0.6f);
+        Assert.Equal(200, b.Height, 0.6f);
+        Assert.Equal(100, b.X, 0.6f);
+        Assert.Equal(120, b.Y, 0.6f);
+        window.SetClientBounds(new RectangleF(150, 160, 250, 150));
+        b = window.ClientBounds;
+        Assert.Equal(new RectangleF(150, 160, 250, 150).Width, b.Width, 0.6f);
+        Assert.Equal(160, b.Y, 0.6f);
+        Assert.Equal(window.Scaling, GetDpiForWindow(window.Handle) / 96f);
+        window.Title = "renamed";
+        Assert.Equal("renamed", window.Title);
+    }
+
+    [Fact]
+    public void DwmGivesTheVblankOnTheStopwatchClock()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        Assert.True(DwmTiming.TryGet(out var vblank, out var period, out var hz));
+        var now = System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
+        Assert.InRange(period, 1 / 500.0, 1 / 20.0);
+        Assert.InRange(now - vblank, -period, 60.0); // DWM updates it only while it composes
+        Assert.InRange(1 / period, hz * 0.99, hz * 1.01);
+        Assert.InRange(hz, 20, 500);
+    }
+}

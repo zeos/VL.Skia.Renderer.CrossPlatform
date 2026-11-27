@@ -15,6 +15,7 @@ using VL.Skia.CrossPlatform.Mac;
 //   --selftest          post synthetic AppKit input events and check the notifications the layer gets
 //   --lifecycle         resize, full screen on/off, close button: the app must end by itself
 //   --modal resize|move a synthetic drag on the window's corner or title bar: do frames run during AppKit's loop?
+//   --modal menu        (Windows) the window's system menu (DefWindowProc's modal menu loop): do frames run in it?
 //   --offscreen [PNG]   Renderer (OffScreen Cross-Platform): Result in the window, readback checks, GPU time 1080p/4K
 //                       (Windows, Linux: without a window, only the off-screen renderer)
 //   --twowindows        (macOS) a second window: shared GRContext, input per window, pacing, handover
@@ -25,8 +26,8 @@ var options = Options.Parse(args);
 Out.Log($"start: pid {Environment.ProcessId}, args [{string.Join(' ', args)}]");
 if (!OperatingSystem.IsMacOS() && options.Offscreen != null)
     return HeadlessOffscreen.Run(options);
-if (OperatingSystem.IsLinux())
-    return LinuxPatch.Run(options);
+if (OperatingSystem.IsLinux() || OperatingSystem.IsWindows())
+    return WindowPatch.Run(options);
 using (var host = new ConsoleAppHost(c => new Patch(c, options), s => { ((Patch)s).Update(); return s; })
 {
     UseHighPrecisionTimer = true,
@@ -229,7 +230,8 @@ sealed class Patch : IDisposable
 /// Renderer (Cross-Platform) on Linux (SDL 3 window): the test layer, frame rate and Info in the log, --seconds,
 /// --screenshot (the drawable read back after 2 s), --empty (allocations per frame of the renderer).
 /// </summary>
-sealed class LinuxPatch : IDisposable
+/// <summary>The test patch on Linux and Windows (the Mac's has AppKit specific tests).</summary>
+sealed class WindowPatch : IDisposable
 {
     readonly Options _options;
     readonly RendererNode _renderer;
@@ -240,7 +242,7 @@ sealed class LinuxPatch : IDisposable
     long _alloc;
     bool _shot, _closed;
 
-    LinuxPatch(NodeContext context, Options options)
+    WindowPatch(NodeContext context, Options options)
     {
         _options = options;
         if (context.AppHost.Services.GetService(typeof(VL.Lib.Animation.IFrameClock)) is VL.Lib.Animation.FrameClock clock)
@@ -253,7 +255,7 @@ sealed class LinuxPatch : IDisposable
 
     public static int Run(Options options)
     {
-        using var host = new ConsoleAppHost(c => new LinuxPatch(c, options), s => { ((LinuxPatch)s).Update(); return s; })
+        using var host = new ConsoleAppHost(c => new WindowPatch(c, options), s => { ((WindowPatch)s).Update(); return s; })
         {
             UseHighPrecisionTimer = true,
             IgnoreUnhandledExceptions = false,
@@ -297,6 +299,8 @@ sealed class LinuxPatch : IDisposable
                 Out.Log($"drawable read back: {path} ({image.Width}x{image.Height})");
             };
         }
+        if (_options.Modal == "menu" && OperatingSystem.IsWindows())
+            WindowsMenuTest();
         if (_options.Seconds > 0 && t > _options.Seconds && !_closed)
         {
             _closed = true;
@@ -309,6 +313,45 @@ sealed class LinuxPatch : IDisposable
             Out.Log($"window closed after {_frames} frames");
         }
     }
+
+    // --modal menu: opens the system menu at frame 60 (Alt+Space: DefWindowProc's menu loop), closes it after 60
+    // frames run inside the loop; the frames must go on in it at the patch's rate
+    long _menuOpenedAt = -1, _modalBefore;
+    double _menuOpenedTime;
+    void WindowsMenuTest()
+    {
+        if (_renderer.Window is not VL.Skia.CrossPlatform.Windows.Win32Window window)
+            return;
+        if (_frames == 60)
+        {
+            _modalBefore = VL.Skia.CrossPlatform.Windows.WindowsApplication.FramesInModalLoop;
+            Out.Log("opening the system menu");
+            PostMessageW(window.Handle, 0x0112 /* WM_SYSCOMMAND */, 0xF100 /* SC_KEYMENU */, ' ');
+            _menuOpenedAt = _frames;
+            _menuOpenedTime = _clock.Elapsed.TotalSeconds;
+        }
+        else if (_menuOpenedAt > 0 && VL.Skia.CrossPlatform.Windows.WindowsApplication.InModalLoop && _frames - _menuOpenedAt >= 60)
+        {
+            var inLoop = VL.Skia.CrossPlatform.Windows.WindowsApplication.FramesInModalLoop - _modalBefore;
+            var seconds = _clock.Elapsed.TotalSeconds - _menuOpenedTime;
+            Out.Log($"modal menu: {_frames - _menuOpenedAt} frames in {seconds:F2} s ({(_frames - _menuOpenedAt) / seconds:F0} fps), {inLoop} drains; closing the menu");
+            EndMenu();
+            _menuOpenedAt = -1;
+            if (inLoop < 30)
+                Patch.ExitCode = 1;
+            _renderer.Window.Close();
+        }
+        else if (_menuOpenedAt > 0 && _frames - _menuOpenedAt > 300)
+        {
+            Out.Log("modal menu: no frames inside the menu loop");
+            Patch.ExitCode = 1;
+            _menuOpenedAt = -1;
+            _renderer.Window.Close();
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int PostMessageW(IntPtr hwnd, uint msg, nint w, nint l);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int EndMenu();
 
     public void Dispose()
     {

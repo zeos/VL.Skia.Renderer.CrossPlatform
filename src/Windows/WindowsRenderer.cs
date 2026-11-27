@@ -1,190 +1,207 @@
-using System.Linq.Expressions;
-using System.Reflection;
-using System.Runtime.InteropServices;
+using Microsoft.Extensions.Logging;
 using SkiaSharp;
 using Stride.Core.Mathematics;
 using VL.Core;
+using VL.Lib.Animation;
 using VL.Lib.IO;
 using VL.Lib.IO.Notifications;
-using VL.Lib.Reactive;
+using VL.Model;
 
 namespace VL.Skia.CrossPlatform.Windows;
 
 /// <summary>
-/// Renderer (Cross-Platform) on Windows: VL.Skia's own renderer window (Graphics.Skia.SkiaRendererNode, the WinForms
-/// + ANGLE window behind VL.Skia's Renderer node), so a patch shows the same in the vvvv editor on Windows as in a macOS
-/// export. VL.Skia's Windows assembly is not referenced at compile time (this package is plain net10.0, for the macOS
-/// exports): the node type is found at run time and its members are bound once to compiled delegates, so a frame
-/// calls them without reflection and without allocations. Clear, Color and Space are a layer in front of the input,
-/// as VL.Skia's Renderer patch does them on top of SkiaRendererNode.
+/// Renderer (Cross-Platform) on Windows without WinForms: a <see cref="Win32Window"/> on the app's VL.Skia render
+/// context (ANGLE, Direct3D 11) and its frame: pump the messages (console app), clear, draw the layer in its space,
+/// present. Same pins and behaviour as on the Mac and Linux (Clear, Color, Space, F11 or Alt+Enter for full screen,
+/// notifications into the layer, Background FPS, timer catch-up with a phase lock to DWM's vblanks). A frame allocates
+/// nothing.
 /// </summary>
-internal sealed class WindowsRenderer : IDisposable
+internal sealed class WindowsRenderer : IDisposable, Win32Window.IFrameDrawer
 {
-    delegate void UpdateFn(object node, ILayer? input, string title, bool showCursor, bool vSync, bool enableKeyboardShortcuts, bool enabled, out float renderTime);
-
-    sealed class Api
-    {
-        public required ConstructorInfo Constructor;
-        public required UpdateFn Update;
-        public required Func<object, object> Form;
-        public required Func<object, System.Drawing.RectangleF> ClientBounds;
-        public required Func<object, Mouse> Mouse;
-        public required Func<object, Keyboard> Keyboard;
-        public required Func<object, bool> Visible;
-        public required Func<object, System.Drawing.Size> ClientSize;
-        public required Func<object, int> DeviceDpi;
-    }
-
-    static Api? s_api;
-
-    readonly object _node;
-    readonly object _form;
-    readonly Api _api;
-    readonly ClearLayer _clearLayer = new();
-    readonly IChannel<bool> _showPerfMeter = Channel.Create(false), _alwaysOnTop = Channel.Create(false), _extendIntoTitleBar = Channel.Create(false);
+    readonly AppHost _appHost;
+    readonly ILogger _logger;
+    readonly Win32Window _window;
+    readonly SetSpaceUpstream2 _spaceLayer = new();
+    readonly CallerInfoCache _callerInfos = new();
+    readonly RenderStopwatch _stopwatch = new();
+    readonly IDisposable _subscription;
+    readonly RendererPacing _pacing;
+    ILayer? _spaced;
+    CallerInfo? _lastCallerInfo;
+    bool _enableKeyboardShortcuts = true, _wasOpen = true, _wasFullScreen;
     RendererInfo _info = RendererInfo.None;
-    readonly bool _pump;
+    (ILayer? Input, Color4 Color, bool Clear, CommonSpace Space) _frame; // what Draw draws, during Render
 
-    [StructLayout(LayoutKind.Sequential)]
-    struct MSG { public IntPtr hwnd; public uint message; public UIntPtr wParam; public IntPtr lParam; public uint time; public int x, y; }
-    [DllImport("user32.dll")] static extern bool PeekMessageW(out MSG msg, IntPtr hWnd, uint min, uint max, uint remove);
-    [DllImport("user32.dll")] static extern bool TranslateMessage(in MSG msg);
-    [DllImport("user32.dll")] static extern IntPtr DispatchMessageW(in MSG msg);
-
-    public WindowsRenderer(NodeContext nodeContext, RectangleF bounds)
+    public WindowsRenderer(AppHost appHost, ILogger logger, RectangleF bounds)
     {
-        _api = s_api ??= Bind();
-        var rect = bounds.Width > 0 && bounds.Height > 0
-            ? new System.Drawing.Rectangle((int)bounds.X, (int)bounds.Y, (int)bounds.Width, (int)bounds.Height)
-            : System.Drawing.Rectangle.Empty;
-        // (nodeContext, bounds, saveBounds, boundToDocument, dialogIfDocumentChanged, showPerfMeter, alwaysOnTop, extendIntoTitleBar)
-        _node = _api.Constructor.Invoke([nodeContext, rect, false, false, false, _showPerfMeter, _alwaysOnTop, _extendIntoTitleBar]);
-        _form = _api.Form(_node);
-        // The vvvv editor and a Windows (WinExe) export run a WinForms message loop; a console export does not, and the
-        // window would hang ("Not Responding", no mouse): then this renderer pumps the thread's messages each frame
-        _pump = SynchronizationContext.Current?.GetType().FullName != "System.Windows.Forms.WindowsFormsSynchronizationContext";
+        _appHost = appHost;
+        _logger = logger;
+        var provider = appHost.GetRenderContextProvider();
+        _window = new Win32Window(provider.GetRenderContext, provider.OnDeviceLost, bounds, "Skia");
+        _subscription = _window.Notifications.Subscribe(OnNotification);
+        _pacing = new RendererPacing(appHost.Services.GetService(typeof(IFrameClock)) as IFrameClock, logger);
     }
 
-    /// <summary>Whether this renderer pumps the Windows messages itself (console export).</summary>
-    public bool PumpsMessages => _pump;
-
-    static void PumpMessages()
-    {
-        while (PeekMessageW(out var msg, IntPtr.Zero, 0, 0, 1 /* PM_REMOVE */))
-        {
-            TranslateMessage(msg);
-            DispatchMessageW(msg);
-        }
-    }
-
-    public Mouse Mouse => _api.Mouse(_form);
-    public Keyboard Keyboard => _api.Keyboard(_form);
+    public Win32Window Window => _window;
+    public Mouse Mouse => _window.Mouse;
+    public Keyboard Keyboard => _window.Keyboard;
     public RendererInfo Info => _info;
+    public bool IsOpen => _window.IsOpen;
+    public RectangleF ClientBounds => _window.IsOpen ? _window.ClientBounds : default;
 
-    public RectangleF ClientBounds
+    /// <summary>Test hook: called with the frame's surface after the layer drew into it, before it is presented.</summary>
+    internal Action<SKSurface>? AfterRender { get; set; }
+
+    public void Update(ILayer? input, string title, Color4 color, bool clear, CommonSpace space, bool showCursor, bool vSync,
+        bool enableKeyboardShortcuts, bool enabled, float backgroundFps, out bool isOpen, out float renderTime)
     {
-        get
+        var log = _window.Log;
+        log?.BeginUpdate();
+        try
         {
-            var r = _api.ClientBounds(_node);
-            return new RectangleF(r.X, r.Y, r.Width, r.Height);
+            Frame(input, title, color, clear, space, showCursor, vSync, enableKeyboardShortcuts, enabled, backgroundFps, out isOpen, out renderTime);
+        }
+        finally
+        {
+            log?.EndUpdate();
         }
     }
 
-    public bool IsOpen => _api.Visible(_form);
-
-    public void Update(ILayer? spacedInput, string title, Color4 color, bool clear, bool showCursor, bool vSync,
-        bool enableKeyboardShortcuts, bool enabled, out bool isOpen, out float renderTime)
+    void Frame(ILayer? input, string title, Color4 color, bool clear, CommonSpace space, bool showCursor, bool vSync,
+        bool enableKeyboardShortcuts, bool enabled, float backgroundFps, out bool isOpen, out float renderTime)
     {
-        if (_pump)
-            PumpMessages();
-        _clearLayer.Input = spacedInput;
-        _clearLayer.Color = new SKColor(ToByte(color.R), ToByte(color.G), ToByte(color.B), ToByte(color.A));
-        _clearLayer.Clear = clear;
-        _api.Update(_node, _clearLayer, title ?? "", showCursor, vSync, enableKeyboardShortcuts, enabled, out renderTime);
-        isOpen = _api.Visible(_form);
+        renderTime = 0;
+        var updateStart = FrameLog.Now();
+        WindowsApplication.Pump();
+        _spaceLayer.Update(input, out var spaced, space);
+        _spaced = input != null ? spaced : null;
+        _enableKeyboardShortcuts = enableKeyboardShortcuts;
+        _window.Title = title ?? "";
+        _window.VSync = vSync;
+        _window.ShowCursor = showCursor;
+        _window.Update();
+
+        isOpen = _window.IsOpen;
+        if (isOpen != _wasOpen)
+        {
+            _wasOpen = isOpen;
+            _logger.LogInformation(isOpen ? "Window \"{Title}\" shown again" : "Window \"{Title}\" closed", _window.Title);
+            if (!isOpen)
+                _pacing.Release(); // the patch's own rate again
+        }
+        if (!isOpen)
+            return;
         UpdateInfo(vSync);
+        if (_window.FullScreen != _wasFullScreen)
+        {
+            _wasFullScreen = _window.FullScreen;
+            _logger.LogInformation("Full screen {State}", _wasFullScreen ? "on" : "off");
+        }
+        // Background FPS while no window of the app is in the foreground; timer catch-up with VSync, phase locked to
+        // DWM's vblanks (the composition clock is the QPC, as FrameLog.Now on Windows)
+        // DWM's last vblank is old while it composes nothing (an idle desktop): the vblank grid goes on from it
+        var lastVsync = Win32.DwmTiming.TryGet(out var vblank, out var period, out _)
+            ? vblank + Math.Floor((updateStart - vblank) / period) * period : 0;
+        var phase = _pacing.Update(WindowsApplication.IsActive && _window.IsVisible, backgroundFps, vSync, _window.CanDraw,
+            _info.RefreshRate, updateStart, lastVsync);
+        _window.Log?.SetPhase(phase);
+        if (!enabled)
+        {
+            _stopwatch.Reset();
+            return;
+        }
+        _frame = (input, color, clear, space);
+        _stopwatch.StartRender();
+        var drawn = _window.Render(this);
+        _frame = default;
+        if (!drawn)
+            return;
+        _stopwatch.EndRender();
+        renderTime = _stopwatch.RenderTime;
     }
 
-    // A new RendererInfo only when something it shows changed
+    void Win32Window.IFrameDrawer.Draw(SKSurface surface)
+    {
+        var (input, color, clear, space) = _frame;
+        var canvas = surface.Canvas;
+        var saveCount = canvas.Save();
+        try
+        {
+            canvas.ResetMatrix();
+            if (clear)
+                canvas.Clear(new SKColor(ToByte(color.R), ToByte(color.G), ToByte(color.B), ToByte(color.A)));
+            ref readonly var entry = ref _callerInfos.Get(surface, _window.SizeInPixels, _window.Scaling, space, _window.Context!.SkiaContext, _spaceLayer);
+            _lastCallerInfo = entry.Base;
+            if (input != null)
+            {
+                canvas.SetMatrix(entry.Spaced.Transformation);
+                input.Render(entry.Spaced);
+            }
+            _window.Log?.EndLayer();
+        }
+        catch (Exception e)
+        {
+            RuntimeGraph.ReportException(e, _appHost);
+        }
+        finally
+        {
+            canvas.RestoreToCount(saveCount);
+        }
+        AfterRender?.Invoke(surface);
+    }
+
+    // A new RendererInfo only when something it shows changed: no allocation per frame
     void UpdateInfo(bool vSync)
     {
-        var size = _api.ClientSize(_form);
-        var scale = _api.DeviceDpi(_form) / 96f;
-        var pixels = new Int2(size.Width, size.Height);
+        var pixels = _window.SizeInPixels;
+        var size = _window.ViewSize;
+        var scale = _window.Scaling;
+        var hz = _window.RefreshRate;
         var i = _info;
-        if (!ReferenceEquals(i, RendererInfo.None) && i.SizeInPixels == pixels && i.Scaling == scale && i.VSync == vSync)
+        if (!ReferenceEquals(i, RendererInfo.None) && i.SizeInPixels == pixels && i.WindowSize == size && i.Scaling == scale
+            && i.VSync == vSync && i.RefreshRate == hz && (i.Device.Length > 0 || _window.Renderer.Length == 0))
             return;
-        _info = new RendererInfo(RendererInfo.OperatingSystemName(), "WinForms", "ANGLE (Direct3D 11), VL.Skia's renderer", "",
-            pixels, new Vector2(pixels.X / scale, pixels.Y / scale), scale, "RGBA 8 bit", "sRGB", vSync, 0, RendererInfo.SkiaVersions());
+        _info = new RendererInfo(RendererInfo.OperatingSystemName(), "Win32", "OpenGL ES (ANGLE, Direct3D 11, VL.Skia's render context)",
+            _window.Renderer, pixels, size, scale, "RGBA 8 bit", "sRGB", vSync, hz, RendererInfo.SkiaVersions());
+        if (ReferenceEquals(i, RendererInfo.None))
+            _logger.LogInformation("Window \"{Title}\" opened: {Info}", _window.Title, _info.ToString().Replace(Environment.NewLine, "; "));
+        else if (scale != i.Scaling || hz != i.RefreshRate)
+            _logger.LogInformation("Screen changed: scale {Scale}, {Hz} Hz, {Width} x {Height} px", scale, hz, pixels.X, pixels.Y);
+        else if (vSync != i.VSync)
+            _logger.LogInformation("VSync {State}", vSync ? "on" : "off");
+    }
+
+    void OnNotification(INotification n)
+    {
+        using var _ = _appHost.MakeCurrentIfNone();
+        try
+        {
+            if (_enableKeyboardShortcuts && n is KeyDownNotification k
+                && ((k.KeyCode == Keys.F11 && k.ModifierKeys == Keys.None) || (k.KeyCode == Keys.Enter && k.ModifierKeys == Keys.Alt)))
+            {
+                _window.FullScreen = !_window.FullScreen;
+                n.Handled = true;
+                return;
+            }
+            var layer = _spaced;
+            if (layer == null || !_window.IsOpen)
+                return;
+            var callerInfo = _lastCallerInfo ??= CallerInfo.InRenderer(_window.SizeInPixels.X, _window.SizeInPixels.Y,
+                CallerInfo.Default.Canvas, _window.Context?.SkiaContext, _window.Scaling);
+            n.Handled = layer.Notify(n, callerInfo);
+        }
+        catch (Exception e)
+        {
+            RuntimeGraph.ReportException(e, _appHost);
+        }
     }
 
     static byte ToByte(float v) => (byte)Math.Clamp(MathF.Round(v * 255f), 0f, 255f);
 
-    public void Dispose() => (_node as IDisposable)?.Dispose();
-
-    static Api Bind()
+    public void Dispose()
     {
-        var nodeType = Type.GetType("Graphics.Skia.SkiaRendererNode, VL.Skia", throwOnError: false)
-            ?? AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("Graphics.Skia.SkiaRendererNode", false)).FirstOrDefault(t => t != null)
-            ?? throw new InvalidOperationException("VL.Skia's Graphics.Skia.SkiaRendererNode was not found (VL.Skia for Windows not loaded)");
-        var constructor = nodeType.GetConstructors().Single(c => c.GetParameters().Length == 8);
-
-        var update = nodeType.GetMethod("Update")!;
-        var node = Expression.Parameter(typeof(object), "node");
-        var input = Expression.Parameter(typeof(ILayer), "input");
-        var title = Expression.Parameter(typeof(string), "title");
-        var showCursor = Expression.Parameter(typeof(bool), "showCursor");
-        var vSync = Expression.Parameter(typeof(bool), "vSync");
-        var shortcuts = Expression.Parameter(typeof(bool), "enableKeyboardShortcuts");
-        var enabled = Expression.Parameter(typeof(bool), "enabled");
-        var renderTime = Expression.Parameter(typeof(float).MakeByRefType(), "renderTime");
-        // Update(ILayer input, string title, bool showCursor, bool vSync, ICommandList commands, bool enableKeyboardShortcuts, bool enabled, out float renderTime)
-        var ps = update.GetParameters();
-        var call = Expression.Call(Expression.Convert(node, nodeType), update,
-            input, title, showCursor, vSync, Expression.Constant(null, ps[4].ParameterType), shortcuts, enabled, renderTime);
-        var updateFn = Expression.Lambda<UpdateFn>(call, node, input, title, showCursor, vSync, shortcuts, enabled, renderTime).Compile();
-
-        var formProperty = nodeType.GetProperty("Form")!;
-        var formType = formProperty.PropertyType;
-        return new Api
-        {
-            Constructor = constructor,
-            Update = updateFn,
-            Form = Getter<object>(nodeType, formProperty),
-            ClientBounds = Getter<System.Drawing.RectangleF>(nodeType, nodeType.GetProperty("ClientBounds")!),
-            Mouse = Getter<Mouse>(formType, formType.GetProperty("Mouse")!),
-            Keyboard = Getter<Keyboard>(formType, formType.GetProperty("Keyboard")!),
-            Visible = Getter<bool>(formType, formType.GetProperty("Visible")!),
-            ClientSize = Getter<System.Drawing.Size>(formType, formType.GetProperty("ClientSize")!),
-            DeviceDpi = Getter<int>(formType, formType.GetProperty("DeviceDpi")!),
-        };
-    }
-
-    static Func<object, T> Getter<T>(Type owner, PropertyInfo property)
-    {
-        var o = Expression.Parameter(typeof(object), "o");
-        Expression body = Expression.Property(Expression.Convert(o, owner), property);
-        if (body.Type != typeof(T))
-            body = Expression.Convert(body, typeof(T));
-        return Expression.Lambda<Func<object, T>>(body, o).Compile();
-    }
-
-    /// <summary>Clear and Color of the renderer, in front of the spaced input (VL.Skia's Renderer patch does the same).</summary>
-    sealed class ClearLayer : ILayer
-    {
-        public ILayer? Input;
-        public SKColor Color;
-        public bool Clear;
-
-        public void Render(CallerInfo caller)
-        {
-            if (Clear)
-                caller.Canvas.Clear(Color);
-            Input?.Render(caller);
-        }
-
-        public bool Notify(INotification notification, CallerInfo caller) => Input?.Notify(notification, caller) ?? false;
-
-        public RectangleF? Bounds => Input?.Bounds;
+        _pacing.Release();
+        _subscription.Dispose();
+        _window.Dispose();
     }
 }

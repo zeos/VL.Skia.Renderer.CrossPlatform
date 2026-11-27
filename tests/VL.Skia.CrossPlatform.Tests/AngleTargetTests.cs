@@ -9,6 +9,7 @@ using Xunit;
 namespace VL.Skia.CrossPlatform.Tests;
 
 /// <summary>The Windows GPU target of Renderer (OffScreen Cross-Platform), on a VL.Skia render context (ANGLE) of its own.</summary>
+[Collection("Win32")] // GL on one thread at a time, as the windows
 public class AngleTargetTests
 {
     /// <summary>A VL.Skia render context as an app gets one, without the app (D3D11 device, EGL display and context).</summary>

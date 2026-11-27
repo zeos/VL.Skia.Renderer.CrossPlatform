@@ -62,10 +62,13 @@ Behaviour, as on Windows:
   on Windows); the window then draws the last layer at each new size.
 - No managed allocations per frame in the renderer itself (measured: 0 bytes/frame with an empty layer): drawable
   surfaces, render targets and CallerInfos are cached per drawable texture.
-- On Windows the node opens VL.Skia's own renderer window (WinForms + ANGLE, the window behind VL.Skia's Renderer),
-  with Clear, Color and Space in front of the layer: a patch previews in the vvvv editor as it runs in a macOS export.
-  VL.Skia's Windows assembly is bound at run time (this package stays plain net10.0); in a Windows console export the
-  node pumps the window messages itself.
+- On Windows the node opens its own Win32 window (no WinForms; per-monitor DPI aware) and draws with Skia on the app's
+  VL.Skia render context (ANGLE on Direct3D 11, the one VL.Skia's renderers use: no second ANGLE, images go between
+  them without a copy) through an EGL window surface. In a console export it pumps the window messages itself; while
+  Windows moves or resizes the window or shows its system menu (DefWindowProc's modal loops) the frames keep running.
+  Touch comes from WM_POINTER with the cancel rule below. `VL_SKIA_WINDOWS=vlskia` opens VL.Skia's own renderer window
+  instead (WinForms + ANGLE, with Clear, Color and Space in front of the layer); without the variable that is still the
+  default inside the vvvv editor (`VL_SKIA_WINDOWS=native` for ours there), console exports use ours.
 - On Linux the node opens an SDL 3 window (X11, Wayland or KMS/DRM without a desktop) and draws with Skia on an
   OpenGL ES 3 context through EGL (desktop OpenGL 3.3 through EGL when a driver has no GLES), shared by all windows of
   the app. Info shows the GL renderer, so a software fallback (llvmpipe) is visible at once. Mouse, wheel, keys
@@ -152,7 +155,8 @@ src/                       VL.Skia.CrossPlatform.csproj -> lib/net10.0/VL.Skia.C
   Mac/                     MacRenderer (the frame), NSApplication + event pump, NSWindow + CAMetalLayer, Metal context,
                            Skia Metal, MetalTarget, ObjC runtime, AppKit coordinates
   Linux/                   LinuxRenderer (the frame), SDL 3 window and event pump, EGL/GLES context, LinuxGlTarget
-  Windows/                 WindowsRenderer (VL.Skia's renderer window), AngleTarget (the GL ring on VL.Skia's context)
+  Windows/                 WindowsRenderer (the frame), Win32 window, message pump and modal loops, Win32 calls,
+                           VLSkiaRenderer (VL.Skia's renderer window), AngleTarget (the GL ring on VL.Skia's context)
 tests/                     xunit tests of the mapping, the input translator and the coordinates (dotnet test)
 samples/TestHost/          the node under VL's own console export host, with a C# test layer
 ```
@@ -178,6 +182,7 @@ the wheel, type text; the last notifications are listed. Options:
 | `--offscreen [PNG]` | Renderer (OffScreen Cross-Platform): Result in the window, sync/async readback pixel checks, 0 allocations, GPU time at 1080p and 4K (Windows: the off-screen renderer alone, no window) |
 | `--twowindows` | a second Renderer (Cross-Platform): one Metal GRContext for both, a click only in its own window, an off-screen image drawn in the second window, both at the display rate, pacing handed over when the first closes |
 | `--deactivate N` | the app becomes inactive after N s (the window stays visible) |
+| `--modal menu` | (Windows) opens the window's system menu: frames must keep running in DefWindowProc's menu loop at the patch's rate |
 | `--empty` | draws nothing and logs the renderer's managed allocations per frame |
 | `--screenshot PATH` | after 2 s: `screencapture` of the window (needs Screen Recording permission) and the drawable read back to `PATH-drawable.png` |
 | `--space NAME`, `--bounds X,Y,W,H`, `--seconds N` | space, initial bounds, close after N seconds |
@@ -220,7 +225,7 @@ mainloop stands still, a resize redraws the last layer).
 builds `src`, makes `%LOCALAPPDATA%\VL.Skia.CrossPlatform\package-repository` (a junction to this repo) and starts the
 latest vvvv gamma with `help\HowTo_Skia3D.vl` and that package repository (`start.bat nobuild other.vl` for another
 patch). Close vvvv before building: it locks `lib
-et10.0\VL.Skia.CrossPlatform.dll`. On Windows the node shows VL.Skia's renderer window.
+et10.0\VL.Skia.CrossPlatform.dll`. In the editor the node shows VL.Skia's renderer window unless vvvv runs with `VL_SKIA_WINDOWS=native`.
 
 ## Export a patch for macOS (from Windows)
 
