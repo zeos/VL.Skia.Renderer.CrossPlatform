@@ -1,0 +1,190 @@
+using System.Reactive.Linq;
+using SkiaSharp;
+using Stride.Core.Mathematics;
+using VL.Lib.IO;
+using VL.Lib.IO.Notifications;
+using VL.Skia.CrossPlatform.Linux;
+using Xunit;
+
+namespace VL.Skia.CrossPlatform.Tests;
+
+/// <summary>Key mapping of the Linux window (any system).</summary>
+public class LinuxKeysTests
+{
+    [Theory]
+    [InlineData('a', 4u, Keys.A)]
+    [InlineData('z', 29u, Keys.Z)]
+    [InlineData('y', 29u, Keys.Y)]      // German layout: the key at Z's place types y
+    [InlineData('0', 39u, Keys.D0)]
+    [InlineData('7', 36u, Keys.D7)]
+    [InlineData(0x4000003Au, 58u, Keys.F1)]
+    [InlineData(0x40000045u, 69u, Keys.F12)]
+    [InlineData(13u, 40u, Keys.Enter)]
+    [InlineData(27u, 41u, Keys.Escape)]
+    [InlineData(8u, 42u, Keys.Back)]
+    [InlineData(' ', 44u, Keys.Space)]
+    [InlineData(0x4000004Fu, 79u, Keys.Right)]
+    [InlineData(0x40000052u, 82u, Keys.Up)]
+    [InlineData(0x400000E1u, 225u, Keys.ShiftKey)]
+    [InlineData(0x400000E4u, 228u, Keys.ControlKey)]
+    [InlineData(0x400000E6u, 230u, Keys.Menu)]
+    [InlineData(0x400000E3u, 227u, Keys.LWin)]
+    [InlineData(0x40000059u, 89u, Keys.NumPad1)]
+    [InlineData(0x40000062u, 98u, Keys.NumPad0)]
+    [InlineData(0x40000058u, 88u, Keys.Enter)]
+    [InlineData('-', 45u, Keys.OemMinus)]
+    public void MapsKeys(uint keycode, uint scancode, Keys expected) => Assert.Equal(expected, LinuxKeys.FromSdl(keycode, scancode));
+
+    [Fact]
+    public void MapsModifiersAndButtons()
+    {
+        Assert.Equal(Keys.Shift | Keys.Control, LinuxKeys.Modifiers(Sdl.KMOD_RSHIFT | Sdl.KMOD_LCTRL));
+        Assert.Equal(Keys.Alt, LinuxKeys.Modifiers(Sdl.KMOD_LALT | Sdl.KMOD_CAPS | Sdl.KMOD_LGUI));
+        Assert.Equal(MouseButtons.Left, LinuxKeys.Button(1));
+        Assert.Equal(MouseButtons.Middle, LinuxKeys.Button(2));
+        Assert.Equal(MouseButtons.Right, LinuxKeys.Button(3));
+        Assert.Equal(MouseButtons.XButton2, LinuxKeys.Button(5));
+        Assert.Equal('\r', LinuxKeys.TypedControlChar(Keys.Enter));
+        Assert.Equal('\0', LinuxKeys.TypedControlChar(Keys.A));
+    }
+}
+
+/// <summary>
+/// The Linux window itself, with SDL's offscreen video driver (EGL without a display: nothing appears), events pushed
+/// into SDL's queue as a window system would send them. Linux only.
+/// </summary>
+[Collection("SDL")] // one SDL, one main thread: not in parallel
+public class LinuxWindowTests
+{
+    static readonly object s_app = new();
+
+    static LinuxWindowTests()
+    {
+        if (OperatingSystem.IsLinux() && Environment.GetEnvironmentVariable("SDL_VIDEO_DRIVER") == null)
+            Environment.SetEnvironmentVariable("SDL_VIDEO_DRIVER", "offscreen");
+    }
+
+    static unsafe void Push(uint type, Action<IntPtr> fill)
+    {
+        var e = new Sdl.Event { Type = type };
+        fill((IntPtr)(&e));
+        Assert.True(Sdl.SDL_PushEvent(&e), Sdl.Error());
+    }
+
+    static unsafe void Set<T>(IntPtr e, int offset, T value) where T : unmanaged => *(T*)((byte*)e + offset) = value;
+
+    [Fact]
+    public void DrawsWithGlAndPresents()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        using var window = new LinuxWindow(s_app, new RectangleF(0, 0, 320, 200), "test");
+        LinuxApplication.Pump();
+        window.Update();
+        Assert.Equal(new Int2(320, 200), window.SizeInPixels);
+        Assert.False(string.IsNullOrEmpty(window.Gpu.Renderer));
+        var surface = window.BeginFrame()!;
+        Assert.NotNull(surface);
+        surface.Canvas.Clear(SKColors.Red);
+        surface.Canvas.Flush();
+        var info = new SKImageInfo(1, 1, SKColorType.Rgba8888, SKAlphaType.Premul);
+        var pixel = new byte[4];
+        unsafe
+        {
+            fixed (byte* p = pixel)
+                Assert.True(surface.ReadPixels(info, (IntPtr)p, 4, 10, 10));
+        }
+        Assert.Equal(new byte[] { 255, 0, 0, 255 }, pixel);
+        window.EndFrame();
+        Assert.Same(surface, window.BeginFrame()); // the same surface while the size stays
+        window.EndFrame();
+    }
+
+    [Fact]
+    public void AFrameAllocatesNothing()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        using var window = new LinuxWindow(s_app, new RectangleF(0, 0, 200, 100), "test");
+        using var paint = new SKPaint { Color = SKColors.Orange };
+        void Frame()
+        {
+            LinuxApplication.Pump();
+            window.Update();
+            window.BeginFrame()!.Canvas.DrawRect(0, 0, 50, 50, paint);
+            window.EndFrame();
+        }
+        for (int i = 0; i < 4; i++)
+            Frame();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 100; i++)
+            Frame();
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
+    public void TranslatesMouseKeysTextAndTouch()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        using var window = new LinuxWindow(s_app, new RectangleF(0, 0, 200, 100), "test");
+        var received = new List<INotification>();
+        using var _ = window.Notifications.Subscribe(received.Add);
+        var id = window.Id;
+        Push(Sdl.EVENT_WINDOW_FOCUS_GAINED, e => Set(e, Sdl.WindowId, id));
+        Push(Sdl.EVENT_MOUSE_MOTION, e => { Set(e, Sdl.WindowId, id); Set(e, Sdl.MotionX, 20f); Set(e, Sdl.MotionY, 30f); });
+        Push(Sdl.EVENT_MOUSE_BUTTON_DOWN, e => { Set(e, Sdl.WindowId, id); Set<byte>(e, Sdl.ButtonButton, 1); Set(e, Sdl.ButtonX, 20f); Set(e, Sdl.ButtonY, 30f); });
+        Push(Sdl.EVENT_MOUSE_BUTTON_UP, e => { Set(e, Sdl.WindowId, id); Set<byte>(e, Sdl.ButtonButton, 1); Set(e, Sdl.ButtonX, 21f); Set(e, Sdl.ButtonY, 31f); });
+        Push(Sdl.EVENT_MOUSE_WHEEL, e => { Set(e, Sdl.WindowId, id); Set(e, Sdl.WheelY, 1f); Set(e, Sdl.WheelMouseX, 20f); Set(e, Sdl.WheelMouseY, 30f); });
+        Push(Sdl.EVENT_KEY_DOWN, e => { Set(e, Sdl.WindowId, id); Set(e, Sdl.KeyKeycode, (uint)'a'); Set(e, Sdl.KeyScancode, 4u); Set(e, Sdl.KeyMod, Sdl.KMOD_LSHIFT); });
+        Push(Sdl.EVENT_KEY_UP, e => { Set(e, Sdl.WindowId, id); Set(e, Sdl.KeyKeycode, (uint)'a'); Set(e, Sdl.KeyScancode, 4u); });
+        Push(Sdl.EVENT_KEY_DOWN, e => { Set(e, Sdl.WindowId, id); Set(e, Sdl.KeyKeycode, 13u); Set(e, Sdl.KeyScancode, 40u); });
+        Push(Sdl.EVENT_FINGER_DOWN, e => { Set(e, Sdl.FingerWindowId, id); Set(e, Sdl.FingerId, 77L); Set(e, Sdl.FingerX, 0.5f); Set(e, Sdl.FingerY, 0.5f); });
+        Push(Sdl.EVENT_FINGER_MOTION, e => { Set(e, Sdl.FingerWindowId, id); Set(e, Sdl.FingerId, 77L); Set(e, Sdl.FingerX, 0.25f); Set(e, Sdl.FingerY, 0.5f); });
+        Push(Sdl.EVENT_FINGER_DOWN, e => { Set(e, Sdl.FingerWindowId, id); Set(e, Sdl.FingerId, 78L); Set(e, Sdl.FingerX, 0.1f); Set(e, Sdl.FingerY, 0.1f); });
+        Push(Sdl.EVENT_FINGER_CANCELED, e => { Set(e, Sdl.FingerWindowId, id); Set(e, Sdl.FingerId, 77L); Set(e, Sdl.FingerX, 0.25f); Set(e, Sdl.FingerY, 0.5f); });
+        LinuxApplication.Pump();
+
+        var down = Assert.Single(received.OfType<MouseDownNotification>());
+        Assert.Equal(MouseButtons.Left, down.Buttons);
+        Assert.Equal(new Vector2(20, 30), down.Position);
+        Assert.Single(received.OfType<MouseUpNotification>());
+        Assert.Equal(120, Assert.Single(received.OfType<MouseWheelNotification>()).WheelDelta);
+        var keyDown = received.OfType<KeyDownNotification>().First();
+        Assert.Equal(Keys.A, keyDown.KeyCode);
+        Assert.Equal(Keys.Shift, keyDown.ModifierKeys);
+        Assert.Contains(received.OfType<KeyUpNotification>(), k => k.KeyCode == Keys.A);
+        Assert.Contains(received.OfType<KeyPressNotification>(), k => k.KeyChar == '\r');
+
+        var touches = received.OfType<TouchNotification>().ToList();
+        Assert.Equal(4, touches.Count);
+        Assert.True(touches[0].IsTouchDown && touches[0].Primary);
+        Assert.Equal(new Vector2(100, 50), touches[0].Position);
+        Assert.True(touches[1].IsTouchMove);
+        Assert.Equal(new Vector2(50, 50), touches[1].Position);
+        Assert.True(touches[2].IsTouchDown && !touches[2].Primary);
+        Assert.True(touches[3].IsTouchUp && touches[3].Id == touches[0].Id); // the canceled contact ends
+
+        // Focus loss: the other contact gets its TouchUp too
+        received.Clear();
+        Push(Sdl.EVENT_WINDOW_FOCUS_LOST, e => Set(e, Sdl.WindowId, id));
+        LinuxApplication.Pump();
+        var up = Assert.Single(received.OfType<TouchNotification>());
+        Assert.True(up.IsTouchUp && up.Id == touches[2].Id);
+    }
+
+    [Fact]
+    public void CloseHidesAndShowOpensAgain()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        using var window = new LinuxWindow(s_app, new RectangleF(0, 0, 100, 100), "test");
+        var id = window.Id;
+        Push(Sdl.EVENT_WINDOW_CLOSE_REQUESTED, e => Set(e, Sdl.WindowId, id));
+        LinuxApplication.Pump();
+        Assert.False(window.IsOpen);
+        Assert.Null(window.BeginFrame());
+        window.Show();
+        Assert.True(window.IsOpen);
+    }
+}

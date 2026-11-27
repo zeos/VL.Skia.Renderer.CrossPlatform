@@ -47,6 +47,7 @@ public sealed class RendererNode : IDisposable
     RendererInfo _info = RendererInfo.None;
     readonly ILogger _logger;
     readonly WindowsRenderer? _windows;
+    readonly Linux.LinuxRenderer? _linux;
     bool _windowsWasOpen;
     bool _wasOpen, _wasFullScreen, _wasPaced;
     bool _timerPaced;
@@ -61,9 +62,22 @@ public sealed class RendererNode : IDisposable
         if (!OperatingSystem.IsMacOS())
         {
             // The macOS path below is not used: on Windows VL.Skia's own renderer window does the job (WindowsRenderer),
-            // so a patch previews in the vvvv editor as it runs in a macOS export. Linux comes later: inert there.
+            // so a patch previews in the vvvv editor as it runs in a macOS export. Linux: an SDL 3 window (LinuxRenderer).
             _subscription = System.Reactive.Disposables.Disposable.Empty;
             _disposed = true;
+            if (OperatingSystem.IsLinux())
+            {
+                try
+                {
+                    _linux = new Linux.LinuxRenderer(_appHost, _logger, bounds);
+                    _keepAlive = _appHost.KeepAlive();
+                }
+                catch (Exception e)
+                {
+                    // No display (no X11, Wayland or DRM device), no GL ES 3, no libSDL3: say why, stay inert
+                    _logger.LogError(e, "Renderer (Cross-Platform) could not open its window on Linux: {Reason}", e.Message);
+                }
+            }
             if (OperatingSystem.IsWindows())
             {
                 try
@@ -98,23 +112,33 @@ public sealed class RendererNode : IDisposable
     }
 
     /// <summary>Test hook: called with the frame's surface after the layer drew into it, before it is presented.</summary>
-    internal Action<SKSurface>? AfterRender { get; set; }
+    internal Action<SKSurface>? AfterRender
+    {
+        get => _afterRender;
+        set
+        {
+            _afterRender = value;
+            if (_linux != null)
+                _linux.AfterRender = value;
+        }
+    }
+    Action<SKSurface>? _afterRender;
 
-    /// <summary>The native window (null where the node does not run yet: Windows, Linux).</summary>
-    public SkiaWindow? Window => _native;
+    /// <summary>The native window (null on Windows, where it is VL.Skia's).</summary>
+    public SkiaWindow? Window => (SkiaWindow?)_native ?? _linux?.Window;
 
     /// <summary>The window's mouse (pixels of the client area).</summary>
-    public Mouse Mouse => _native?.Mouse ?? _windows?.Mouse ?? Mouse.Empty;
+    public Mouse Mouse => _native?.Mouse ?? _windows?.Mouse ?? _linux?.Mouse ?? Mouse.Empty;
 
     /// <summary>The window's keyboard.</summary>
-    public Keyboard Keyboard => _native?.Keyboard ?? _windows?.Keyboard ?? Keyboard.Empty;
+    public Keyboard Keyboard => _native?.Keyboard ?? _windows?.Keyboard ?? _linux?.Keyboard ?? Keyboard.Empty;
 
     /// <summary>What the renderer runs on: OS, windowing, graphics backend and GPU, sizes, color format, VSync, display
     /// refresh rate, Skia version. A new object only when something changed; ToString gives a readable summary.</summary>
-    public RendererInfo Info => _windows?.Info ?? _info;
+    public RendererInfo Info => _windows?.Info ?? _linux?.Info ?? _info;
 
     /// <summary>The client area in DIP, from the top left of the primary screen.</summary>
-    public RectangleF ClientBounds => _native is { IsOpen: true } w ? w.ClientBounds : _windows is { IsOpen: true } v ? v.ClientBounds : default;
+    public RectangleF ClientBounds => _native is { IsOpen: true } w ? w.ClientBounds : _windows is { IsOpen: true } v ? v.ClientBounds : _linux?.ClientBounds ?? default;
 
     /// <param name="input">The layer to show.</param>
     /// <param name="title">Window title.</param>
@@ -162,6 +186,12 @@ public sealed class RendererNode : IDisposable
                 else
                     _logger.LogInformation("Window \"{Title}\" closed", title);
             }
+            return;
+        }
+        if (_linux != null)
+        {
+            _linux.Update(input, title, color, clear, space, showCursor, vSync, enableKeyboardShortcuts, enabled, out isOpen, out renderTime);
+            UpdateKeepAlive(isOpen);
             return;
         }
         if (_disposed)
@@ -385,6 +415,12 @@ public sealed class RendererNode : IDisposable
 
     public void Dispose()
     {
+        if (_linux != null)
+        {
+            _linux.Dispose();
+            _keepAlive?.Dispose();
+            _keepAlive = null;
+        }
         if (_windows != null)
         {
             _windows.Dispose(); // VL.Skia's own node ignores a second Dispose

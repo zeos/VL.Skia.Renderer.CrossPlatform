@@ -1,0 +1,354 @@
+using System.Reactive.Linq;
+using System.Text;
+using SkiaSharp;
+using Stride.Core.Mathematics;
+using VL.Lib.IO;
+using VL.Lib.IO.Notifications;
+using VL.Skia.CrossPlatform.Input;
+
+namespace VL.Skia.CrossPlatform.Linux;
+
+/// <summary>
+/// A window on Linux: SDL 3 (X11, Wayland or KMS/DRM), drawn with Skia on the app's shared GL context (EGL, OpenGL ES 3),
+/// presented with SDL_GL_SwapWindow. Closing hides it (the patch decides, as on the Mac). Input goes through the shared
+/// <see cref="InputTranslator"/>: mouse, wheel, keys, text, touch (every contact gets its TouchUp, also on cancel,
+/// focus loss, hide and dispose). Main thread only; a frame allocates nothing.
+/// </summary>
+internal sealed unsafe class LinuxWindow : SkiaWindow
+{
+    readonly LinuxGpu.Handle _gpu;
+    readonly IntPtr _window;
+    readonly InputTranslator _input;
+    readonly IObservable<INotification> _notifications;
+    readonly char[] _text = new char[64];
+    SKSurface? _surface;
+    GRBackendRenderTarget? _target;
+    Int2 _pixels;
+    Vector2 _size;
+    string _title = "";
+    bool _open = true, _fullScreen, _focused, _showCursor = true, _cursorHidden, _disposed, _minimized;
+    int _swapInterval = int.MinValue;
+
+    public LinuxWindow(object app, RectangleF bounds, string title)
+    {
+        _gpu = LinuxGpu.Acquire(app);
+        var w = bounds.Width > 0 ? (int)bounds.Width : 600;
+        var h = bounds.Height > 0 ? (int)bounds.Height : 400;
+        fixed (byte* t = Sdl.Utf8(title))
+            _window = Sdl.SDL_CreateWindow(t, w, h, Sdl.WINDOW_OPENGL | Sdl.WINDOW_RESIZABLE | Sdl.WINDOW_HIGH_PIXEL_DENSITY | Sdl.WINDOW_HIDDEN);
+        if (_window == IntPtr.Zero)
+        {
+            var reason = Sdl.Error();
+            _gpu.Dispose();
+            throw new InvalidOperationException($"SDL_CreateWindow failed: {reason}");
+        }
+        _title = title;
+        if (bounds.Width > 0 && bounds.Height > 0)
+            Sdl.SDL_SetWindowPosition(_window, (int)bounds.X, (int)bounds.Y);
+        Id = Sdl.SDL_GetWindowID(_window);
+        _input = new InputTranslator(this);
+        _notifications = Observable.Merge<INotification>(_input.Mouse.Notifications, _input.Keyboard.Notifications,
+            _input.OtherNotifications, _input.TouchNotifications);
+        LinuxApplication.Register(this);
+        Sdl.SDL_ShowWindow(_window);
+        Sdl.SDL_StartTextInput(_window);
+        UpdateSize();
+    }
+
+    public uint Id { get; }
+
+    public LinuxGpu Gpu => _gpu.Gpu;
+
+    public override string Title
+    {
+        get => _title;
+        set
+        {
+            if (value == _title || _disposed)
+                return;
+            _title = value;
+            fixed (byte* t = Sdl.Utf8(value))
+                Sdl.SDL_SetWindowTitle(_window, t);
+        }
+    }
+
+    public override RectangleF ClientBounds
+    {
+        get
+        {
+            int x, y;
+            Sdl.SDL_GetWindowPosition(_window, &x, &y); // Wayland gives no positions: 0, 0
+            return new RectangleF(x, y, _size.X, _size.Y);
+        }
+    }
+
+    public override void SetClientBounds(RectangleF bounds)
+    {
+        Sdl.SDL_SetWindowSize(_window, Math.Max(1, (int)bounds.Width), Math.Max(1, (int)bounds.Height));
+        Sdl.SDL_SetWindowPosition(_window, (int)bounds.X, (int)bounds.Y);
+        UpdateSize();
+    }
+
+    public override Int2 SizeInPixels => _pixels;
+
+    /// <summary>The client area in DIP (SDL's window size: logical on Wayland, pixels on X11).</summary>
+    public Vector2 ViewSize => _size;
+
+    public override float Scaling => _size.X > 0 ? _pixels.X / _size.X : 1;
+
+    public override bool IsOpen => _open && !_disposed;
+
+    public override bool IsFocused => _focused;
+
+    /// <summary>Whether drawing makes sense: open and not minimized.</summary>
+    public bool CanDraw => IsOpen && !_minimized;
+
+    public override bool FullScreen
+    {
+        get => _fullScreen;
+        set
+        {
+            if (value == _fullScreen || _disposed)
+                return;
+            if (Sdl.SDL_SetWindowFullscreen(_window, value))
+                _fullScreen = value;
+        }
+    }
+
+    public bool ShowCursor
+    {
+        get => _showCursor;
+        set => _showCursor = value;
+    }
+
+    public bool VSync { get; set; } = true;
+
+    public override Mouse Mouse => _input.Mouse;
+    public override Keyboard Keyboard => _input.Keyboard;
+    public override IObservable<INotification> Notifications => _notifications;
+
+    /// <summary>The refresh rate of the window's display in Hz, 0 when unknown.</summary>
+    public float RefreshRate
+    {
+        get
+        {
+            var mode = Sdl.SDL_GetCurrentDisplayMode(Sdl.SDL_GetDisplayForWindow(_window));
+            return mode == null ? 0 : *(float*)(mode + Sdl.DisplayModeRefreshRate);
+        }
+    }
+
+    public override void Show()
+    {
+        if (_disposed)
+            return;
+        _open = true;
+        Sdl.SDL_ShowWindow(_window);
+        Sdl.SDL_RaiseWindow(_window);
+    }
+
+    public override void Close()
+    {
+        if (!_open || _disposed)
+            return;
+        _open = false;
+        Sdl.SDL_HideWindow(_window);
+        Focus(false);
+    }
+
+    void Focus(bool focused)
+    {
+        _focused = focused;
+        _input.Focus(focused); // focus loss releases buttons, keys and touch contacts
+    }
+
+    void UpdateSize()
+    {
+        int w, h, pw, ph;
+        Sdl.SDL_GetWindowSize(_window, &w, &h);
+        Sdl.SDL_GetWindowSizeInPixels(_window, &pw, &ph);
+        var pixels = new Int2(Math.Max(pw, 1), Math.Max(ph, 1));
+        _size = new Vector2(w, h);
+        if (pixels != _pixels)
+        {
+            _pixels = pixels;
+            _input.ClientAreaChanged(new Vector2(pixels.X, pixels.Y));
+        }
+    }
+
+    // Positions from SDL are in window coordinates (DIP); VL's are pixels of the client area
+    Vector2 ToPixels(float x, float y) => new(x * Scaling, y * Scaling);
+
+    /// <summary>One SDL event for this window (from <see cref="LinuxApplication.Pump"/>).</summary>
+    internal void HandleEvent(in Sdl.Event e)
+    {
+        if (_disposed)
+            return;
+        switch (e.Type)
+        {
+            case Sdl.EVENT_WINDOW_RESIZED:
+            case Sdl.EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+            case Sdl.EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
+                UpdateSize();
+                break;
+            case Sdl.EVENT_WINDOW_MINIMIZED:
+                _minimized = true;
+                break;
+            case Sdl.EVENT_WINDOW_RESTORED:
+            case Sdl.EVENT_WINDOW_SHOWN:
+            case Sdl.EVENT_WINDOW_EXPOSED:
+                _minimized = false;
+                break;
+            case Sdl.EVENT_WINDOW_ENTER_FULLSCREEN:
+                _fullScreen = true;
+                break;
+            case Sdl.EVENT_WINDOW_LEAVE_FULLSCREEN:
+                _fullScreen = false;
+                break;
+            case Sdl.EVENT_WINDOW_FOCUS_GAINED:
+                Focus(true);
+                break;
+            case Sdl.EVENT_WINDOW_FOCUS_LOST:
+                Focus(false);
+                break;
+            case Sdl.EVENT_WINDOW_CLOSE_REQUESTED:
+                Close();
+                break;
+            case Sdl.EVENT_WINDOW_MOUSE_LEAVE:
+                if (_input.PressedButtons == MouseButtons.None)
+                    _input.MouseMove(new Vector2(-1, -1));
+                break;
+            case Sdl.EVENT_MOUSE_MOTION:
+                _input.MouseMove(ToPixels(Sdl.Read<float>(e, Sdl.MotionX), Sdl.Read<float>(e, Sdl.MotionY)));
+                break;
+            case Sdl.EVENT_MOUSE_BUTTON_DOWN:
+                _input.MouseDown(ToPixels(Sdl.Read<float>(e, Sdl.ButtonX), Sdl.Read<float>(e, Sdl.ButtonY)), LinuxKeys.Button(Sdl.Read<byte>(e, Sdl.ButtonButton)));
+                break;
+            case Sdl.EVENT_MOUSE_BUTTON_UP:
+                _input.MouseUp(ToPixels(Sdl.Read<float>(e, Sdl.ButtonX), Sdl.Read<float>(e, Sdl.ButtonY)), LinuxKeys.Button(Sdl.Read<byte>(e, Sdl.ButtonButton)));
+                break;
+            case Sdl.EVENT_MOUSE_WHEEL:
+            {
+                var flip = Sdl.Read<uint>(e, Sdl.WheelDirection) == Sdl.MOUSEWHEEL_FLIPPED ? -1 : 1;
+                // SDL: y > 0 away from the user, x > 0 right, in notches (fractions for precise devices)
+                _input.Wheel(ToPixels(Sdl.Read<float>(e, Sdl.WheelMouseX), Sdl.Read<float>(e, Sdl.WheelMouseY)),
+                    -flip * Sdl.Read<float>(e, Sdl.WheelX), flip * Sdl.Read<float>(e, Sdl.WheelY), precise: false, gestureBegan: false);
+                break;
+            }
+            case Sdl.EVENT_KEY_DOWN:
+            case Sdl.EVENT_KEY_UP:
+            {
+                var key = LinuxKeys.FromSdl(Sdl.Read<uint>(e, Sdl.KeyKeycode), Sdl.Read<uint>(e, Sdl.KeyScancode));
+                // SDL's modifiers already include a modifier's own key going down (and not one going up), as WinForms has them
+                _input.SetModifiers(LinuxKeys.Modifiers(Sdl.Read<ushort>(e, Sdl.KeyMod)));
+                if (e.Type == Sdl.EVENT_KEY_DOWN)
+                {
+                    _input.KeyDown(key);
+                    var typed = LinuxKeys.TypedControlChar(key);
+                    if (typed != default)
+                        _input.KeyPress(typed);
+                }
+                else
+                    _input.KeyUp(key);
+                break;
+            }
+            case Sdl.EVENT_TEXT_INPUT:
+            {
+                var text = Sdl.Read<IntPtr>(e, Sdl.TextText);
+                if (text == IntPtr.Zero)
+                    break;
+                var utf8 = new ReadOnlySpan<byte>((byte*)text, StrLen((byte*)text));
+                var count = Encoding.UTF8.GetChars(utf8.Length <= _text.Length ? utf8 : utf8[.._text.Length], _text);
+                for (int i = 0; i < count; i++)
+                    _input.KeyPress(_text[i]);
+                break;
+            }
+            case Sdl.EVENT_FINGER_DOWN:
+                _input.TouchDown(Sdl.Read<long>(e, Sdl.FingerId), FingerPosition(e));
+                break;
+            case Sdl.EVENT_FINGER_MOTION:
+                _input.TouchMove(Sdl.Read<long>(e, Sdl.FingerId), FingerPosition(e));
+                break;
+            case Sdl.EVENT_FINGER_UP:
+                _input.TouchUp(Sdl.Read<long>(e, Sdl.FingerId), FingerPosition(e));
+                break;
+            case Sdl.EVENT_FINGER_CANCELED:
+                _input.TouchUp(Sdl.Read<long>(e, Sdl.FingerId), FingerPosition(e)); // cancel: its TouchUp
+                break;
+        }
+    }
+
+    // Finger positions are normalized to the window (0..1)
+    Vector2 FingerPosition(in Sdl.Event e) => new(Sdl.Read<float>(e, Sdl.FingerX) * _pixels.X, Sdl.Read<float>(e, Sdl.FingerY) * _pixels.Y);
+
+    static int StrLen(byte* s)
+    {
+        var n = 0;
+        while (s[n] != 0)
+            n++;
+        return n;
+    }
+
+    /// <summary>Applies title-independent state each frame: cursor visibility.</summary>
+    public void Update()
+    {
+        UpdateSize();
+        var hide = _open && !_showCursor && _input.IsInside;
+        if (hide != _cursorHidden)
+        {
+            _cursorHidden = hide;
+            if (hide)
+                Sdl.SDL_HideCursor();
+            else
+                Sdl.SDL_ShowCursor();
+        }
+    }
+
+    /// <summary>Makes the GL context current on this window and returns the surface of its back buffer.</summary>
+    public SKSurface? BeginFrame()
+    {
+        if (!CanDraw)
+            return null;
+        var gpu = Gpu;
+        gpu.MakeCurrent(_window);
+        var interval = VSync ? 1 : 0;
+        if (interval != _swapInterval)
+        {
+            _swapInterval = interval;
+            Sdl.SDL_GL_SetSwapInterval(interval); // EGL: for the drawable of this window, which is current now
+        }
+        if (_surface == null || _target == null || _target.Width != _pixels.X || _target.Height != _pixels.Y)
+        {
+            _surface?.Dispose();
+            _target?.Dispose();
+            // The window's default framebuffer (0), RGB 8 bit and an 8 bit stencil, origin bottom left as GL has it
+            _target = new GRBackendRenderTarget(_pixels.X, _pixels.Y, 0, 8, new GRGlFramebufferInfo(0, 0x8051 /* GL_RGB8 */));
+            _surface = SKSurface.Create(gpu.GRContext, _target, GRSurfaceOrigin.BottomLeft, SKColorType.Rgb888x);
+        }
+        return _surface;
+    }
+
+    /// <summary>Sends Skia's drawing to GL and presents it.</summary>
+    public void EndFrame()
+    {
+        _surface?.Flush();
+        Gpu.GRContext.Submit();
+        Sdl.SDL_GL_SwapWindow(_window);
+    }
+
+    public override void Dispose()
+    {
+        if (_disposed)
+            return;
+        Focus(false);
+        _disposed = true;
+        _input.Dispose();
+        LinuxApplication.Unregister(this);
+        var gpu = Gpu;
+        gpu.MakeCurrent(_window);
+        _surface?.Dispose();
+        _target?.Dispose();
+        gpu.Forget(_window);
+        Sdl.SDL_DestroyWindow(_window);
+        _gpu.Dispose();
+    }
+}

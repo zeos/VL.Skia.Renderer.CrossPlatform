@@ -155,11 +155,20 @@ Next steps, in order:
    optional, after gestures.
 7. Linux via SDL3 (not GLFW; it has touchscreen events), OpenGL GRContext. Functional tests in WSL2/WSLg (GUI windows,
    GPU through Mesa D3D12; frame timing there is not representative), measurements on real Linux hardware.
-8. Then our own Windows path (decided by the author, 2026-11-27): Win32 window via P/Invoke, own message pump in Update,
+   Status 2026-11-27: Renderer (Cross-Platform) works on Linux (WSL2/WSLg, Mesa D3D12 on the RTX): SDL 3.4.20
+   (native/sdl3/build.sh, Zig, glibc 2.27), EGL + OpenGL ES 3 shared per app, mouse, keys, text, touch with the cancel
+   rule, 0 bytes per frame, unit tests with SDL's offscreen driver. Open: OffScreen on GL, export test, frame pacing,
+   Raspberry Pi 5 (arm64, KMS/DRM).
+8. src/ restructure (agreed with the author, 2026-11-27), right after Linux works and before our own Windows path: what is
+   common and what is platform specific, in folders. A common part (the nodes and their pins, frame pacing, logging,
+   Info, input rules including the touch cancel rule), a shared GL part (EGL/GLES context, the off-screen ring and its
+   readback, used by Linux and the Windows ANGLE path) and one folder each for macOS, Linux and Windows. New Linux code
+   is written so it moves there as it is.
+9. Then our own Windows path (decided by the author, 2026-11-27): Win32 window via P/Invoke, own message pump in Update,
    ANGLE (libEGL/libGLESv2) + GRContext.CreateGl, no WinForms, own input including the touch-cancel rule below. Goal:
    one console export that runs on all three systems. It replaces the VL.Skia WinForms fallback for exports; whether
    the editor keeps VL.Skia's window is decided then.
-9. TODO (the author, 2026-11-27): Renderer (OffScreen Cross-Platform): map the mouse onto a scaled or moved Result. Today
+10. TODO (the author, 2026-11-27): Renderer (OffScreen Cross-Platform): map the mouse onto a scaled or moved Result. Today
    the window's Mouse goes into the off-screen layer in window pixels, which only fits when Result is drawn 1:1 at the
    window's top left (as in VL.Skia's Renderer (OffScreen)). Idea: a way to say where Result is drawn (a rectangle or
    transformation), and the node maps positions into image pixels (and drops events outside, optional).

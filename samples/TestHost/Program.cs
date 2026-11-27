@@ -24,6 +24,8 @@ var options = Options.Parse(args);
 Out.Log($"start: pid {Environment.ProcessId}, args [{string.Join(' ', args)}]");
 if (!OperatingSystem.IsMacOS() && options.Offscreen != null)
     return HeadlessOffscreen.Run(options);
+if (OperatingSystem.IsLinux())
+    return LinuxPatch.Run(options);
 using (var host = new ConsoleAppHost(c => new Patch(c, options), s => { ((Patch)s).Update(); return s; })
 {
     UseHighPrecisionTimer = true,
@@ -208,6 +210,98 @@ sealed class Patch : IDisposable
         if (_offscreen != null && !_offscreen.Passed)
             ExitCode = 1;
         _offscreen?.Dispose();
+        _renderer.Dispose();
+    }
+}
+
+/// <summary>
+/// Renderer (Cross-Platform) on Linux (SDL 3 window): the test layer, frame rate and Info in the log, --seconds,
+/// --screenshot (the drawable read back after 2 s), --empty (allocations per frame of the renderer).
+/// </summary>
+sealed class LinuxPatch : IDisposable
+{
+    readonly Options _options;
+    readonly RendererNode _renderer;
+    readonly TestLayer _layer;
+    readonly Stopwatch _clock = Stopwatch.StartNew();
+    double _lastFps;
+    int _frames, _framesSinceFps;
+    long _alloc;
+    bool _shot, _closed;
+
+    LinuxPatch(NodeContext context, Options options)
+    {
+        _options = options;
+        if (context.AppHost.Services.GetService(typeof(VL.Lib.Animation.IFrameClock)) is VL.Lib.Animation.FrameClock clock)
+            clock.DesiredTimeDifference = options.MaxFps > 0 ? 1 / options.MaxFps : 0;
+        var created = Stopwatch.StartNew();
+        _renderer = new RendererNode(context, options.Bounds);
+        _layer = new TestLayer("") { Empty = options.Empty };
+        Out.Log($"renderer created in {created.Elapsed.TotalMilliseconds:F0} ms, window {(_renderer.Window != null ? "open" : "none")}");
+    }
+
+    public static int Run(Options options)
+    {
+        using var host = new ConsoleAppHost(c => new LinuxPatch(c, options), s => { ((LinuxPatch)s).Update(); return s; })
+        {
+            UseHighPrecisionTimer = true,
+            IgnoreUnhandledExceptions = false,
+        };
+        host.Run();
+        Out.Log($"host ended: exit code {Patch.ExitCode}");
+        return Patch.ExitCode;
+    }
+
+    void Update()
+    {
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        _renderer.Update(_layer, "Renderer (Cross-Platform) test", new Color4(0.08f, 0.09f, 0.12f, 1), true, _options.Space,
+            true, true, true, true, -1f, true, out var isOpen, out var renderTime);
+        if (_frames >= 120)
+            _alloc += GC.GetAllocatedBytesForCurrentThread() - before;
+        _frames++;
+        _framesSinceFps++;
+        if (_frames == 1)
+            Out.Log($"info: {_renderer.Info.ToString().Replace(Environment.NewLine, "; ")}");
+        if (_frames == 600 && _options.Empty)
+            Out.Log($"allocations in Renderer (Cross-Platform) Update: {_alloc / 480.0:F1} bytes per frame over 480 frames (empty layer)");
+        var t = _clock.Elapsed.TotalSeconds;
+        if (t - _lastFps >= 1)
+        {
+            _layer.Fps = _framesSinceFps / (t - _lastFps);
+            Out.Log($"{_layer.Fps:F0} fps, frame {_frames}, open {isOpen}, render {renderTime:F0} µs, {_renderer.Info.SizeInPixels.X}x{_renderer.Info.SizeInPixels.Y} px, scale {_renderer.Info.Scaling}, bounds {_renderer.ClientBounds}");
+            (_lastFps, _framesSinceFps) = (t, 0);
+        }
+        if (_options.Screenshot != null && !_shot && t > 2)
+        {
+            _shot = true;
+            var path = _options.Screenshot;
+            _renderer.AfterRender = surface =>
+            {
+                _renderer.AfterRender = null;
+                using var image = surface.Snapshot();
+                using var raster = image.ToRasterImage(ensurePixelData: true);
+                using var data = raster.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+                File.WriteAllBytes(path, data.ToArray());
+                Out.Log($"drawable read back: {path} ({image.Width}x{image.Height})");
+            };
+        }
+        if (_options.Seconds > 0 && t > _options.Seconds && !_closed)
+        {
+            _closed = true;
+            Out.Log("closing the window (--seconds)");
+            _renderer.Window?.Close();
+        }
+        if (!isOpen && !_closed)
+        {
+            _closed = true;
+            Out.Log($"window closed after {_frames} frames");
+        }
+    }
+
+    public void Dispose()
+    {
+        Out.Log("patch Dispose");
         _renderer.Dispose();
     }
 }

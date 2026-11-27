@@ -1,6 +1,6 @@
 # VL.Skia.CrossPlatform
 
-Native, GPU-accelerated Skia windows for [vvvv gamma](https://visualprogramming.net) on macOS (Linux later): the
+Native, GPU-accelerated Skia windows for [vvvv gamma](https://visualprogramming.net) on macOS and Linux: the
 node **Renderer (Cross-Platform)** in category Graphics.Skia shows a Layer in a native window, in the editor's patches
 and in exported console apps. Spec: [docs/plan.md](docs/plan.md); what it has to match in VL.Skia:
 [docs/vl-skia-survey.md](docs/vl-skia-survey.md). The spike that proved the approach is in [docs/spike/](docs/spike/README.md).
@@ -65,7 +65,15 @@ Behaviour, as on Windows:
 - On Windows the node opens VL.Skia's own renderer window (WinForms + ANGLE, the window behind VL.Skia's Renderer),
   with Clear, Color and Space in front of the layer: a patch previews in the vvvv editor as it runs in a macOS export.
   VL.Skia's Windows assembly is bound at run time (this package stays plain net10.0); in a Windows console export the
-  node pumps the window messages itself. Linux: inert for now (no window, empty Mouse/Keyboard).
+  node pumps the window messages itself.
+- On Linux the node opens an SDL 3 window (X11, Wayland or KMS/DRM without a desktop) and draws with Skia on an
+  OpenGL ES 3 context through EGL (desktop OpenGL 3.3 through EGL when a driver has no GLES), shared by all windows of
+  the app. Info shows the GL renderer, so a software fallback (llvmpipe) is visible at once. Mouse, wheel, keys
+  (letters and digits by layout, others by position), text and touch; every touch contact gets its TouchUp, also when
+  the system cancels it, the window loses focus, hides or goes away. 0 bytes allocated per frame. libSDL3.so for
+  linux-x64 and linux-arm64 ships in runtimes/ (`native/sdl3/build.sh`, glibc 2.27 and newer). Not yet as on the Mac:
+  frame pacing beyond VSync (timer catch-up, phase lock) and Background FPS. In WSL2 set `GALLIUM_DRIVER=d3d12` for the
+  GPU (otherwise llvmpipe); frame timing in WSLg is not representative.
 
 ## Renderer (OffScreen Cross-Platform)
 
@@ -204,4 +212,4 @@ with a `HowTo_Skia3D.targets` next to the patch that imports `tools/export/FromS
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The package ships SDL 3 for Linux (zlib license), see [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES.md).

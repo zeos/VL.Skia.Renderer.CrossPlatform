@@ -1,16 +1,16 @@
-using System.Reflection;
 using System.Runtime.InteropServices;
 
 namespace VL.Skia.CrossPlatform.Windows;
 
 /// <summary>
-/// The few OpenGL ES 3 calls of the ANGLE off-screen target (textures for the ring, pixel buffers for the async
-/// readback), from ANGLE's libGLESv2.dll, the one VL.Core.Skia already loaded for its EGL context. All blittable: a
-/// call allocates nothing.
+/// The few OpenGL ES 3 calls of the GL off-screen targets (textures for the ring, pixel buffers for the async readback).
+/// Windows: from ANGLE's libGLESv2.dll, the one VL.Core.Skia already loaded for its EGL context. Linux: the system's
+/// libGLESv2.so.2. All GL work stays on the thread of its context (the VL main thread). All blittable: a call
+/// allocates nothing.
 /// </summary>
 internal static unsafe class Gles
 {
-    const string Lib = "libGLESv2";
+    const string Lib = Interop.NativeLibraries.GLESv2;
 
     public const uint TEXTURE_2D = 0x0DE1;
     public const uint BGRA8_EXT = 0x93A1;
@@ -31,25 +31,7 @@ internal static unsafe class Gles
     public const uint RENDERER = 0x1F01;
     public const uint NO_ERROR = 0;
 
-    static Gles()
-    {
-        // The libGLESv2.dll VL.Core.Skia loaded (vvvv's own ANGLE), wherever it came from. All GL work stays on the
-        // thread of the render context (the VL main thread): no worker threads.
-        NativeLibrary.SetDllImportResolver(typeof(Gles).Assembly, Resolve);
-    }
-
-    static IntPtr Resolve(string name, Assembly assembly, DllImportSearchPath? path)
-    {
-        if (name != Lib || !OperatingSystem.IsWindows())
-            return IntPtr.Zero;
-        // Never load it by name: a second ANGLE next to VL.Skia's would get the GL calls (black images, crashes)
-        var loaded = GetModuleHandleW("libGLESv2.dll");
-        return loaded != IntPtr.Zero ? loaded
-            : throw new DllNotFoundException("libGLESv2.dll is not loaded: VL.Skia's render context must exist before the first GL call");
-    }
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
-    static extern IntPtr GetModuleHandleW(string name);
+    static Gles() => Interop.NativeLibraries.Register();
 
     /// <summary>Runs the static constructor (the resolver) before the first GL call.</summary>
     public static void Init() { }

@@ -4,6 +4,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <VLVersion>2026.8.0-0392-g3c6e4e5632</VLVersion>
   </PropertyGroup>
   <ItemGroup>
@@ -12,6 +13,12 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
     <!-- runtime assemblies for the tests (the package itself references them compile-only) -->
     <PackageReference Include="VL.Core.Skia" Version="$(VLVersion)" />
+    <!-- libSkiaSharp.so for the tests on Linux (vvvv ships no Linux native) -->
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="2.88.8" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- the package's libSDL3.so, where NativeLibraries looks for it next to the assembly -->
+    <None Include="../../runtimes/**/*.so" Link="runtimes\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\VL.Skia.CrossPlatform.csproj" />

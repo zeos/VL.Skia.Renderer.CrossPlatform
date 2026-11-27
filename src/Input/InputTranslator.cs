@@ -55,6 +55,9 @@ internal sealed class InputTranslator : IDisposable
 
     public void SetModifierFlags(ulong flags) => Modifiers = KeyMapping.ModifiersFromFlags(flags);
 
+    /// <summary>Sets the modifiers directly (Shift, Control, Alt), for systems that report them as such (SDL).</summary>
+    public void SetModifiers(Keys modifiers) => Modifiers = modifiers & (Keys.Shift | Keys.Control | Keys.Alt);
+
     public void MouseMove(Vector2 position)
     {
         var inside = Contains(position);
@@ -234,11 +237,103 @@ internal sealed class InputTranslator : IDisposable
             if (_keysDown[k])
                 KeyUp((Keys)k);
         EndGestures(new Vector2(-1, -1));
+        CancelTouches();
         _other.OnNext(new LostFocusNotification(_sender, Modifiers));
     }
 
     static readonly MouseButtons[] s_buttons = [MouseButtons.Left, MouseButtons.Right, MouseButtons.Middle, MouseButtons.XButton1, MouseButtons.XButton2];
     static readonly Keys[] s_modifierKeys = [Keys.ShiftKey, Keys.ControlKey, Keys.Menu, Keys.LWin, Keys.RWin];
+
+    // Touch contacts (VL ids are slots 0..MaxTouches-1, in pixels of the client area). The rule of this package: every
+    // contact that went down gets its TouchUp, also when the system cancels it, the window loses focus, hides or goes
+    // away (VL has no TouchCancel yet, vvvv/VL.StandardLibs#728), so no ghost contacts stay in a layer's touch state.
+    public const int MaxTouches = 16;
+    readonly long[] _touchFingers = new long[MaxTouches];
+    readonly bool[] _touchActive = new bool[MaxTouches];
+    readonly Vector2[] _touchPositions = new Vector2[MaxTouches];
+    int _touchPrimary = -1;
+    readonly Subject<TouchNotification> _touch = new();
+
+    /// <summary>Touch notifications; a window merges them into its Notifications.</summary>
+    public IObservable<TouchNotification> TouchNotifications => _touch;
+
+    /// <summary>Contacts down now.</summary>
+    public int ActiveTouches
+    {
+        get
+        {
+            var n = 0;
+            for (int i = 0; i < MaxTouches; i++)
+                if (_touchActive[i])
+                    n++;
+            return n;
+        }
+    }
+
+    public void TouchDown(long finger, Vector2 position)
+    {
+        if (FindTouch(finger) >= 0)
+        {
+            TouchMove(finger, position);
+            return;
+        }
+        var slot = Array.IndexOf(_touchActive, false);
+        if (slot < 0)
+            return; // more contacts than slots: ignored, also its move and up
+        var primary = ActiveTouches == 0;
+        if (primary)
+            _touchPrimary = slot;
+        (_touchFingers[slot], _touchActive[slot], _touchPositions[slot]) = (finger, true, position);
+        Touch(TouchNotificationKind.TouchDown, slot, position);
+    }
+
+    public void TouchMove(long finger, Vector2 position)
+    {
+        var slot = FindTouch(finger);
+        if (slot < 0)
+            return;
+        _touchPositions[slot] = position;
+        Touch(TouchNotificationKind.TouchMove, slot, position);
+    }
+
+    public void TouchUp(long finger, Vector2 position)
+    {
+        var slot = FindTouch(finger);
+        if (slot < 0)
+            return;
+        _touchPositions[slot] = position;
+        Release(slot, position);
+    }
+
+    /// <summary>TouchUp for every contact still down, at its last position (cancel, focus loss, hide, dispose).</summary>
+    public void CancelTouches()
+    {
+        for (int i = 0; i < MaxTouches; i++)
+            if (_touchActive[i])
+                Release(i, _touchPositions[i]);
+    }
+
+    void Release(int slot, Vector2 position)
+    {
+        Touch(TouchNotificationKind.TouchUp, slot, position);
+        _touchActive[slot] = false;
+        if (slot == _touchPrimary)
+            _touchPrimary = -1;
+    }
+
+    int FindTouch(long finger)
+    {
+        for (int i = 0; i < MaxTouches; i++)
+            if (_touchActive[i] && _touchFingers[i] == finger)
+                return i;
+        return -1;
+    }
+
+    void Touch(TouchNotificationKind kind, int slot, Vector2 position)
+    {
+        var n = new TouchNotification(kind, position, ClientArea, slot, slot == _touchPrimary, Vector2.Zero, 0, Modifiers, _sender);
+        _touch.OnNext(n);
+    }
 
     public void ClientAreaChanged(Vector2 clientArea)
     {
@@ -375,9 +470,12 @@ internal sealed class InputTranslator : IDisposable
     {
         if (_focused)
             Focus(false); // held buttons, keys and gestures are released before the devices complete
+        CancelTouches();
         _mouse.OnCompleted();
         _keys.OnCompleted();
         _other.OnCompleted();
+        _touch.OnCompleted();
+        _touch.Dispose();
         _mouse.Dispose();
         _keys.Dispose();
         _other.Dispose();

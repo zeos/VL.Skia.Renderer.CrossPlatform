@@ -1,0 +1,63 @@
+using System.Runtime.InteropServices;
+
+namespace VL.Skia.CrossPlatform.Linux;
+
+/// <summary>
+/// SDL's video subsystem for the process and the one event pump all Linux windows share. vvvv's console export runs
+/// the mainloop on the main thread (checked with tools/MainThreadProbe on Linux) and nothing else pumps SDL there, so
+/// window nodes call <see cref="Pump"/> from their Update: it drains the waiting events without blocking and hands each
+/// to the window it belongs to. Main thread only.
+/// </summary>
+internal static unsafe class LinuxApplication
+{
+    static readonly Dictionary<uint, LinuxWindow> s_windows = new();
+    static Sdl.Event s_event;
+    static bool s_started;
+
+    /// <summary>The video driver SDL picked: "x11", "wayland", "kmsdrm".</summary>
+    public static string VideoDriver { get; private set; } = "";
+
+    /// <summary>Starts SDL's video subsystem once. EGL on every driver (also X11, not GLX), the GL context is OpenGL ES 3.</summary>
+    public static void EnsureStarted()
+    {
+        if (s_started)
+            return;
+        if (!OperatingSystem.IsLinux())
+            throw new PlatformNotSupportedException("The SDL window is for Linux");
+        Sdl.SetHint("SDL_VIDEO_FORCE_EGL", "1");
+        Sdl.SetHint("SDL_APP_NAME", "vvvv");
+        Sdl.SetHint("SDL_QUIT_ON_LAST_WINDOW_CLOSE", "0");       // closing hides, the patch decides
+        Sdl.SetHint("SDL_NO_SIGNAL_HANDLERS", "1");              // Ctrl+C stays the export host's
+        Sdl.SetHint("SDL_MOUSE_FOCUS_CLICKTHROUGH", "1");        // the first click into an inactive window counts
+        Sdl.SetHint("SDL_VIDEO_X11_NET_WM_BYPASS_COMPOSITOR", "0");
+        if (!Sdl.SDL_Init(Sdl.INIT_VIDEO))
+            throw new InvalidOperationException($"SDL_Init(VIDEO) failed: {Sdl.Error()}");
+        VideoDriver = Marshal.PtrToStringUTF8((IntPtr)Sdl.SDL_GetCurrentVideoDriver()) ?? "";
+        s_started = true;
+    }
+
+    public static void Register(LinuxWindow window) => s_windows[window.Id] = window;
+
+    public static void Unregister(LinuxWindow window) => s_windows.Remove(window.Id);
+
+    /// <summary>Drains SDL's event queue and hands each event to its window. Allocates nothing.</summary>
+    public static void Pump()
+    {
+        if (!s_started)
+            return;
+        fixed (Sdl.Event* e = &s_event)
+        {
+            while (Sdl.SDL_PollEvent(e))
+            {
+                var windowId = e->Type is >= Sdl.EVENT_FINGER_DOWN and <= Sdl.EVENT_FINGER_CANCELED
+                    ? Sdl.Read<uint>(*e, Sdl.FingerWindowId)
+                    : e->Type is >= 0x200 and < 0x500 ? Sdl.Read<uint>(*e, Sdl.WindowId) : 0;
+                if (windowId != 0 && s_windows.TryGetValue(windowId, out var window))
+                    window.HandleEvent(*e);
+                else if (windowId == 0 && e->Type is Sdl.EVENT_FINGER_UP or Sdl.EVENT_FINGER_CANCELED)
+                    foreach (var w in s_windows.Values)
+                        w.HandleEvent(*e); // touch without a window (some drivers): every window ends its contacts
+            }
+        }
+    }
+}
