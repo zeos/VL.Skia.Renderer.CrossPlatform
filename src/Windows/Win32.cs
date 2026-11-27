@@ -20,13 +20,13 @@ internal static unsafe class Win32
         WM_RBUTTONDOWN = 0x0204, WM_RBUTTONUP = 0x0205, WM_RBUTTONDBLCLK = 0x0206, WM_MBUTTONDOWN = 0x0207,
         WM_MBUTTONUP = 0x0208, WM_MBUTTONDBLCLK = 0x0209, WM_MOUSEWHEEL = 0x020A, WM_XBUTTONDOWN = 0x020B,
         WM_XBUTTONUP = 0x020C, WM_XBUTTONDBLCLK = 0x020D, WM_MOUSEHWHEEL = 0x020E, WM_CAPTURECHANGED = 0x0215,
-        WM_ENTERSIZEMOVE = 0x0231, WM_EXITSIZEMOVE = 0x0232, WM_POINTERUPDATE = 0x0245, WM_POINTERDOWN = 0x0246,
+        WM_POINTERUPDATE = 0x0245, WM_POINTERDOWN = 0x0246,
         WM_POINTERUP = 0x0247, WM_POINTERLEAVE = 0x024A, WM_POINTERCAPTURECHANGED = 0x024C, WM_MOUSELEAVE = 0x02A3,
         WM_DPICHANGED = 0x02E0, WM_DISPLAYCHANGE = 0x007E, WM_QUIT = 0x0012, WM_NULL = 0x0000;
 
     public const uint WM_GETDLGCODE = 0x0087;
     public const int DLGC_WANTARROWS = 0x0001, DLGC_WANTTAB = 0x0002, DLGC_WANTALLKEYS = 0x0004, DLGC_WANTCHARS = 0x0080;
-    public const uint SC_KEYMENU = 0xF100, SC_MINIMIZE = 0xF020, SC_RESTORE = 0xF120;
+    public const uint SC_KEYMENU = 0xF100;
     public const int SIZE_MINIMIZED = 1;
     public const int HTCLIENT = 1;
     public const int PT_TOUCH = 2;
@@ -35,7 +35,7 @@ internal static unsafe class Win32
     // Styles
     public const uint WS_OVERLAPPEDWINDOW = 0x00CF0000, WS_POPUP = 0x80000000, WS_VISIBLE = 0x10000000,
         WS_CLIPCHILDREN = 0x02000000, WS_CLIPSIBLINGS = 0x04000000;
-    public const uint WS_EX_APPWINDOW = 0x00040000, WS_EX_NOREDIRECTIONBITMAP = 0x00200000;
+    public const uint WS_EX_APPWINDOW = 0x00040000;
     public const int GWL_STYLE = -16, GWL_EXSTYLE = -20;
     public const uint CS_OWNDC = 0x0020;
 
@@ -138,10 +138,7 @@ internal static unsafe class Win32
     [DllImport(User32)] public static extern IntPtr LoadCursorW(IntPtr instance, nint name);
     [DllImport(User32)] public static extern IntPtr SetCursor(IntPtr cursor);
     [DllImport(User32)] public static extern short GetKeyState(int key);
-    [DllImport(User32)] public static extern nuint SetTimer(IntPtr hwnd, nuint id, uint elapse, IntPtr func);
-    [DllImport(User32)] public static extern int KillTimer(IntPtr hwnd, nuint id);
     [DllImport(User32)] public static extern int GetPointerType(uint pointerId, int* type);
-    [DllImport(User32)] public static extern int GetCursorPos(POINT* point);
     [DllImport(Kernel32)] public static extern IntPtr GetModuleHandleW(char* name);
     [DllImport(Kernel32)] public static extern uint GetCurrentThreadId();
     [DllImport(User32)] public static extern IntPtr SetWindowsHookExW(int idHook, delegate* unmanaged<int, nint, nint, nint> proc, IntPtr module, uint threadId);

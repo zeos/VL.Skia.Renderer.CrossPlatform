@@ -8,7 +8,7 @@ namespace VL.Skia.CrossPlatform.Mac;
 
 /// <summary>
 /// The GPU context of an app on macOS: the system default Metal device, one command queue and Skia's GRContext on it.
-/// Shared by all windows (and later off-screen renderers) of one <see cref="AppHost"/>, reference counted, and used on
+/// Shared by all windows and off-screen renderers of one <see cref="AppHost"/>, reference counted, and used on
 /// the thread of the app's mainloop only.
 /// </summary>
 internal sealed class MetalContext

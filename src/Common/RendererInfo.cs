@@ -10,10 +10,10 @@ namespace VL.Skia.CrossPlatform;
 /// display refresh rate and Skia version. Immutable; the renderer makes a new one only when something changes
 /// (resize, another screen, scale, VSync). ToString gives a readable multi-line summary, e.g. for a Text layer.
 /// </summary>
-/// <param name="OperatingSystem">Operating system and version, e.g. "macOS 15.1".</param>
-/// <param name="Windowing">The window system: AppKit (later X11, Wayland, Win32).</param>
-/// <param name="Graphics">The GPU API Skia draws with: Metal (later OpenGL, ANGLE, CPU raster).</param>
-/// <param name="Device">The GPU, e.g. "Apple M1".</param>
+/// <param name="OperatingSystem">Operating system and version, e.g. "macOS 15.1", "Windows 11".</param>
+/// <param name="Windowing">The window system: AppKit, Win32, or SDL with its video driver (X11, Wayland, KMS/DRM).</param>
+/// <param name="Graphics">The GPU API Skia draws with: Metal, OpenGL ES on ANGLE (Direct3D 11), OpenGL (ES) on EGL.</param>
+/// <param name="Device">The GPU, e.g. "Apple M1", or the GL renderer string.</param>
 /// <param name="SizeInPixels">The drawable in pixels.</param>
 /// <param name="WindowSize">The client area in DIP (points on macOS).</param>
 /// <param name="Scaling">Pixels per DIP (2 on Retina screens).</param>
@@ -36,7 +36,7 @@ public sealed record RendererInfo(
     float RefreshRate,
     string Skia)
 {
-    /// <summary>Where the renderer does not run (yet): Windows and Linux.</summary>
+    /// <summary>No window yet (before the first frame), or no renderer on this system.</summary>
     public static RendererInfo None { get; } = new(OperatingSystemName(), "none", "none", "", default, default, 0, "", "", false, 0, SkiaVersions());
 
     /// <summary>A multi-line summary.</summary>

@@ -146,7 +146,6 @@ internal static class Sel
     public static readonly IntPtr ActivateIgnoringOtherApps = R("activateIgnoringOtherApps:");
     public static readonly IntPtr Terminate = R("terminate:");
     public static readonly IntPtr DistantPast = R("distantPast");
-    public static readonly IntPtr IsMainThread = R("isMainThread");
 
     // NSMenu
     public static readonly IntPtr AddItem = R("addItem:");
@@ -268,7 +267,6 @@ internal static class Sel
     public static readonly IntPtr ApplicationShouldTerminate = R("applicationShouldTerminate:");
     public static readonly IntPtr OcclusionState = R("occlusionState");
     public static readonly IntPtr SetColorspace = R("setColorspace:");
-    public static readonly IntPtr ContainsPoint = R("mouse:inRect:");
     public static readonly IntPtr WindowNumber = R("windowNumber");
     public static readonly IntPtr SetFrameSize = R("setFrameSize:");
     public static readonly IntPtr InLiveResize = R("inLiveResize");
