@@ -59,8 +59,9 @@ Measured:
      does, so Result stays valid two frames (then also enable the check in OffscreenTargetTests for Metal).
    - Lower: QuitRequested never resets after Cmd+Q; MetalTarget at 0 x 0 retries every frame; window surfaces sized
      from the window rather than the drawable texture.
-1. Windows: pacing on a local display (VL_SKIA_FRAME_LOG); move/resize and a DPI change between screens by hand; touch
-   on a touch screen.
+1. Windows: pacing on a local display (VL_SKIA_FRAME_LOG); a DPI or refresh rate change between screens; touch on a
+   touch screen. (Two windows in a console export, title-bar clicks, close button, typing, drag and resize: tested by
+   the author over RDP, 2026-11-27, tests/vvvv/Two_Windows.vl.)
 2. macOS pacing: about one frame per 7 s still shown a vsync late with the phase locked (try other phase offsets,
    presentsWithTransaction, full screen, GPU completion); Max FPS 0 has 3 frames of latency (maximumDrawableCount 2);
    120 Hz ProMotion and Max FPS 50 on 60 Hz untested.
