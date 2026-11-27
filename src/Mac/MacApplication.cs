@@ -1,0 +1,186 @@
+using System.Runtime.InteropServices;
+using VL.Skia.CrossPlatform.Interop;
+using static VL.Skia.CrossPlatform.Interop.ObjC;
+
+namespace VL.Skia.CrossPlatform.Mac;
+
+/// <summary>
+/// The process's NSApplication, set up once on the main thread: a regular app (Dock icon, focus) with a small menu
+/// (Quit, Full Screen), and the one event pump all windows share. vvvv's console export runs the mainloop on the main
+/// thread and nothing pumps AppKit there, so window nodes call <see cref="Pump"/> from their Update: it drains the
+/// waiting events without blocking and hands each to the window it belongs to before AppKit sees it.
+/// </summary>
+internal static unsafe class MacApplication
+{
+    [DllImport("/usr/lib/libSystem.B.dylib")] static extern int pthread_main_np();
+
+    const ulong NSEventMaskAny = ulong.MaxValue;
+
+    static readonly Dictionary<IntPtr, MacWindow> s_windows = new();
+    static IntPtr s_app, s_distantPast, s_runLoopMode;
+    static bool s_started, s_frameworksLoaded;
+    static readonly bool s_debugEvents = Environment.GetEnvironmentVariable("VL_SKIA_DEBUG_EVENTS") == "1";
+
+    /// <summary>Set when the user chose Quit (Cmd+Q): windows close themselves, the app ends when none is left.</summary>
+    public static bool QuitRequested { get; private set; }
+
+    public static IntPtr ViewClass { get; private set; }
+
+    public static bool IsMainThread => pthread_main_np() == 1;
+
+    public static void LoadFrameworks()
+    {
+        if (s_frameworksLoaded)
+            return;
+        foreach (var name in new[] { "Foundation", "AppKit", "QuartzCore", "Metal", "CoreGraphics" })
+            NativeLibrary.Load($"/System/Library/Frameworks/{name}.framework/{name}");
+        s_frameworksLoaded = true;
+    }
+
+    public static void EnsureStarted()
+    {
+        if (s_started)
+            return;
+        if (!OperatingSystem.IsMacOS())
+            throw new PlatformNotSupportedException("The Metal window needs macOS");
+        if (!IsMainThread)
+            throw new InvalidOperationException("AppKit windows must be created on the main thread (vvvv's console export runs its mainloop there)");
+        LoadFrameworks();
+
+        var pool = objc_autoreleasePoolPush();
+        try
+        {
+            s_app = P(Class("NSApplication"), Sel.SharedApplication);
+            B(s_app, Sel.SetActivationPolicy, 0); // NSApplicationActivationPolicyRegular
+
+            ViewClass = RegisterViewClass();
+            V(s_app, Sel.SetDelegate, P(P(RegisterAppDelegateClass(), Sel.Alloc), Sel.Init));
+
+            if (P(s_app, Sel.MainMenu) == IntPtr.Zero)
+                V(s_app, Sel.SetMainMenu, CreateMenu());
+            V(s_app, Sel.FinishLaunching);
+
+            s_distantPast = P(P(Class("NSDate"), Sel.DistantPast), Sel.Retain);
+            s_runLoopMode = Marshal.ReadIntPtr(NativeLibrary.GetExport(
+                NativeLibrary.Load("/System/Library/Frameworks/Foundation.framework/Foundation"), "NSDefaultRunLoopMode"));
+        }
+        finally
+        {
+            objc_autoreleasePoolPop(pool);
+        }
+        s_started = true;
+    }
+
+    public static void Activate() => V(s_app, Sel.ActivateIgnoringOtherApps, (byte)1);
+
+    public static void Register(MacWindow window) => s_windows[window.Handle] = window;
+
+    public static void Unregister(MacWindow window) => s_windows.Remove(window.Handle);
+
+    /// <summary>
+    /// Drains all waiting events without blocking. Call inside an autorelease pool. Cheap when nothing is waiting, so
+    /// every window may call it each frame.
+    /// </summary>
+    public static void Pump()
+    {
+        IntPtr e;
+        while ((e = NextEvent(s_app, Sel.NextEventMatchingMask, NSEventMaskAny, s_distantPast, s_runLoopMode, 1)) != IntPtr.Zero)
+        {
+            var target = P(e, Sel.Window);
+            if (s_debugEvents)
+                Console.Error.WriteLine($"[VL.Skia.CrossPlatform] event type {U(e, Sel.Type)} window {target:X}");
+            if (target != IntPtr.Zero)
+            {
+                if (s_windows.TryGetValue(target, out var window))
+                    window.OnEvent(e, fromScreen: false);
+            }
+            else if (U(e, Sel.Type) is 22 or 29 or 30 or 18 or 31 or 32 && WindowAt(Point(e, Sel.LocationInWindow)) is { } under)
+            {
+                // Scroll and gesture events without a window (e.g. posted from a CGEvent): the window under the
+                // mouse; their location is in screen coordinates then
+                under.OnEvent(e, fromScreen: true);
+            }
+            V(s_app, Sel.SendEvent, e);
+        }
+        V(s_app, Sel.UpdateWindows);
+    }
+
+    static MacWindow? WindowAt(CGPoint screenLocation)
+    {
+        var number = WindowNumberAtPoint(Class("NSWindow"), Sel.WindowNumberAtPoint, screenLocation, 0);
+        foreach (var w in s_windows.Values)
+            if (w.WindowNumber == number)
+                return w;
+        return null;
+    }
+
+    [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_msgSend")]
+    static extern long WindowNumberAtPoint(IntPtr r, IntPtr s, CGPoint point, long below);
+
+    static IntPtr CreateMenu()
+    {
+        var menuBar = P(P(Class("NSMenu"), Sel.Alloc), Sel.Init);
+
+        var appItem = P(P(Class("NSMenuItem"), Sel.Alloc), Sel.Init);
+        V(menuBar, Sel.AddItem, appItem);
+        var appMenu = P(P(Class("NSMenu"), Sel.Alloc), Sel.Init);
+        var name = Path.GetFileNameWithoutExtension(Environment.ProcessPath) ?? "vvvv";
+        V(appMenu, Sel.AddItem, InitMenuItem(P(Class("NSMenuItem"), Sel.Alloc), Sel.InitWithTitleActionKeyEquivalent,
+            NSString($"Quit {name}"), Sel.Terminate, NSString("q")));
+        V(appItem, Sel.SetSubmenu, appMenu);
+
+        var viewItem = P(P(Class("NSMenuItem"), Sel.Alloc), Sel.Init);
+        V(menuBar, Sel.AddItem, viewItem);
+        var viewMenu = P(P(Class("NSMenu"), Sel.Alloc), Sel.InitWithTitle, NSString("View"));
+        var fullScreen = InitMenuItem(P(Class("NSMenuItem"), Sel.Alloc), Sel.InitWithTitleActionKeyEquivalent,
+            NSString("Toggle Full Screen"), Sel.ToggleFullScreen, NSString("f"));
+        V(fullScreen, Sel.SetKeyEquivalentModifierMask, (long)(KeyModifierCommand | KeyModifierControl));
+        V(viewMenu, Sel.AddItem, fullScreen);
+        V(viewItem, Sel.SetSubmenu, viewMenu);
+        return menuBar;
+    }
+
+    const ulong KeyModifierControl = 1 << 18;
+    const ulong KeyModifierCommand = 1 << 20;
+
+    // The content view: a plain NSView that takes key focus and ignores key events itself (they reach the window
+    // object through the pump; without this AppKit beeps for every key nobody handles).
+    static IntPtr RegisterViewClass()
+    {
+        var existing = objc_getClass("VLSkiaMetalView");
+        if (existing != IntPtr.Zero)
+            return existing;
+        var cls = objc_allocateClassPair(Class("NSView"), "VLSkiaMetalView", IntPtr.Zero);
+        class_addMethod(cls, Sel.AcceptsFirstResponder, (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, byte>)&Yes, "c@:");
+        class_addMethod(cls, Sel.AcceptsFirstMouse, (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, byte>)&YesWithArg, "c@:@");
+        class_addMethod(cls, Sel.KeyDown, (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, void>)&Ignore, "v@:@");
+        class_addMethod(cls, Sel.KeyUp, (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, void>)&Ignore, "v@:@");
+        class_addMethod(cls, Sel.FlagsChanged, (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, void>)&Ignore, "v@:@");
+        objc_registerClassPair(cls);
+        return cls;
+    }
+
+    // The app delegate: Quit closes the windows (the patch's Dispose and the export's shutdown run as usual) instead
+    // of exit() inside -[NSApplication terminate:].
+    static IntPtr RegisterAppDelegateClass()
+    {
+        var existing = objc_getClass("VLSkiaAppDelegate");
+        if (existing != IntPtr.Zero)
+            return existing;
+        var cls = objc_allocateClassPair(Class("NSObject"), "VLSkiaAppDelegate", IntPtr.Zero);
+        class_addMethod(cls, Sel.ApplicationShouldTerminate, (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, ulong>)&ShouldTerminate, "Q@:@");
+        objc_registerClassPair(cls);
+        return cls;
+    }
+
+    [UnmanagedCallersOnly] static byte Yes(IntPtr self, IntPtr sel) => 1;
+    [UnmanagedCallersOnly] static byte YesWithArg(IntPtr self, IntPtr sel, IntPtr arg) => 1;
+    [UnmanagedCallersOnly] static void Ignore(IntPtr self, IntPtr sel, IntPtr arg) { }
+
+    [UnmanagedCallersOnly]
+    static ulong ShouldTerminate(IntPtr self, IntPtr sel, IntPtr app)
+    {
+        QuitRequested = true;
+        return 0; // NSTerminateCancel
+    }
+}

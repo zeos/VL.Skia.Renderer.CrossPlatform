@@ -1,0 +1,454 @@
+using System.Reactive.Linq;
+using System.Runtime.InteropServices;
+using SkiaSharp;
+using Stride.Core.Mathematics;
+using VL.Lib.IO;
+using VL.Lib.IO.Notifications;
+using VL.Skia.CrossPlatform.Input;
+using VL.Skia.CrossPlatform.Interop;
+using static VL.Skia.CrossPlatform.Interop.ObjC;
+
+namespace VL.Skia.CrossPlatform.Mac;
+
+/// <summary>
+/// An NSWindow whose content view hosts a CAMetalLayer that Skia draws into through Metal. Lives on the main thread:
+/// the owner calls <see cref="Update"/> once per frame (state, size, focus) and <see cref="BeginFrame"/> /
+/// <see cref="EndFrame"/> to draw. Input arrives through <see cref="MacApplication.Pump"/>.
+/// </summary>
+internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
+{
+    [DllImport("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")] static extern IntPtr CGColorSpaceCreateWithName(IntPtr name);
+    [DllImport("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")] static extern void CGColorSpaceRelease(IntPtr space);
+
+    // NSEventType
+    const ulong LeftMouseDown = 1, LeftMouseUp = 2, RightMouseDown = 3, RightMouseUp = 4, MouseMoved = 5,
+        LeftMouseDragged = 6, RightMouseDragged = 7, KeyDownType = 10, KeyUpType = 11, FlagsChangedType = 12,
+        ScrollWheel = 22, OtherMouseDown = 25, OtherMouseUp = 26, OtherMouseDragged = 27;
+
+    // NSWindowStyleMask
+    const ulong Titled = 1, Closable = 2, Miniaturizable = 4, Resizable = 8, FullScreenMask = 1 << 14;
+    const ulong NSEventPhaseBegan = 1, NSEventPhaseMayBegin = 1 << 5;
+    const long MTLPixelFormatBGRA8Unorm = 80;
+    const ulong NSWindowOcclusionStateVisible = 1 << 1;
+
+    readonly MetalContext.Handle _gpu;
+    readonly InputTranslator _input;
+    readonly IObservable<INotification> _notifications;
+    readonly IntPtr _window, _view, _layer;
+    readonly SurfaceCache _surfaces = new();
+    string _title = "";
+    bool _eventFromScreen;
+    bool _open = true, _focused, _vsync = true, _showCursor = true, _cursorHidden, _disposed;
+    double _scale, _viewWidth, _viewHeight;
+    int _pixelWidth, _pixelHeight;
+
+    public MacWindow(object app, RectangleF bounds, string title)
+    {
+        MacApplication.EnsureStarted();
+        _gpu = MetalContext.Acquire(app);
+        _input = new InputTranslator(this);
+        _notifications = Observable.Merge<INotification>(_input.Mouse.Notifications, _input.Keyboard.Notifications, _input.OtherNotifications);
+
+        var pool = objc_autoreleasePoolPush();
+        try
+        {
+            var content = bounds.Width > 0 && bounds.Height > 0
+                ? Geometry.TopLeftToCocoa(bounds, PrimaryScreenHeight())
+                : new CGRect(0, 0, 600, 400);
+            _window = InitWindow(P(Class("NSWindow"), Sel.Alloc), Sel.InitWithContentRect, content,
+                Titled | Closable | Miniaturizable | Resizable, 2 /* buffered */, 0);
+            V(_window, Sel.SetReleasedWhenClosed, (byte)0);
+            V(_window, Sel.SetAcceptsMouseMovedEvents, (byte)1);
+            V(_window, Sel.SetCollectionBehavior, 1L << 7); // NSWindowCollectionBehaviorFullScreenPrimary
+            V(_window, Sel.SetTabbingMode, 2L); // NSWindowTabbingModeDisallowed
+            V(_window, Sel.SetMinSize, new CGSize(64, 48));
+            if (bounds.Width <= 0 || bounds.Height <= 0)
+                V(_window, Sel.Center);
+
+            _layer = P(P(Class("CAMetalLayer"), Sel.Layer), Sel.Retain);
+            var gpu = _gpu.Context;
+            V(_layer, Sel.SetDevice, gpu.Device);
+            V(_layer, Sel.SetPixelFormat, MTLPixelFormatBGRA8Unorm);
+            V(_layer, Sel.SetFramebufferOnly, (byte)0);
+            V(_layer, Sel.SetDisplaySyncEnabled, (byte)1);
+            V(_layer, Sel.SetMaximumDrawableCount, 3L);
+            V(_layer, Sel.SetOpaque, (byte)1);
+            var srgb = CGColorSpaceCreateWithName(Marshal.ReadIntPtr(NativeLibrary.GetExport(
+                NativeLibrary.Load("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics"), "kCGColorSpaceSRGB")));
+            V(_layer, Sel.SetColorspace, srgb);
+            CGColorSpaceRelease(srgb);
+
+            // Layer-hosting view: setLayer before setWantsLayer
+            _view = P(P(MacApplication.ViewClass, Sel.Alloc), Sel.Init);
+            V(_view, Sel.SetLayer, _layer);
+            V(_view, Sel.SetWantsLayer, (byte)1);
+            V(_window, Sel.SetContentView, _view);
+            V(_window, Sel.MakeFirstResponder, _view);
+
+            Title = title;
+            MacApplication.Register(this);
+            V(_window, Sel.MakeKeyAndOrderFront, IntPtr.Zero);
+            MacApplication.Activate();
+            UpdateState();
+        }
+        finally
+        {
+            objc_autoreleasePoolPop(pool);
+        }
+    }
+
+    public IntPtr Handle => _window;
+    public long WindowNumber => L(_window, Sel.WindowNumber);
+    public MetalContext Gpu => _gpu.Context;
+    public string DeviceName => _gpu.Context.DeviceName;
+
+    public override string Title
+    {
+        get => _title;
+        set
+        {
+            value ??= "";
+            if (string.Equals(value, _title, StringComparison.Ordinal))
+                return;
+            _title = value;
+            var pool = objc_autoreleasePoolPush();
+            V(_window, Sel.SetTitle, NSString(value));
+            objc_autoreleasePoolPop(pool);
+        }
+    }
+
+    public bool VSync
+    {
+        get => _vsync;
+        set
+        {
+            if (value == _vsync)
+                return;
+            _vsync = value;
+            V(_layer, Sel.SetDisplaySyncEnabled, value ? (byte)1 : (byte)0);
+        }
+    }
+
+    public bool ShowCursor
+    {
+        get => _showCursor;
+        set
+        {
+            _showCursor = value;
+            UpdateCursor();
+        }
+    }
+
+    public override RectangleF ClientBounds
+    {
+        get
+        {
+            var frame = Rect(_window, Sel.Frame);
+            var content = Rect(_window, Sel.ContentRectForFrameRect, frame);
+            return Geometry.CocoaToTopLeft(content, PrimaryScreenHeight());
+        }
+    }
+
+    public override void SetClientBounds(RectangleF bounds)
+    {
+        if (bounds.Width <= 0 || bounds.Height <= 0 || FullScreen)
+            return;
+        var content = Geometry.TopLeftToCocoa(bounds, PrimaryScreenHeight());
+        var frame = Rect(_window, Sel.FrameRectForContentRect, content);
+        V(_window, Sel.SetFrameDisplay, frame, 1);
+        UpdateState();
+    }
+
+    public override Int2 SizeInPixels => new(_pixelWidth, _pixelHeight);
+    public override float Scaling => (float)_scale;
+    public override bool IsOpen => _open;
+    public override bool IsFocused => _focused;
+    public override Mouse Mouse => _input.Mouse;
+    public override Keyboard Keyboard => _input.Keyboard;
+    public override IObservable<INotification> Notifications => _notifications;
+
+    public override bool FullScreen
+    {
+        get => (U(_window, Sel.StyleMask) & FullScreenMask) != 0;
+        set
+        {
+            if (value != FullScreen && _open)
+                V(_window, Sel.ToggleFullScreen, IntPtr.Zero);
+        }
+    }
+
+    /// <summary>Whether drawing makes sense: open, not minimized, at least partly visible on screen.</summary>
+    public bool CanDraw => _open && (U(_window, Sel.OcclusionState) & NSWindowOcclusionStateVisible) != 0
+        && B(_window, Sel.IsMiniaturized) == 0;
+
+    public override void Show()
+    {
+        if (_disposed)
+            return;
+        _open = true;
+        V(_window, Sel.MakeKeyAndOrderFront, IntPtr.Zero);
+        MacApplication.Activate();
+    }
+
+    public override void Close()
+    {
+        if (!_open)
+            return;
+        V(_window, Sel.OrderOut, IntPtr.Zero);
+        OnClosed();
+    }
+
+    void OnClosed()
+    {
+        _open = false;
+        _input.Focus(false);
+        UpdateCursor();
+    }
+
+    /// <summary>Once per frame, inside an autorelease pool: open/closed, size, Retina scale, focus.</summary>
+    public void Update()
+    {
+        if (_disposed)
+            return;
+        if (MacApplication.QuitRequested && _open)
+            Close();
+        UpdateState();
+    }
+
+    void UpdateState()
+    {
+        if (_open && B(_window, Sel.IsVisible) == 0 && B(_window, Sel.IsMiniaturized) == 0)
+            OnClosed(); // the close button orders the window out (it is not released)
+        if (!_open)
+            return;
+
+        var size = Rect(_view, Sel.Bounds).Size;
+        var scale = D(_window, Sel.BackingScaleFactor);
+        if (size.Width != _viewWidth || size.Height != _viewHeight || scale != _scale)
+        {
+            (_viewWidth, _viewHeight, _scale) = (size.Width, size.Height, scale);
+            (_pixelWidth, _pixelHeight) = Geometry.ToPixelSize(size, scale);
+            V(_layer, Sel.SetContentsScale, scale);
+            V(_layer, Sel.SetDrawableSize, new CGSize(_pixelWidth, _pixelHeight));
+            _surfaces.Clear();
+            _input.ClientAreaChanged(new Vector2(_pixelWidth, _pixelHeight));
+        }
+        _input.Focus(B(_window, Sel.IsKeyWindow) != 0);
+        _focused = B(_window, Sel.IsKeyWindow) != 0;
+    }
+
+    void UpdateCursor()
+    {
+        var hide = _open && !_showCursor && _input.IsInside;
+        if (hide == _cursorHidden)
+            return;
+        _cursorHidden = hide;
+        V(Class("NSCursor"), hide ? Sel.Hide : Sel.Unhide);
+    }
+
+    /// <summary>
+    /// The next drawable's surface, or null when nothing can be drawn now. With VSync the layer paces this to the
+    /// display (it waits only when three frames are already queued, as a swap chain does). Call inside an autorelease
+    /// pool and finish with <see cref="EndFrame"/> in the same pool.
+    /// </summary>
+    public SKSurface? BeginFrame(out IntPtr drawable)
+    {
+        drawable = IntPtr.Zero;
+        if (_disposed || !CanDraw)
+            return null;
+        drawable = P(_layer, Sel.NextDrawable);
+        if (drawable == IntPtr.Zero)
+            return null;
+        var texture = P(drawable, Sel.Texture);
+        return _surfaces.Get(_gpu.Context.GRContext, texture, _pixelWidth, _pixelHeight);
+    }
+
+    /// <summary>Flushes Skia's work and presents the drawable after it on the same queue.</summary>
+    public void EndFrame(SKSurface surface, IntPtr drawable)
+    {
+        var gr = _gpu.Context.GRContext;
+        surface.Flush();
+        gr.Submit();
+        var commandBuffer = P(_gpu.Context.Queue, Sel.CommandBuffer);
+        V(commandBuffer, Sel.PresentDrawable, drawable);
+        V(commandBuffer, Sel.Commit);
+    }
+
+    /// <summary>An AppKit event for this window, before AppKit handles it.</summary>
+    public void OnEvent(IntPtr e, bool fromScreen)
+    {
+        _eventFromScreen = fromScreen;
+        if (_disposed)
+            return;
+        var type = U(e, Sel.Type);
+        switch (type)
+        {
+            case LeftMouseDown or RightMouseDown or OtherMouseDown:
+                {
+                    _input.SetModifierFlags(U(e, Sel.ModifierFlags));
+                    var p = Position(e);
+                    if (Inside(p)) // not on the title bar
+                        _input.MouseDown(p, Button(type, e));
+                    break;
+                }
+            case LeftMouseUp or RightMouseUp or OtherMouseUp:
+                _input.SetModifierFlags(U(e, Sel.ModifierFlags));
+                _input.MouseUp(Position(e), Button(type, e));
+                UpdateCursor();
+                break;
+            case MouseMoved or LeftMouseDragged or RightMouseDragged or OtherMouseDragged:
+                _input.SetModifierFlags(U(e, Sel.ModifierFlags));
+                _input.MouseMove(Position(e));
+                UpdateCursor();
+                break;
+            case ScrollWheel:
+                {
+                    _input.SetModifierFlags(U(e, Sel.ModifierFlags));
+                    var p = Position(e);
+                    if (!Inside(p))
+                        break;
+                    var phase = U(e, Sel.Phase);
+                    _input.Wheel(p, D(e, Sel.ScrollingDeltaX), D(e, Sel.ScrollingDeltaY),
+                        B(e, Sel.HasPreciseScrollingDeltas) != 0, (phase & (NSEventPhaseBegan | NSEventPhaseMayBegin)) != 0);
+                    break;
+                }
+            case KeyDownType:
+                OnKeyDown(e);
+                break;
+            case KeyUpType:
+                {
+                    _input.SetModifierFlags(U(e, Sel.ModifierFlags));
+                    var keyCode = (ushort)U(e, Sel.KeyCode);
+                    _input.KeyUp(KeyMapping.FromMacKeyCode(keyCode, FirstChar(P(e, Sel.CharactersIgnoringModifiers))));
+                    break;
+                }
+            case FlagsChangedType:
+                _input.FlagsChanged((ushort)U(e, Sel.KeyCode), U(e, Sel.ModifierFlags));
+                break;
+        }
+    }
+
+    void OnKeyDown(IntPtr e)
+    {
+        var flags = U(e, Sel.ModifierFlags);
+        _input.SetModifierFlags(flags);
+        var keyCode = (ushort)U(e, Sel.KeyCode);
+        _input.KeyDown(KeyMapping.FromMacKeyCode(keyCode, FirstChar(P(e, Sel.CharactersIgnoringModifiers))));
+        // Text: what the key types, unless it is a shortcut (Command or Control held)
+        if ((flags & (KeyMapping.FlagCommand | KeyMapping.FlagControl)) != 0)
+            return;
+        var chars = P(e, Sel.Characters);
+        var n = Length(chars);
+        for (long i = 0; i < n; i++)
+            _input.KeyPress(CharacterAt(chars, i));
+    }
+
+    // Left and right by event type (synthetic events may lack the button number), others by number
+    static MouseButtons Button(ulong type, IntPtr e) => type switch
+    {
+        LeftMouseDown or LeftMouseUp => MouseButtons.Left,
+        RightMouseDown or RightMouseUp => MouseButtons.Right,
+        _ => InputTranslator.ButtonFromNumber(L(e, Sel.ButtonNumber)),
+    };
+
+    static char FirstChar(IntPtr nsString) => Length(nsString) > 0 ? CharacterAt(nsString, 0) : '\0';
+
+    Vector2 Position(IntPtr e)
+    {
+        var p = Point(e, Sel.LocationInWindow);
+        if (_eventFromScreen)
+            p = Point(_window, Sel.ConvertPointFromScreen, p);
+        return Geometry.ToClientPixels(p.X, p.Y, _viewHeight, _scale);
+    }
+
+    bool Inside(Vector2 p) => p.X >= 0 && p.Y >= 0 && p.X < _pixelWidth && p.Y < _pixelHeight;
+
+    static double PrimaryScreenHeight()
+    {
+        var screens = P(Class("NSScreen"), Sel.Screens);
+        if (U(screens, Sel.Count) == 0)
+            return 0;
+        return Rect(P(screens, Sel.ObjectAtIndex, 0L), Sel.Frame).Size.Height;
+    }
+
+    // IProjectionSpace / IWorldSpace2d, as VL.Skia's renderer window: notifications are in pixels
+    public void MapFromPixels(INotificationWithPosition notification, out Vector2 inNormalizedProjection, out Vector2 inProjection)
+        => SpaceHelpers.DoMapFromPixels(notification.Position, notification.ClientArea, out inNormalizedProjection, out inProjection);
+
+    public Vector2 MapFromPixels(INotificationWithPosition notification) => notification.Position;
+
+    public override void Dispose()
+    {
+        if (_disposed)
+            return;
+        _disposed = true;
+        var pool = objc_autoreleasePoolPush();
+        try
+        {
+            if (_cursorHidden)
+                V(Class("NSCursor"), Sel.Unhide);
+            _cursorHidden = false;
+            MacApplication.Unregister(this);
+            _surfaces.Clear();
+            V(_window, Sel.OrderOut, IntPtr.Zero);
+            V(_window, Sel.Close);
+            V(_window, Sel.Release);
+            V(_view, Sel.Release);
+            V(_layer, Sel.Release);
+            _input.Dispose();
+            _gpu.Dispose();
+        }
+        finally
+        {
+            objc_autoreleasePoolPop(pool);
+        }
+    }
+
+    /// <summary>
+    /// SKSurfaces for the layer's drawable textures. CAMetalLayer cycles through a few textures of the same size, so
+    /// wrapping each once keeps the frame free of allocations. Textures are retained while cached, so a pointer always
+    /// means the same texture; a size change clears the cache.
+    /// </summary>
+    sealed class SurfaceCache
+    {
+        const int Capacity = 4;
+        readonly IntPtr[] _textures = new IntPtr[Capacity];
+        readonly GRBackendRenderTarget?[] _targets = new GRBackendRenderTarget?[Capacity];
+        readonly SKSurface?[] _surfaces = new SKSurface?[Capacity];
+        int _count;
+
+        public SKSurface? Get(GRContext context, IntPtr texture, int width, int height)
+        {
+            for (int i = 0; i < _count; i++)
+                if (_textures[i] == texture)
+                    return _surfaces[i];
+            if (_count == Capacity)
+                Clear();
+            var target = SkiaMetal.CreateRenderTarget(width, height, texture);
+            var surface = SKSurface.Create(context, target, GRSurfaceOrigin.TopLeft, SKColorType.Bgra8888);
+            if (surface == null)
+            {
+                target.Dispose();
+                return null;
+            }
+            V(texture, Sel.Retain);
+            _textures[_count] = texture;
+            _targets[_count] = target;
+            _surfaces[_count] = surface;
+            _count++;
+            return surface;
+        }
+
+        public void Clear()
+        {
+            for (int i = 0; i < _count; i++)
+            {
+                _surfaces[i]?.Dispose();
+                _targets[i]?.Dispose();
+                V(_textures[i], Sel.Release);
+                (_surfaces[i], _targets[i], _textures[i]) = (null, null, IntPtr.Zero);
+            }
+            _count = 0;
+        }
+    }
+}
