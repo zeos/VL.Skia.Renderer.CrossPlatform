@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs Renderer (Cross-Platform) under VL's own console export host (VL.App.Console's ConsoleAppHost, what a vvvv
+       console export's Program.Main calls) with a C# test layer instead of a patch: checks the package on a Mac
+       without vvvv. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <VLVersion>2026.8.0-0392-g3c6e4e5632</VLVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="VL.App.Console" Version="$(VLVersion)" />
+    <PackageReference Include="VL.Core.Skia" Version="$(VLVersion)" />
+    <PackageReference Include="SkiaSharp" Version="2.88.8" />
+    <PackageReference Include="SkiaSharp.NativeAssets.macOS" Version="2.88.8" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\VL.Skia.CrossPlatform.csproj" />
+  </ItemGroup>
+</Project>
