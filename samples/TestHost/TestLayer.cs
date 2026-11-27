@@ -134,6 +134,7 @@ sealed class TestLayer(string gpuName) : ILayer
         KeyDownNotification k => $"KeyDown {k.KeyCode} mods {k.ModifierKeys}",
         KeyUpNotification k => $"KeyUp {k.KeyCode} mods {k.ModifierKeys}",
         KeyPressNotification k => $"KeyPress '{k.KeyChar}'",
+        GestureNotification g => $"{g.Kind} args {g.Arguments} flags {g.Flags} seq {g.SequenceId} at {g.Position}",
         NotificationWithClientArea a => $"ClientArea {a.ClientArea}",
         GotFocusNotification => "GotFocus",
         LostFocusNotification => "LostFocus",
