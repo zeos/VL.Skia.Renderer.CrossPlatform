@@ -498,6 +498,16 @@
             <Pin Id="Jv9PbG4nWq7MtH2cSw5KjX" Name="Input" Kind="InputPin" />
             <Pin Id="Kw3QcH8pXr2NvJ6dTx9LkY" Name="Result" Kind="OutputPin" />
           </Node>
+          <Node Bounds="840,770,105,19" Id="Yh8FbT3qJp6VxZ9rLm4GwP">
+            <p:NodeReference LastCategoryFullName="Graphics.Skia.Paint" LastDependency="VL.Skia.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <Choice Kind="ProcessAppFlag" Name="FontAndParagraph" />
+            </p:NodeReference>
+            <Pin Id="Zj3GcV7rKq9WbB4sMn6HxQ" Name="Node Context" Kind="InputPin" IsHidden="true" />
+            <Pin Id="Bk7HdW2sLr4XcC8tNp9JyR" Name="Input" Kind="InputPin" />
+            <Pin Id="Cm2JfX6tMs8YdD3vPq5KzS" Name="Size" Kind="InputPin" DefaultValue="0.045" />
+            <Pin Id="Dn6KgY9vNt3ZfF7wQr2LbT" Name="Output" Kind="OutputPin" />
+          </Node>
           <Node Bounds="700,800,105,19" Id="Lx8RdJ2qYs6PwK9fVz3MmZ">
             <p:NodeReference LastCategoryFullName="Graphics.Skia.Layers" LastDependency="VL.Skia.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
@@ -505,7 +515,9 @@
             </p:NodeReference>
             <Pin Id="My2SfK6rZt9QxL3gWb7NpB" Name="Node Context" Kind="InputPin" IsHidden="true" />
             <Pin Id="Nz7TgL3sBv5RyM8hXc2PqC" Name="Text" Kind="InputPin" />
-            <Pin Id="Pb3VhM8tCw9SzN4jYd6QrD" Name="Position" Kind="InputPin" DefaultValue="0, -0.55" />
+            <Pin Id="Xg4DzS9pHn7TwY2qKl8FvN" Name="Paint" Kind="InputPin" />
+            <Pin Id="Pb3VhM8tCw9SzN4jYd6QrD" Name="Position" Kind="InputPin" DefaultValue="-1.35, 0.45" />
+            <Pin Id="Wf9CyR6nGm2SvX7pJk3DtM" Name="Anchor" Kind="InputPin" DefaultValue="TopLeft" />
             <Pin Id="Qc8WjN4vDx2TbP7kZf3RsF" Name="Output" Kind="OutputPin" />
           </Node>
           <Pad Id="Rd4XkP9wFy6VcQ2mBg8StG" Bounds="430,770,240,50" ShowValueBox="true" isIOBox="true" Value="PerfMeter: VL.Skia's layer, as with VL.Skia's Renderer. Info (through a String Channel, set each frame): what Renderer (Cross-Platform) runs on (OS, Metal GPU, sizes, VSync, display Hz, Skia).">
@@ -562,6 +574,7 @@
         <Link Id="Ym3FsW4dMg7CkX2tJp9ZzN" Ids="Tg5ZnR2yHb8XfS4pDj9VvJ,Jv9PbG4nWq7MtH2cSw5KjX" />
         <Link Id="Zn8GtX9fNh3DmY6vKq2BbP" Ids="Kw3QcH8pXr2NvJ6dTx9LkY,Qp3VbZ8hCy5FmG7xWj2SnP" />
         <Link Id="Vs4ZgF8nHd2KrL6cBp9XtT" Ids="Kh7PvT4bWs6YfZ2rQc9MgJ,Pn8TzY4gBx9DkF3wVh7RmN" />
+        <Link Id="Fp8LhZ4wRs6BgG2xSt9McV" Ids="Dn6KgY9vNt3ZfF7wQr2LbT,Xg4DzS9pHn7TwY2qKl8FvN" />
         <Link Id="Bp4HvY5gPj8FnZ3wLr7CcQ" Ids="Lj2QwV9cXt3ZgB7sRd5NhK,Nz7TgL3sBv5RyM8hXc2PqC" />
       </Patch>
     </Node>

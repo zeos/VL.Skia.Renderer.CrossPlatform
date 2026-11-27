@@ -10,6 +10,7 @@ using VL.Lib.IO.Notifications;
 using Microsoft.Extensions.Logging;
 using VL.Model;
 using VL.Skia.CrossPlatform.Logging;
+using VL.Skia.CrossPlatform.Windows;
 using VL.Skia.CrossPlatform.Mac;
 using static VL.Skia.CrossPlatform.Interop.ObjC;
 
@@ -45,6 +46,8 @@ public sealed class RendererNode : IDisposable
     double _frameFallback;
     RendererInfo _info = RendererInfo.None;
     readonly ILogger _logger;
+    readonly WindowsRenderer? _windows;
+    bool _windowsWasOpen;
     bool _wasOpen, _wasFullScreen, _wasPaced;
 
     /// <param name="nodeContext"></param>
@@ -56,10 +59,23 @@ public sealed class RendererNode : IDisposable
         _logger = ConsoleMirrorLogger.Create<RendererNode>(_appHost);
         if (!OperatingSystem.IsMacOS())
         {
-            // Windows and Linux come later (on Windows VL.Skia's Renderer does the job): stay inert so patches using
-            // this node still open in the editor there
+            // The macOS path below is not used: on Windows VL.Skia's own renderer window does the job (WindowsRenderer),
+            // so a patch previews in the vvvv editor as it runs in a macOS export. Linux comes later: inert there.
             _subscription = System.Reactive.Disposables.Disposable.Empty;
             _disposed = true;
+            if (OperatingSystem.IsWindows())
+            {
+                try
+                {
+                    _windows = new WindowsRenderer(nodeContext, bounds);
+                    _keepAlive = _appHost.KeepAlive(); // a console export ends when nothing keeps it alive
+                    _logger.LogInformation("Renderer (Cross-Platform) on Windows: VL.Skia's renderer window{Pump}", _windows.PumpsMessages ? " (pumps the window messages: console app)" : "");
+                }
+                catch (Exception e)
+                {
+                    _logger.LogError(e, "Renderer (Cross-Platform) could not open VL.Skia's renderer window on Windows: {Reason}", e.Message);
+                }
+            }
             return;
         }
         try
@@ -87,17 +103,17 @@ public sealed class RendererNode : IDisposable
     public SkiaWindow? Window => _native;
 
     /// <summary>The window's mouse (pixels of the client area).</summary>
-    public Mouse Mouse => _native?.Mouse ?? Mouse.Empty;
+    public Mouse Mouse => _native?.Mouse ?? _windows?.Mouse ?? Mouse.Empty;
 
     /// <summary>The window's keyboard.</summary>
-    public Keyboard Keyboard => _native?.Keyboard ?? Keyboard.Empty;
+    public Keyboard Keyboard => _native?.Keyboard ?? _windows?.Keyboard ?? Keyboard.Empty;
 
     /// <summary>What the renderer runs on: OS, windowing, graphics backend and GPU, sizes, color format, VSync, display
     /// refresh rate, Skia version. A new object only when something changed; ToString gives a readable summary.</summary>
-    public RendererInfo Info => _info;
+    public RendererInfo Info => _windows?.Info ?? _info;
 
     /// <summary>The client area in DIP, from the top left of the primary screen.</summary>
-    public RectangleF ClientBounds => _native is { IsOpen: true } w ? w.ClientBounds : default;
+    public RectangleF ClientBounds => _native is { IsOpen: true } w ? w.ClientBounds : _windows is { IsOpen: true } v ? v.ClientBounds : default;
 
     /// <param name="input">The layer to show.</param>
     /// <param name="title">Window title.</param>
@@ -131,6 +147,22 @@ public sealed class RendererNode : IDisposable
         renderTime = 0;
         isOpen = false;
         ConsoleMirrorLogger.Enabled = logToConsole;
+        if (_windows != null)
+        {
+            _spaceLayer.Update(input, out var spacedOnWindows, space);
+            _windows.Update(input != null ? spacedOnWindows : null, title, color, clear, showCursor, vSync, enableKeyboardShortcuts,
+                enabled, out isOpen, out renderTime);
+            UpdateKeepAlive(isOpen);
+            if (isOpen != _windowsWasOpen)
+            {
+                _windowsWasOpen = isOpen;
+                if (isOpen)
+                    _logger.LogInformation("Window \"{Title}\" opened: {Info}", title, _windows.Info.ToString().Replace(Environment.NewLine, "; "));
+                else
+                    _logger.LogInformation("Window \"{Title}\" closed", title);
+            }
+            return;
+        }
         if (_disposed)
             return;
         _enabled = enabled;
@@ -148,7 +180,7 @@ public sealed class RendererNode : IDisposable
             _window.Title = title ?? "";
             _window.VSync = vSync;
             _window.ShowCursor = showCursor;
-            UpdateKeepAlive();
+            UpdateKeepAlive(_window.IsOpen);
 
             isOpen = _window.IsOpen;
             if (isOpen != _wasOpen)
@@ -267,11 +299,11 @@ public sealed class RendererNode : IDisposable
 
     // The export stays alive while the window is open; closing it lets the app end (as closing VL.Skia's Renderer
     // window ends a Windows export)
-    void UpdateKeepAlive()
+    void UpdateKeepAlive(bool open)
     {
-        if (_window.IsOpen && _keepAlive == null)
+        if (open && _keepAlive == null)
             _keepAlive = _appHost.KeepAlive();
-        else if (!_window.IsOpen && _keepAlive != null)
+        else if (!open && _keepAlive != null)
         {
             _keepAlive.Dispose();
             _keepAlive = null;
@@ -312,6 +344,12 @@ public sealed class RendererNode : IDisposable
 
     public void Dispose()
     {
+        if (_windows != null)
+        {
+            _windows.Dispose(); // VL.Skia's own node ignores a second Dispose
+            _keepAlive?.Dispose();
+            _keepAlive = null;
+        }
         if (_disposed)
             return;
         _disposed = true;

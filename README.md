@@ -52,8 +52,10 @@ Behaviour, as on Windows:
   on Windows); the window then draws the last layer at each new size.
 - No managed allocations per frame in the renderer itself (measured: 0 bytes/frame with an empty layer): drawable
   surfaces, render targets and CallerInfos are cached per drawable texture.
-- On Windows and Linux the node is inert for now (no window, empty Mouse/Keyboard), so patches using it still open
-  there; on Windows VL.Skia's Renderer is the one to use (plan step 7).
+- On Windows the node opens VL.Skia's own renderer window (WinForms + ANGLE, the window behind VL.Skia's Renderer),
+  with Clear, Color and Space in front of the layer: a patch previews in the vvvv editor as it runs in a macOS export.
+  VL.Skia's Windows assembly is bound at run time (this package stays plain net10.0); in a Windows console export the
+  node pumps the window messages itself. Linux: inert for now (no window, empty Mouse/Keyboard).
 
 ## Layout
 
@@ -112,7 +114,7 @@ Set `VL_SKIA_DEBUG_EVENTS=1` to log every AppKit event the pump sees (stderr).
 builds `src`, makes `%LOCALAPPDATA%\VL.Skia.CrossPlatform\package-repository` (a junction to this repo) and starts the
 latest vvvv gamma with `help\HowTo_Skia3D.vl` and that package repository (`start.bat nobuild other.vl` for another
 patch). Close vvvv before building: it locks `lib
-et10.0\VL.Skia.CrossPlatform.dll`. On Windows the node is inert.
+et10.0\VL.Skia.CrossPlatform.dll`. On Windows the node shows VL.Skia's renderer window.
 
 ## Export a patch for macOS (from Windows)
 
