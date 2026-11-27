@@ -1,5 +1,5 @@
 using Stride.Core.Mathematics;
-using VL.Skia.CrossPlatform.Interop;
+using VL.Skia.CrossPlatform.Mac;
 using Xunit;
 
 namespace VL.Skia.CrossPlatform.Tests;

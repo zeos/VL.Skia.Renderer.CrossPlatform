@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using SkiaSharp;
 using VL.Core;
 using VL.Skia.CrossPlatform.Interop;
-using static VL.Skia.CrossPlatform.Interop.ObjC;
+using static VL.Skia.CrossPlatform.Mac.ObjC;
 
 namespace VL.Skia.CrossPlatform.Mac;
 

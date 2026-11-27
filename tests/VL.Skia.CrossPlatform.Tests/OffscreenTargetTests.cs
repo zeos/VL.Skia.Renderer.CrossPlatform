@@ -1,5 +1,6 @@
 using SkiaSharp;
 using Stride.Core.Mathematics;
+using VL.Skia.CrossPlatform.Mac;
 using VL.Skia.CrossPlatform.Offscreen;
 using Xunit;
 

@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using VL.Skia.CrossPlatform.Interop;
+using VL.Skia.CrossPlatform;
 using VL.Skia.CrossPlatform.Mac;
-using static VL.Skia.CrossPlatform.Interop.ObjC;
+using static VL.Skia.CrossPlatform.Mac.ObjC;
 
 namespace TestHost;
 

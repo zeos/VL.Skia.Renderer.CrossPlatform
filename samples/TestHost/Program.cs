@@ -178,8 +178,8 @@ sealed class Patch : IDisposable
         {
             _deactivated = true;
             Out.Log("deactivating the app");
-            VL.Skia.CrossPlatform.Interop.ObjC.V(VL.Skia.CrossPlatform.Interop.ObjC.P(VL.Skia.CrossPlatform.Interop.ObjC.Class("NSApplication"),
-                VL.Skia.CrossPlatform.Interop.Sel.SharedApplication), VL.Skia.CrossPlatform.Interop.ObjC.sel_registerName("deactivate"));
+            VL.Skia.CrossPlatform.Mac.ObjC.V(VL.Skia.CrossPlatform.Mac.ObjC.P(VL.Skia.CrossPlatform.Mac.ObjC.Class("NSApplication"),
+                VL.Skia.CrossPlatform.Mac.Sel.SharedApplication), VL.Skia.CrossPlatform.Mac.ObjC.sel_registerName("deactivate"));
         }
 
         _selfTest?.Update(_frames);

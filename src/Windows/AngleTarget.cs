@@ -3,7 +3,8 @@ using SkiaSharp;
 using VL.Core;
 using VL.Skia.CrossPlatform.Offscreen;
 using VL.Skia.Egl;
-using static VL.Skia.CrossPlatform.Windows.Gles;
+using VL.Skia.CrossPlatform.Gl;
+using static VL.Skia.CrossPlatform.Gl.Gles;
 
 namespace VL.Skia.CrossPlatform.Windows;
 

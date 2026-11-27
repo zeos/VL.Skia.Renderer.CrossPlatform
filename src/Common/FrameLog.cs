@@ -2,8 +2,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
-using VL.Skia.CrossPlatform.Interop;
-using static VL.Skia.CrossPlatform.Interop.ObjC;
+using VL.Skia.CrossPlatform.Mac;
+using static VL.Skia.CrossPlatform.Mac.ObjC;
 
 namespace VL.Skia.CrossPlatform;
 

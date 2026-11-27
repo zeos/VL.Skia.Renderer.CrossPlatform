@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace VL.Skia.CrossPlatform.Windows;
+namespace VL.Skia.CrossPlatform.Gl;
 
 /// <summary>
 /// The few OpenGL ES 3 calls of the GL off-screen targets (textures for the ring, pixel buffers for the async readback).

@@ -12,7 +12,7 @@ using VL.Model;
 using VL.Skia.CrossPlatform.Logging;
 using VL.Skia.CrossPlatform.Windows;
 using VL.Skia.CrossPlatform.Mac;
-using static VL.Skia.CrossPlatform.Interop.ObjC;
+using static VL.Skia.CrossPlatform.Mac.ObjC;
 
 namespace VL.Skia.CrossPlatform;
 

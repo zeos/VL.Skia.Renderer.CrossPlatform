@@ -8,8 +8,9 @@ using VL.Model;
 using VL.Lib.IO;
 using VL.Lib.IO.Notifications;
 using VL.Skia.CrossPlatform.Logging;
+using VL.Skia.CrossPlatform.Mac;
 using VL.Skia.CrossPlatform.Offscreen;
-using static VL.Skia.CrossPlatform.Interop.ObjC;
+using static VL.Skia.CrossPlatform.Mac.ObjC;
 
 namespace VL.Skia.CrossPlatform;
 

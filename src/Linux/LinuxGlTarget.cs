@@ -1,4 +1,5 @@
 using SkiaSharp;
+using VL.Skia.CrossPlatform.Gl;
 using VL.Skia.CrossPlatform.Offscreen;
 
 namespace VL.Skia.CrossPlatform.Linux;
