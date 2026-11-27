@@ -243,6 +243,9 @@ and the package's libSDL3.so next to the app; run `./HowTo_Skia3D` (`chmod +x` a
 .NET 10 runtime). Tested in WSLg (Ubuntu 24.04): in WSL set `GALLIUM_DRIVER=d3d12`, or Mesa draws on the CPU
 (the Info line names the GPU, "llvmpipe" means software).
 
+For Windows `--rid win-x64` (console: `--output-type Exe`): the node opens its own Win32 window in the export; ANGLE
+comes with VL.Core.Skia.
+
 ## License
 
 MIT, see [LICENSE](LICENSE). The package ships SDL 3 for Linux (zlib license), see [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES.md).

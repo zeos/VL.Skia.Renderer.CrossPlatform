@@ -239,7 +239,15 @@ Next steps, in order:
    60 fps, 1200 x 800 px at scale 2, 0.0 bytes per frame (empty layer, 480 frames), `--modal menu`: 60 fps inside the
    system menu's loop (WM_TIMER gave 30 fps: a thread on a high resolution waitable timer posts a message every
    millisecond instead). Under RDP the display reports 32 Hz (EnumDisplaySettings); DWM's rate is taken when it is
-   within 1 Hz of it. Next: pacing on a real display, the win-x64 export, the editor with the author (move/resize by hand).
+   within 1 Hz of it.
+   Pacing over RDP (TestHost, 12 s each, VL_SKIA_FRAME_LOG): 59.26 fps with catch-up, 59.24 without, 1 interval
+   > 20 ms after start-up, present 0.1 ms, 0 GCs: under RDP the swap never waits and the display says 32 Hz, so the
+   catch-up and the phase lock stay off (they need Max FPS at about the refresh rate). Not representative: needs a run
+   on a local display.
+   win-x64 console export of help/HowTo_Skia3D (vvvvc 0399, `--rid win-x64 --output-type Exe`, artifacts/export/win-x64):
+   runs with our window (Info: Win32, ANGLE on VL.Skia's render context, 1600 x 1200 px at scale 2), 60.09 fps over
+   8 s, no frame > 23 ms, update 0.16 ms mean. VL.Core.Skia brings libEGL/libGLESv2/d3dcompiler_47 into the export.
+   Next: the editor with the author (VL_SKIA_WINDOWS=native; move/resize by hand), pacing on a local display.
 10. TODO (the author, 2026-11-27): Renderer (OffScreen Cross-Platform): map the mouse onto a scaled or moved Result. Today
    the window's Mouse goes into the off-screen layer in window pixels, which only fits when Result is drawn 1:1 at the
    window's top left (as in VL.Skia's Renderer (OffScreen)). Idea: a way to say where Result is drawn (a rectangle or
