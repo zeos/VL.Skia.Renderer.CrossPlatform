@@ -410,7 +410,7 @@
               <Choice Kind="TypeFlag" Name="Vector3" />
             </p:TypeAnnotation>
           </Pad>
-          <Node Bounds="1397,1140,165,19" Id="Wc5RnK8pXzT2vLq7HdM4bF">
+          <Node Bounds="1397,1160,165,19" Id="Wc5RnK8pXzT2vLq7HdM4bF">
             <p:NodeReference LastCategoryFullName="Graphics.Skia" LastDependency="VL.Skia.CrossPlatform.dll">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="Renderer (Cross-Platform)" />
@@ -419,11 +419,78 @@
             <Pin Id="Bn6YdF3mKs8XwQ2tRv5JhL" Name="Bounds" Kind="InputPin" DefaultValue="100, 100, 800, 600" />
             <Pin Id="Dq4HsN9vLc2MzT7wBx6KpR" Name="Input" Kind="InputPin" />
             <Pin Id="Fr8KcV5tPw3NbY6zQm2HsD" Name="Title" Kind="InputPin" DefaultValue="HowTo Skia3D" />
-            <Pin Id="Hs3MxB7qRz5LkW9vTn4DcF" Name="Color" Kind="InputPin" />
+            <Pin Id="Hs3MxB7qRz5LkW9vTn4DcF" Name="Color" Kind="InputPin" DefaultValue="0, 0, 0, 1" />
             <Pin Id="Kt7PwN2cXv6QsD4bLm9RzH" Name="Clear" Kind="InputPin" />
             <Pin Id="Lv5RzD8mHq3TxK7cWb2NsP" Name="Space" Kind="InputPin" />
+            <Pin Id="Sf9YmQ5xGz3WdR8nCh4TtH" Name="Background FPS" Kind="InputPin" />
+            <Pin Id="Tg5ZnR2yHb8XfS4pDj9VvJ" Name="Info" Kind="OutputPin" />
           </Node>
           <Pad Id="Mx2CqT6vNs9KwB4hRz7LdP" Bounds="1600,1100,260,60" ShowValueBox="true" isIOBox="true" Value="Skia3d scene in a native window: Renderer (Cross-Platform) from VL.Skia.CrossPlatform (macOS). Drag to orbit, wheel to zoom.">
+            <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+              <Choice Kind="TypeFlag" Name="String" />
+            </p:TypeAnnotation>
+            <p:ValueBoxSettings>
+              <p:fontsize p:Type="Int32">9</p:fontsize>
+              <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
+            </p:ValueBoxSettings>
+          </Pad>
+          <Node Bounds="1397,1115,105,19" Id="Gq4LmT8xRc2WvN6bKs9HdP">
+            <p:NodeReference LastCategoryFullName="Graphics.Skia" LastDependency="VL.Skia.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <CategoryReference Kind="Category" Name="Skia" NeedsToBeDirectParent="true" />
+              <Choice Kind="ProcessAppFlag" Name="Group" />
+            </p:NodeReference>
+            <Pin Id="Hr6NcV2tQz8LsW4mXb7KdF" Name="Node Context" Kind="InputPin" IsHidden="true" />
+            <Pin Id="Js3PwB9kRx5TqM2vLn8HcD" Name="Input" Kind="InputPin" />
+            <Pin Id="Kt8QzD4nWs6RbX3cMp9LfG" Name="Input 2" Kind="InputPin" />
+            <Pin Id="Lv2RbF7mXq9NsK5dTw3PhJ" Name="Input 3" Kind="InputPin" />
+            <Pin Id="Mw5ScH3pZr8QtL6fVx2NkB" Name="Debug" Kind="InputPin" />
+            <Pin Id="Nx9TdK6qBs2RwM8gWz5PmC" Name="Enabled" Kind="InputPin" />
+            <Pin Id="Pz3VfM9rCt5SxN2hYb8QnD" Name="Output" Kind="OutputPin" />
+          </Node>
+          <Node Bounds="1530,1080,105,19" Id="Qb7WgN2sDv8TzP5jZc3RqF">
+            <p:NodeReference LastCategoryFullName="Graphics.Skia.Layers" LastDependency="VL.Skia.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <Choice Kind="ProcessAppFlag" Name="PerfMeter" />
+            </p:NodeReference>
+            <Pin Id="Rc2XhP6tFw3VbQ9kBd7SrG" Name="Node Context" Kind="InputPin" IsHidden="true" />
+            <Pin Id="Sd8YjQ3vGx7WcR4mCf2TsH" Name="Transformation" Kind="InputPin" />
+            <Pin Id="Tf4ZkR9wHz2XdS8nDg6VtJ" Name="Color" Kind="InputPin" />
+            <Pin Id="Vg9BmS5xJb7YfT3pFh2WvK" Name="Clock" Kind="InputPin" />
+            <Pin Id="Wh3CnT2zKc8ZgV6qGj9XwL" Name="Render Time" Kind="InputPin" />
+            <Pin Id="Xj7DpV8bLd4BhW2rHk5YxM" Name="Additional Info Layer" Kind="InputPin" />
+            <Pin Id="Yk2FqW4cMf9CjX7sJm3ZyN" Name="Enabled" Kind="InputPin" />
+            <Pin Id="Zm6GrX9dNg3DkY5tKn8BzP" Name="Output" Kind="OutputPin" />
+          </Node>
+          <Node Bounds="1660,1210,69,19" Id="Bn4HsY7fPh2FmZ9vLp6CbQ">
+            <p:NodeReference LastCategoryFullName="Control" LastDependency="VL.CoreLib.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <Choice Kind="ProcessAppFlag" Name="FrameDelay" />
+            </p:NodeReference>
+            <Pin Id="Cp8JtZ3gQj6GnB2wMq9DcR" Name="Node Context" Kind="InputPin" IsHidden="true" />
+            <Pin Id="Dq3KvB8hRk9HpC5xNr2FdS" Name="Initial Value" Kind="InputPin" IsHidden="true" />
+            <Pin Id="Fr7LwC2jSm4JqD8yPs6GfT" Name="Value" Kind="InputPin" />
+            <Pin Id="Gs2MxD6kTn8KrF3zQt9HgV" Name="Value" Kind="OutputPin" />
+          </Node>
+          <Node Bounds="1660,1000,55,19" Id="Ht6NzF9mVp3LsG7bRv2JhW">
+            <p:NodeReference LastCategoryFullName="System.Conversion" LastDependency="VL.CoreLib.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <Choice Kind="OperationCallFlag" Name="ToString" />
+            </p:NodeReference>
+            <Pin Id="Jv9PbG4nWq7MtH2cSw5KjX" Name="Input" Kind="InputPin" />
+            <Pin Id="Kw3QcH8pXr2NvJ6dTx9LkY" Name="Result" Kind="OutputPin" />
+          </Node>
+          <Node Bounds="1660,1040,105,19" Id="Lx8RdJ2qYs6PwK9fVz3MmZ">
+            <p:NodeReference LastCategoryFullName="Graphics.Skia.Layers" LastDependency="VL.Skia.vl">
+              <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+              <Choice Kind="ProcessAppFlag" Name="Text" />
+            </p:NodeReference>
+            <Pin Id="My2SfK6rZt9QxL3gWb7NpB" Name="Node Context" Kind="InputPin" IsHidden="true" />
+            <Pin Id="Nz7TgL3sBv5RyM8hXc2PqC" Name="Text" Kind="InputPin" />
+            <Pin Id="Pb3VhM8tCw9SzN4jYd6QrD" Name="Position" Kind="InputPin" DefaultValue="0, -0.55" />
+            <Pin Id="Qc8WjN4vDx2TbP7kZf3RsF" Name="Output" Kind="OutputPin" />
+          </Node>
+          <Pad Id="Rd4XkP9wFy6VcQ2mBg8StG" Bounds="1530,1020,240,50" ShowValueBox="true" isIOBox="true" Value="PerfMeter: VL.Skia's layer, as with VL.Skia's Renderer. Info: what Renderer (Cross-Platform) runs on (OS, Metal GPU, sizes, VSync, display Hz, Skia).">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -470,7 +537,13 @@
         <Link Id="Ud8OSROWQ3sOfOfdO68IfH" Ids="FqmRTI3PeOtNefiySB2omJ,GaJht18ll1hPQiDTHIrcfK" />
         <Link Id="D3CIJcuE0lGPlnh0VnUNnm" Ids="IL9oYqMHyqIOM044dzmdxw,LbMiIqx2NIIQXoIKNZpPgF" />
         <Link Id="N19IFGcuUVKLpLufkQbwXB" Ids="AJlfrTtBUmWOSDOo99jrwf,I4tKA8AwEVdQcmDkcLj9yo" />
-        <Link Id="Pz6WcH3nTq8RvK2xLs5DmB" Ids="HfGl1RvdZdyOi5NHTDJ9mG,Dq4HsN9vLc2MzT7wBx6KpR" />
+        <Link Id="Pz6WcH3nTq8RvK2xLs5DmB" Ids="HfGl1RvdZdyOi5NHTDJ9mG,Js3PwB9kRx5TqM2vLn8HcD" />
+        <Link Id="Vh2BpS7zJc4YgT9qFk3WwK" Ids="Zm6GrX9dNg3DkY5tKn8BzP,Kt8QzD4nWs6RbX3cMp9LfG" />
+        <Link Id="Wj6CqT3bKd9ZhV5rGm8XxL" Ids="Qc8WjN4vDx2TbP7kZf3RsF,Lv2RbF7mXq9NsK5dTw3PhJ" />
+        <Link Id="Xk9DrV8cLf2BjW6sHn4YyM" Ids="Pz3VfM9rCt5SxN2hYb8QnD,Dq4HsN9vLc2MzT7wBx6KpR" />
+        <Link Id="Ym3FsW4dMg7CkX2tJp9ZzN" Ids="Tg5ZnR2yHb8XfS4pDj9VvJ,Fr7LwC2jSm4JqD8yPs6GfT" />
+        <Link Id="Zn8GtX9fNh3DmY6vKq2BbP" Ids="Gs2MxD6kTn8KrF3zQt9HgV,Jv9PbG4nWq7MtH2cSw5KjX" />
+        <Link Id="Bp4HvY5gPj8FnZ3wLr7CcQ" Ids="Kw3QcH8pXr2NvJ6dTx9LkY,Nz7TgL3sBv5RyM8hXc2PqC" />
       </Patch>
     </Node>
   </Patch>

@@ -180,6 +180,24 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
     }
 
     public override Int2 SizeInPixels => new(_pixelWidth, _pixelHeight);
+    /// <summary>Size of the client area in points.</summary>
+    public Vector2 ViewSize => new((float)_viewWidth, (float)_viewHeight);
+
+    static int s_maxFpsSupported; // 0 unknown, 1 yes, -1 no (NSScreen.maximumFramesPerSecond is macOS 12+)
+
+    /// <summary>The maximum refresh rate of the screen the window is on (Hz), 0 when unknown.</summary>
+    public float RefreshRate
+    {
+        get
+        {
+            var screen = P(_window, Sel.Screen);
+            if (screen == IntPtr.Zero)
+                return 0;
+            if (s_maxFpsSupported == 0)
+                s_maxFpsSupported = B(screen, Sel.RespondsToSelector, (long)Sel.MaximumFramesPerSecond) != 0 ? 1 : -1;
+            return s_maxFpsSupported > 0 ? L(screen, Sel.MaximumFramesPerSecond) : 0;
+        }
+    }
     public override float Scaling => (float)_scale;
     public override bool IsOpen => _open;
     public override bool IsFocused => _focused;

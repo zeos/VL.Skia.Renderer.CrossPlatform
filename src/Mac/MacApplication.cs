@@ -71,6 +71,9 @@ internal static unsafe class MacApplication
         s_started = true;
     }
 
+    /// <summary>Whether this app is the active (frontmost) application.</summary>
+    public static bool IsActive => s_started && B(s_app, Sel.IsActive) != 0;
+
     public static void Activate() => V(s_app, Sel.ActivateIgnoringOtherApps, (byte)1);
 
     public static void Register(MacWindow window) => s_windows[window.Handle] = window;

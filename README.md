@@ -14,15 +14,17 @@ Status: milestone 1 (plan steps 1–4, macOS) works in a test host on Apple Sili
 | Bounds (Create) | in | Initial client bounds in DIP from the top left of the primary screen. Empty: 600×400, centered |
 | Input | in | The Layer |
 | Title | in | Window title, default "Skia" |
-| Color, Clear | in | Clear color and whether to clear, as VL.Skia's Renderer |
+| Color, Clear | in | Clear color (default black) and whether to clear, as VL.Skia's Renderer |
 | Space | in | Normalized (default), DIP, DIPTopLeft, PixelTopLeft, as VL.Skia's Renderer (WithinCommonSpace) |
 | Show Cursor, VSync, Enabled | in | As VL.Skia's Renderer |
 | Enable Keyboard Shortcuts | in | F11 or Alt+Enter toggle full screen (Ctrl+Cmd+F and the green button always do) |
+| Background FPS (optional) | in | Frame rate of the whole app while it is in the background (app inactive, or the window minimized or covered), as vvvv beta's MainLoop had it. -1 (default): as in the foreground, i.e. MainLoop's Max FPS |
 | Window | out | The window object (SkiaWindow: Title, Client Bounds, SetClientBounds, Full Screen, Show, Close, Scaling, Size In Pixels, Is Focused, Notifications) |
 | Mouse, Keyboard | out | VL's Mouse and Keyboard devices of the window |
 | Client Bounds | out | Client area in DIP |
 | Is Open | out | False once the user closed the window |
 | Render Time | out | µs to draw and submit the frame |
+| Info | out | RendererInfo: OS, windowing (AppKit), graphics (Metal) and GPU, drawable pixels, window size, scale, color format, VSync, display refresh rate, Skia version. A new object only when something changes; ToString is a readable summary |
 
 Behaviour, as on Windows:
 

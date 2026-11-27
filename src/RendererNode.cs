@@ -1,10 +1,13 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using SkiaSharp;
 using Stride.Core.Mathematics;
 using VL.Core;
 using VL.Core.Import;
 using VL.Lib.IO;
+using VL.Lib.Animation;
 using VL.Lib.IO.Notifications;
+using VL.Model;
 using VL.Skia.CrossPlatform.Mac;
 using static VL.Skia.CrossPlatform.Interop.ObjC;
 
@@ -36,6 +39,9 @@ public sealed class RendererNode : IDisposable
     CallerInfo? _lastCallerInfo;
     bool _enableKeyboardShortcuts = true;
     bool _disposed;
+    readonly IFrameClock? _clock;
+    double _frameFallback;
+    RendererInfo _info = RendererInfo.None;
 
     /// <param name="nodeContext"></param>
     /// <param name="bounds">Initial client bounds in DIP from the top left of the primary screen. Empty: 600x400, centered.</param>
@@ -55,6 +61,7 @@ public sealed class RendererNode : IDisposable
         _subscription = _window.Notifications.Subscribe(OnNotification);
         _window.LiveResize = OnLiveResize;
         _keepAlive = _appHost.KeepAlive();
+        _clock = _appHost.Services.GetService(typeof(IFrameClock)) as IFrameClock;
     }
 
     /// <summary>Test hook: called with the frame's surface after the layer drew into it, before it is presented.</summary>
@@ -69,6 +76,10 @@ public sealed class RendererNode : IDisposable
     /// <summary>The window's keyboard.</summary>
     public Keyboard Keyboard => _native?.Keyboard ?? Keyboard.Empty;
 
+    /// <summary>What the renderer runs on: OS, windowing, graphics backend and GPU, sizes, color format, VSync, display
+    /// refresh rate, Skia version. A new object only when something changed; ToString gives a readable summary.</summary>
+    public RendererInfo Info => _info;
+
     /// <summary>The client area in DIP, from the top left of the primary screen.</summary>
     public RectangleF ClientBounds => _native is { IsOpen: true } w ? w.ClientBounds : default;
 
@@ -81,18 +92,21 @@ public sealed class RendererNode : IDisposable
     /// <param name="vSync">Present in sync with the display.</param>
     /// <param name="enableKeyboardShortcuts">F11 or Alt+Enter toggle full screen (Ctrl+Cmd+F always does).</param>
     /// <param name="enabled">Render. When off the window keeps its last image and still delivers input.</param>
+    /// <param name="backgroundFps">Frame rate of the whole app while it is in the background: the app inactive, or the
+    /// window minimized or covered. -1: the same as in the foreground (MainLoop).</param>
     /// <param name="isOpen">False once the user closed the window.</param>
     /// <param name="renderTime">Time to draw the layer in µs.</param>
     public void Update(
         ILayer? input,
         [DefaultValue("Skia")] string title,
-        Color4 color,
+        [DefaultValue(typeof(Color4), "R:0 G:0 B:0 A:1")] Color4 color,
         [DefaultValue(true)] bool clear,
         CommonSpace space,
         [DefaultValue(true)] bool showCursor,
         [DefaultValue(true)] bool vSync,
         [DefaultValue(true)] bool enableKeyboardShortcuts,
         [DefaultValue(true)] bool enabled,
+        [Pin(Name = "Background FPS", Visibility = PinVisibility.Optional)][DefaultValue(-1f)] float backgroundFps,
         out bool isOpen,
         out float renderTime)
     {
@@ -118,6 +132,14 @@ public sealed class RendererNode : IDisposable
             UpdateKeepAlive();
 
             isOpen = _window.IsOpen;
+            if (isOpen)
+            {
+                UpdateInfo(vSync);
+                // Background FPS: the first renderer of a frame may hold the mainloop back (BackgroundPacer)
+                var frame = _clock != null ? _clock.Time.Seconds : ++_frameFallback;
+                BackgroundPacer.WaitUntil(BackgroundPacer.Shared.Report(frame, Stopwatch.GetTimestamp(),
+                    MacApplication.IsActive && _window.CanDraw, backgroundFps));
+            }
             if (!enabled || !isOpen)
             {
                 _stopwatch.Reset();
@@ -130,6 +152,21 @@ public sealed class RendererNode : IDisposable
         {
             objc_autoreleasePoolPop(pool);
         }
+    }
+
+    // A new RendererInfo only when something it shows changed: no allocation per frame
+    void UpdateInfo(bool vSync)
+    {
+        var pixels = _window.SizeInPixels;
+        var size = _window.ViewSize;
+        var scale = _window.Scaling;
+        var hz = _window.RefreshRate;
+        var i = _info;
+        if (!ReferenceEquals(i, RendererInfo.None) && i.SizeInPixels == pixels && i.WindowSize == size && i.Scaling == scale
+            && i.VSync == vSync && i.RefreshRate == hz)
+            return;
+        _info = new RendererInfo(RendererInfo.OperatingSystemName(), "AppKit", "Metal", _window.DeviceName, pixels, size, scale,
+            "BGRA 8 bit", "sRGB", vSync, hz, RendererInfo.SkiaVersions());
     }
 
     /// <summary>Draws the current layer into the next drawable and presents it. Inside an autorelease pool.</summary>
