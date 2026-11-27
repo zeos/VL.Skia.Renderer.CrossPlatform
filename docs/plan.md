@@ -133,9 +133,20 @@ Next steps, in order:
    Renderer (OffScreen); the PC has an unfinished stash for that side.
 3. Unit tests and a test-host run (offscreen image drawn in the window, readback pixels, GPU time at 1080p and 4K),
    help patch HowTo_OffScreen.vl (PC).
-4. After OffScreen: Mac trackpad pinch/rotate/smart zoom as VL gesture notifications (~0.5 day).
+4. Done (2026-11-27): Mac trackpad pinch/rotate/smart zoom as VL gesture notifications (WM_GESTURE shaped: GestureBegin,
+   GestureZoom with the finger distance (1000 at the start), GestureRotate with GID_ROTATE_ANGLE_TO_ARGUMENT,
+   GestureTwoFingerTap for smart zoom, GestureEnd).
 5. Later, not a priority: touchscreen Macs (new models have one): first check what current macOS/AppKit offers for
    direct touch on the built-in screen, then map it to VL touch notifications (external USB touch monitors only act as
    a mouse on macOS); Linux via SDL3 (not GLFW), which has touchscreen events.
 6. Raw trackpad finger touches (NSTouch, indirect, normalized 0..1 on the trackpad) as VL touch notifications,
    optional, after gestures.
+
+Touch and cancelled contacts (vvvv/VL.StandardLibs#728, "TouchNotificationKind - missing TouchCancel", open): VL has
+only TouchDown/Up/Move, and VL.Skia's WinForms TouchMessageProcessor and VL.Stride drop contacts the OS cancels
+(WM_POINTERCAPTURECHANGED, WM_POINTERLEAVE, POINTER_FLAG_CANCELED), leaving ghost contacts in TouchState. Rule for
+this package: every touch source we add (Mac NSTouch with phase Cancelled, Linux SDL3 FINGER_CANCELED) sends a TouchUp
+for each outstanding id on cancel, capture or focus loss, hide and dispose; TouchCancel once vvvv adds it. The same
+principle as the mouse-button release after AppKit's loops. Already so for mouse, keys and gestures: losing the focus,
+closing and disposing release held buttons (MouseUp), held keys (KeyUp) and end a gesture (GestureEnd with GF_END).
+The Windows path uses VL.Skia's window and inherits that bug until upstream fixes it.

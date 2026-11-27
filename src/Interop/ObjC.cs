@@ -58,6 +58,7 @@ internal static unsafe class ObjC
     [DllImport(Lib, EntryPoint = "objc_msgSend")] public static extern long L(IntPtr r, IntPtr s);
     [DllImport(Lib, EntryPoint = "objc_msgSend")] public static extern ulong U(IntPtr r, IntPtr s);
     [DllImport(Lib, EntryPoint = "objc_msgSend")] public static extern double D(IntPtr r, IntPtr s);
+    [DllImport(Lib, EntryPoint = "objc_msgSend")] public static extern float F(IntPtr r, IntPtr s);
     [DllImport(Lib, EntryPoint = "objc_msgSend")] public static extern CGPoint Point(IntPtr r, IntPtr s);
     [DllImport(Lib, EntryPoint = "objc_msgSend")] public static extern CGSize Size(IntPtr r, IntPtr s);
     [DllImport(Lib, EntryPoint = "objc_msgSend")] public static extern CGPoint Point(IntPtr r, IntPtr s, CGPoint a);
@@ -246,6 +247,7 @@ internal static class Sel
     public static readonly IntPtr Phase = R("phase");
     public static readonly IntPtr MomentumPhase = R("momentumPhase");
     public static readonly IntPtr Magnification = R("magnification");
+    public static readonly IntPtr Rotation = R("rotation");
 
     // NSCursor
     public static readonly IntPtr Hide = R("hide");

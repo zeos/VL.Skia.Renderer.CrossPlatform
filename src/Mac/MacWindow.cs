@@ -23,7 +23,7 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
     // NSEventType
     const ulong LeftMouseDown = 1, LeftMouseUp = 2, RightMouseDown = 3, RightMouseUp = 4, MouseMoved = 5,
         LeftMouseDragged = 6, RightMouseDragged = 7, KeyDownType = 10, KeyUpType = 11, FlagsChangedType = 12,
-        ScrollWheel = 22, OtherMouseDown = 25, OtherMouseUp = 26, OtherMouseDragged = 27;
+        ScrollWheel = 22, Rotate = 18, Magnify = 30, SmartMagnify = 32, OtherMouseDown = 25, OtherMouseUp = 26, OtherMouseDragged = 27;
 
     // NSWindowStyleMask
     const ulong Titled = 1, Closable = 2, Miniaturizable = 4, Resizable = 8, FullScreenMask = 1 << 14;
@@ -411,6 +411,18 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
                     var phase = U(e, Sel.Phase);
                     _input.Wheel(p, D(e, Sel.ScrollingDeltaX), D(e, Sel.ScrollingDeltaY),
                         B(e, Sel.HasPreciseScrollingDeltas) != 0, (phase & (NSEventPhaseBegan | NSEventPhaseMayBegin)) != 0);
+                    break;
+                }
+            case Magnify or Rotate or SmartMagnify:
+                {
+                    _input.SetModifierFlags(U(e, Sel.ModifierFlags));
+                    var p = Position(e);
+                    if (type == SmartMagnify)
+                        _input.SmartMagnify(p);
+                    else if (type == Magnify)
+                        _input.Magnify(p, D(e, Sel.Magnification), U(e, Sel.Phase));
+                    else
+                        _input.Rotate(p, F(e, Sel.Rotation), U(e, Sel.Phase));
                     break;
                 }
             case KeyDownType:

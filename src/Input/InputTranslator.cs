@@ -124,15 +124,24 @@ internal sealed class InputTranslator : IDisposable
 
     public void KeyDown(Keys key)
     {
-        if (key != Keys.None)
-            _keys.OnNext(new KeyDownNotification(key, Modifiers, _sender));
+        if (key == Keys.None)
+            return;
+        if ((int)key is > 0 and < 256)
+            _keysDown[(int)key] = true;
+        _keys.OnNext(new KeyDownNotification(key, Modifiers, _sender));
     }
 
     public void KeyUp(Keys key)
     {
-        if (key != Keys.None)
-            _keys.OnNext(new KeyUpNotification(key, Modifiers, _sender));
+        if (key == Keys.None)
+            return;
+        if ((int)key is > 0 and < 256)
+            _keysDown[(int)key] = false;
+        _keys.OnNext(new KeyUpNotification(key, Modifiers, _sender));
     }
+
+    // Keys that are down (by key code), so losing the focus can release them: their key-up goes to another window
+    readonly bool[] _keysDown = new bool[256];
 
     public void KeyPress(char c)
     {
@@ -206,7 +215,7 @@ internal sealed class InputTranslator : IDisposable
             LoseFocus();
     }
 
-    /// <summary>Releases what is held when the window loses focus: buttons and modifier keys.</summary>
+    /// <summary>Releases what is held when the window loses focus (also when it closes): buttons, keys, gestures.</summary>
     void LoseFocus()
     {
         foreach (var b in s_buttons)
@@ -221,6 +230,10 @@ internal sealed class InputTranslator : IDisposable
             }
         _deviceFlags = 0;
         Modifiers = Keys.None;
+        for (int k = 1; k < _keysDown.Length; k++)
+            if (_keysDown[k])
+                KeyUp((Keys)k);
+        EndGestures(new Vector2(-1, -1));
         _other.OnNext(new LostFocusNotification(_sender, Modifiers));
     }
 
@@ -234,6 +247,95 @@ internal sealed class InputTranslator : IDisposable
     }
 
     bool Contains(Vector2 p) => p.X >= 0 && p.Y >= 0 && p.X < ClientArea.X && p.Y < ClientArea.Y;
+
+    // Trackpad gestures as VL's GestureNotification, which is shaped after Windows' WM_GESTURE (what VL.Skia sends on
+    // Windows): a GestureBegin, then Zoom/Rotate notifications whose Arguments are absolute (zoom: the distance between
+    // the fingers, rotate: GID_ROTATE_ANGLE_TO_ARGUMENT of the angle since the start), GF_BEGIN/GF_END in Flags, then
+    // a GestureEnd. macOS reports relative steps (magnification, rotation in degrees), so they are summed up here.
+    public const int GestureFlagBegin = 1, GestureFlagEnd = 4;
+
+    /// <summary>Distance between the fingers (Arguments of a zoom) at the start of a pinch: macOS gives only the scale.</summary>
+    public const double ZoomBaseDistance = 1000;
+
+    /// <summary>Phases of NSEvent.phase.</summary>
+    public const ulong PhaseBegan = 1, PhaseChanged = 4, PhaseEnded = 8, PhaseCancelled = 16;
+
+    double _zoomScale = 1, _rotationRadians;
+    bool _zooming, _rotating;
+    int _gestureSequence;
+
+    /// <summary>A pinch step: <paramref name="magnification"/> is NSEvent.magnification (scale change - 1).</summary>
+    public void Magnify(Vector2 position, double magnification, ulong phase)
+    {
+        if ((phase & PhaseBegan) != 0 || !_zooming)
+        {
+            _zooming = true;
+            _zoomScale = 1;
+            Gesture(GestureNotificationKind.GestureBegin, position, GestureFlagBegin, 0);
+            Gesture(GestureNotificationKind.GestureZoom, position, GestureFlagBegin, ZoomArgument());
+        }
+        _zoomScale = Math.Clamp(_zoomScale * (1 + magnification), 1e-3, 1e6);
+        var end = (phase & (PhaseEnded | PhaseCancelled)) != 0;
+        Gesture(GestureNotificationKind.GestureZoom, position, end ? GestureFlagEnd : 0, ZoomArgument());
+        if (end)
+        {
+            _zooming = false;
+            Gesture(GestureNotificationKind.GestureEnd, position, GestureFlagEnd, 0);
+        }
+    }
+
+    /// <summary>A rotation step: <paramref name="degrees"/> is NSEvent.rotation (counterclockwise positive).</summary>
+    public void Rotate(Vector2 position, double degrees, ulong phase)
+    {
+        if ((phase & PhaseBegan) != 0 || !_rotating)
+        {
+            _rotating = true;
+            _rotationRadians = 0;
+            Gesture(GestureNotificationKind.GestureBegin, position, GestureFlagBegin, 0);
+            Gesture(GestureNotificationKind.GestureRotate, position, GestureFlagBegin, RotateArgument(0));
+        }
+        _rotationRadians += degrees * Math.PI / 180;
+        var end = (phase & (PhaseEnded | PhaseCancelled)) != 0;
+        Gesture(GestureNotificationKind.GestureRotate, position, end ? GestureFlagEnd : 0, RotateArgument(_rotationRadians));
+        if (end)
+        {
+            _rotating = false;
+            Gesture(GestureNotificationKind.GestureEnd, position, GestureFlagEnd, 0);
+        }
+    }
+
+    /// <summary>Smart zoom (double tap with two fingers): Windows' two-finger tap.</summary>
+    public void SmartMagnify(Vector2 position)
+    {
+        Gesture(GestureNotificationKind.GestureBegin, position, GestureFlagBegin, 0);
+        Gesture(GestureNotificationKind.GestureTwoFingerTap, position, GestureFlagBegin | GestureFlagEnd, 0);
+        Gesture(GestureNotificationKind.GestureEnd, position, GestureFlagEnd, 0);
+    }
+
+    /// <summary>Ends a pinch or rotation in progress (focus lost, window closed): VL never keeps a gesture open.</summary>
+    public void EndGestures(Vector2 position)
+    {
+        if (_zooming)
+            Magnify(position, 0, PhaseCancelled);
+        if (_rotating)
+            Rotate(position, 0, PhaseCancelled);
+    }
+
+    long ZoomArgument() => (long)Math.Round(ZoomBaseDistance * _zoomScale);
+
+    /// <summary>Windows' GID_ROTATE_ANGLE_TO_ARGUMENT: radians in [-2π, 2π] to 0..65535.</summary>
+    public static long RotateArgument(double radians)
+        => (ushort)((Math.Clamp(radians, -2 * Math.PI, 2 * Math.PI) + 2 * Math.PI) / (4 * Math.PI) * 65535.0);
+
+    /// <summary>Windows' GID_ROTATE_ANGLE_FROM_ARGUMENT.</summary>
+    public static double RotateAngle(long argument) => argument / 65535.0 * 4 * Math.PI - 2 * Math.PI;
+
+    void Gesture(GestureNotificationKind kind, Vector2 position, int flags, long arguments)
+    {
+        if (kind == GestureNotificationKind.GestureBegin)
+            _gestureSequence++;
+        _other.OnNext(new GestureNotification(kind, position, ClientArea, (int)kind, _gestureSequence, 0, flags, arguments, 0, Modifiers, _sender));
+    }
 
     /// <summary>The buttons of +[NSEvent pressedMouseButtons] (bit 0 left, 1 right, 2 middle, 3/4 back/forward).</summary>
     public static MouseButtons ButtonsFromPressedMask(ulong mask)
@@ -271,6 +373,8 @@ internal sealed class InputTranslator : IDisposable
 
     public void Dispose()
     {
+        if (_focused)
+            Focus(false); // held buttons, keys and gestures are released before the devices complete
         _mouse.OnCompleted();
         _keys.OnCompleted();
         _other.OnCompleted();

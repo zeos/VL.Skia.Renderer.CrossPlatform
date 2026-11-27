@@ -253,4 +253,60 @@ public class InputTranslatorTests : IDisposable
     [InlineData(24UL, MouseButtons.XButton1 | MouseButtons.XButton2)]
     public void PressedMouseButtonsMask(ulong mask, MouseButtons expected)
         => Assert.Equal(expected, InputTranslator.ButtonsFromPressedMask(mask));
+
+    [Fact]
+    public void PinchAsWindowsZoomGesture()
+    {
+        var p = new Vector2(400, 300);
+        _input.Magnify(p, 0.0, InputTranslator.PhaseBegan);
+        _input.Magnify(p, 0.5, InputTranslator.PhaseChanged);
+        _input.Magnify(p, -0.2, InputTranslator.PhaseEnded);
+        var g = _got.OfType<GestureNotification>().ToList();
+        Assert.Equal([GestureNotificationKind.GestureBegin, GestureNotificationKind.GestureZoom, GestureNotificationKind.GestureZoom,
+            GestureNotificationKind.GestureZoom, GestureNotificationKind.GestureZoom, GestureNotificationKind.GestureEnd], g.Select(n => n.Kind));
+        Assert.Equal(InputTranslator.GestureFlagBegin, g[1].Flags);
+        Assert.Equal(1000, g[1].Arguments);             // the start distance
+        Assert.Equal(1500, g[3].Arguments);             // 1.5x
+        Assert.Equal(1200, g[4].Arguments);             // 1.5 * 0.8
+        Assert.Equal(InputTranslator.GestureFlagEnd, g[4].Flags);
+        Assert.All(g, n => Assert.Equal(p, n.Position));
+        Assert.All(g, n => Assert.Equal(g[0].SequenceId, n.SequenceId));
+    }
+
+    [Fact]
+    public void RotationAsWindowsRotateGesture()
+    {
+        var p = new Vector2(10, 10);
+        _input.Rotate(p, 30, InputTranslator.PhaseBegan);
+        _input.Rotate(p, 60, InputTranslator.PhaseEnded);
+        var rotates = _got.OfType<GestureNotification>().Where(n => n.Kind == GestureNotificationKind.GestureRotate).ToList();
+        Assert.Equal(0, InputTranslator.RotateAngle(rotates[0].Arguments), 3);
+        Assert.Equal(Math.PI / 6, InputTranslator.RotateAngle(rotates[1].Arguments), 3);
+        Assert.Equal(Math.PI / 2, InputTranslator.RotateAngle(rotates[2].Arguments), 3);
+        Assert.Equal(GestureNotificationKind.GestureEnd, _got.OfType<GestureNotification>().Last().Kind);
+    }
+
+    [Fact]
+    public void SmartZoomAsTwoFingerTap()
+    {
+        _input.SmartMagnify(new Vector2(5, 5));
+        Assert.Contains(_got.OfType<GestureNotification>(), n => n.Kind == GestureNotificationKind.GestureTwoFingerTap);
+    }
+
+    [Fact]
+    public void LosingFocusReleasesKeysButtonsAndGestures()
+    {
+        _input.Focus(true);
+        _input.KeyDown(Keys.W);
+        _input.MouseDown(new Vector2(5, 5), MouseButtons.Left);
+        _input.Magnify(new Vector2(5, 5), 0.1, InputTranslator.PhaseBegan);
+        _input.Focus(false);
+        Assert.Contains(_got.OfType<KeyUpNotification>(), n => n.KeyCode == Keys.W);
+        Assert.Equal(MouseButtons.None, _input.PressedButtons);
+        Assert.Equal(GestureNotificationKind.GestureEnd, _got.OfType<GestureNotification>().Last().Kind);
+        var count = _got.Count;
+        _input.Focus(true);
+        _input.Focus(false);
+        Assert.Equal(count + 2, _got.Count); // only GotFocus and LostFocus: nothing held any more
+    }
 }
