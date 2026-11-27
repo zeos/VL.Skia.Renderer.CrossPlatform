@@ -47,6 +47,18 @@ Measured:
 
 ## Open
 
+0. Mac to-do from the audit of 2026-11-27 (fixed on Windows and Linux, needs a Mac session to fix and test):
+   - Two windows: after a deferred mouse-down, another window's Pump in the same frame still sends events to AppKit
+     (the mouse-up before the mouse-down). Pump returns while `ModalLoop` holds an event (MacApplication.Pump).
+   - Hiding the app (Cmd+H, Hide Others) may count as closing the window (`isVisible` is NO while hidden): check
+     `[NSApp isHidden]` or detect closing through `windowWillClose:` (MacWindow.UpdateState).
+   - Autorelease pools: MetalContext.Acquire runs before the pool in MacWindow's constructor; MetalTarget's
+     constructor and ClientBounds/SetClientBounds (`+[NSScreen screens]`) have none (a leak per frame when Client
+     Bounds is read).
+   - MetalTarget frees its ring at once on a size change: retire it through OffscreenTarget.FreeLater as GlTarget
+     does, so Result stays valid two frames (then also enable the check in OffscreenTargetTests for Metal).
+   - Lower: QuitRequested never resets after Cmd+Q; MetalTarget at 0 x 0 retries every frame; window surfaces sized
+     from the window rather than the drawable texture.
 1. Windows: pacing on a local display (VL_SKIA_FRAME_LOG); move/resize and a DPI change between screens by hand; touch
    on a touch screen.
 2. macOS pacing: about one frame per 7 s still shown a vsync late with the phase locked (try other phase offsets,
@@ -61,10 +73,11 @@ Measured:
 7. macOS text input through NSTextInputClient (dead keys, input methods).
 8. Later: touchscreen Macs (direct touch), raw trackpad touches (NSTouch) as touch notifications, Always On Top,
    title bar options, VL Commands.
-9. VL.WebRenderer: its ImageRenderer becomes a hidden alias of Renderer (OffScreen Cross-Platform).
-10. vvvv: a branch for exporting VL.Skia on macOS/Linux is under way (forum.vvvv.org/t/25316); when it lands, check what
+9. A NuGet package: pack the .vl document, lib, help and runtimes/*/libSDL3.so (there is no pack definition yet).
+10. VL.WebRenderer: its ImageRenderer becomes a hidden alias of Renderer (OffScreen Cross-Platform).
+11. vvvv: a branch for exporting VL.Skia on macOS/Linux is under way (forum.vvvv.org/t/25316); when it lands, check what
     it covers and drop the WinForms stand-in.
-11. Cross-platform video is a separate package (FFmpeg for playback, AVFoundation for macOS cameras).
+12. Cross-platform video is a separate package (FFmpeg for playback, AVFoundation for macOS cameras).
 
 ## History
 

@@ -18,6 +18,9 @@ internal static unsafe class LinuxApplication
     /// <summary>The video driver SDL picked: "x11", "wayland", "kmsdrm".</summary>
     public static string VideoDriver { get; private set; } = "";
 
+    /// <summary>Whether SDL runs on Wayland.</summary>
+    public static bool IsWayland { get; private set; }
+
     /// <summary>Starts SDL's video subsystem once. EGL on every driver (also X11, not GLX), the GL context is OpenGL ES 3.</summary>
     public static void EnsureStarted()
     {
@@ -34,6 +37,7 @@ internal static unsafe class LinuxApplication
         if (!Sdl.SDL_Init(Sdl.INIT_VIDEO))
             throw new InvalidOperationException($"SDL_Init(VIDEO) failed: {Sdl.Error()}");
         VideoDriver = Marshal.PtrToStringUTF8((IntPtr)Sdl.SDL_GetCurrentVideoDriver()) ?? "";
+        IsWayland = VideoDriver == "wayland";
         s_started = true;
     }
 

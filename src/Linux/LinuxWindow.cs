@@ -323,7 +323,8 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
         Log?.BeginDrawable(false);
         gpu.MakeCurrent(_window);
         var interval = VSync && LinuxApplication.IsVSyncWindow(this) ? 1 : 0;
-        if (interval != _swapInterval)
+        // EGL keeps the interval per drawable; SDL's Wayland backend keeps one for the process: set it each frame there
+        if (interval != _swapInterval || LinuxApplication.IsWayland)
         {
             _swapInterval = interval;
             Sdl.SDL_GL_SetSwapInterval(interval); // EGL: for the drawable of this window, which is current now
