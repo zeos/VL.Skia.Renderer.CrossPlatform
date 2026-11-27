@@ -25,13 +25,12 @@ public enum OffScreenReadback
 }
 
 /// <summary>
-/// Renders a Layer into an image without a window, on the GPU: Metal on macOS (the GPU context the app's
-/// Renderer (Cross-Platform) windows share), ANGLE on Windows (VL.Skia's own render context, the one of its Renderer,
-/// Renderer (OffScreen) and the Windows Renderer (Cross-Platform)). The cross-platform counterpart of VL.Skia's
+/// Renders a Layer into an image without a window, on the GPU: Metal on macOS and OpenGL ES (EGL) on Linux (the GPU
+/// context the app's Renderer (Cross-Platform) windows share), ANGLE on Windows (VL.Skia's own render context, the one
+/// of its Renderer, Renderer (OffScreen) and the Windows Renderer (Cross-Platform)). The cross-platform counterpart of VL.Skia's
 /// Renderer (OffScreen): same Clear, Color and Space as Renderer (Cross-Platform), Mouse and Keyboard go into the layer.
 /// Result stays on the GPU: drawing it in a renderer of the app copies nothing. Raster Image (Readback) is a CPU copy,
-/// for nodes that need pixels (saving, video, nodes that read images). Without a GPU, and for now on Linux, it draws on
-/// the CPU.
+/// for nodes that need pixels (saving, video, nodes that read images). Without a GPU it draws on the CPU.
 /// </summary>
 [ProcessNode(Name = "Renderer (OffScreen Cross-Platform)")]
 public sealed class OffscreenRendererNode : IDisposable
@@ -83,6 +82,17 @@ public sealed class OffscreenRendererNode : IDisposable
                 logger.LogWarning(e, "Renderer (OffScreen Cross-Platform): no ANGLE ({Reason}), drawing on the CPU", e.Message);
             }
         }
+        else if (OperatingSystem.IsLinux())
+        {
+            try
+            {
+                return new Linux.LinuxGlTarget(app);
+            }
+            catch (Exception e)
+            {
+                logger.LogWarning(e, "Renderer (OffScreen Cross-Platform): no GL context ({Reason}), drawing on the CPU", e.Message);
+            }
+        }
         return new RasterTarget();
     }
 
@@ -90,7 +100,7 @@ public sealed class OffscreenRendererNode : IDisposable
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     static OffscreenTarget CreateAngleTarget(AppHost app) => Windows.AngleTarget.ForApp(app);
 
-    /// <summary>"Metal on Apple M1", "ANGLE (NVIDIA, ...)" or "CPU (raster)".</summary>
+    /// <summary>"Metal on Apple M1", "ANGLE (NVIDIA, ...)", "OpenGL ES on ..." (Linux) or "CPU (raster)".</summary>
     public string Backend => _target.Description;
 
     /// <summary>Test hook: the GRContext of Result (null on the CPU).</summary>
@@ -142,6 +152,8 @@ public sealed class OffscreenRendererNode : IDisposable
             using var current = angle.MakeCurrent();
             return Render(input, size, color, clear, space, readback, out rasterImage, out renderTime);
         }
+        if (_target is Linux.LinuxGlTarget gl)
+            gl.MakeCurrent();
         var pool = OperatingSystem.IsMacOS() ? objc_autoreleasePoolPush() : IntPtr.Zero;
         try
         {

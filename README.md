@@ -84,7 +84,8 @@ one its Renderer and Renderer (OffScreen) use): Result is a GPU image, and drawi
 nothing. It stays valid until two frames later (a ring of two textures, so a layer may draw the previous Result:
 feedback). A frame allocates nothing (VL.Skia's own Renderer (OffScreen) makes a new image per frame).
 
-Without a GPU, and on Linux for now, it draws on the CPU (`VL_SKIA_OFFSCREEN_CPU=1` forces that).
+On Linux it draws with OpenGL ES on the GL context the app's windows share (the same ring, RGBA). Without a GPU it
+draws on the CPU (`VL_SKIA_OFFSCREEN_CPU=1` forces that).
 
 ### Readback
 
@@ -113,6 +114,7 @@ Test scene (gradient, 400 circles, text), GPU time per frame:
 |---|---|---|
 | Apple M1 (Metal) | 0.6–0.9 ms | 1.3–1.5 ms |
 | RTX 4070 Ti SUPER (ANGLE, D3D11) | 0.3–0.5 ms | 1.3–1.6 ms (2.2 ms waiting for one frame) |
+| RTX 4070 Ti SUPER (WSL2, Mesa D3D12, GLES) | 0.5–0.6 ms | 1.1–1.6 ms (WSL: not representative) |
 
 Test host `--offscreen [PNG]` checks Result and the readbacks and measures it (on Windows without a window).
 

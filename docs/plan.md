@@ -157,7 +157,9 @@ Next steps, in order:
    GPU through Mesa D3D12; frame timing there is not representative), measurements on real Linux hardware.
    Status 2026-11-27: Renderer (Cross-Platform) works on Linux (WSL2/WSLg, Mesa D3D12 on the RTX): SDL 3.4.20
    (native/sdl3/build.sh, Zig, glibc 2.27), EGL + OpenGL ES 3 shared per app, mouse, keys, text, touch with the cancel
-   rule, 0 bytes per frame, unit tests with SDL's offscreen driver. Open: OffScreen on GL, export test, frame pacing,
+   rule, 0 bytes per frame, unit tests with SDL's offscreen driver. Renderer (OffScreen Cross-Platform) on GL done
+   (LinuxGlTarget: the GlTarget ring, RGBA, PBO readback; WSL headless test host passes, 0 bytes per frame, 1080p
+   0.5–0.6 ms, 4K 1.1–1.6 ms). Open: export test, frame pacing,
    Raspberry Pi 5 (arm64, KMS/DRM).
    Next Mac session: run the two-window test (test host `--twowindows`: shared Metal GRContext, a click only in its own
    window, an off-screen image drawn in the second window, both windows at the display rate, the second keeps it and the

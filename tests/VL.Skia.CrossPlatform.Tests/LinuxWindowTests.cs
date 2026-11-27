@@ -233,3 +233,126 @@ public class LinuxWindowTests
         Assert.True(window.IsOpen);
     }
 }
+
+/// <summary>The off-screen GL ring on Linux, on the app's GL context (SDL's offscreen driver: nothing appears). Linux only.</summary>
+[Collection("SDL")]
+public class LinuxGlTargetTests
+{
+    static readonly object s_app = new();
+
+    static LinuxGlTargetTests()
+    {
+        if (OperatingSystem.IsLinux() && Environment.GetEnvironmentVariable("SDL_VIDEO_DRIVER") == null)
+            Environment.SetEnvironmentVariable("SDL_VIDEO_DRIVER", "offscreen");
+    }
+
+    static SKColor Pixel(SKImage image, int x, int y)
+    {
+        using var copy = image.IsTextureBacked ? image.ToRasterImage(ensurePixelData: true) : null;
+        using var bitmap = SKBitmap.FromImage(copy ?? image);
+        return bitmap.GetPixel(x, y);
+    }
+
+    [Fact]
+    public void DrawsIntoTheRingWithFeedbackAndAllocatesNothing()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        using var target = new LinuxGlTarget(s_app);
+        Assert.StartsWith("OpenGL", target.Description);
+        target.MakeCurrent();
+        var surface = target.Begin(new Int2(64, 32))!;
+        surface.Canvas.Clear(SKColors.Red);
+        surface.Canvas.DrawRect(0, 0, 4, 2, new SKPaint { Color = SKColors.White });
+        var first = target.End()!;
+        Assert.True(first.IsTextureBacked);
+        Assert.Equal(SKColors.Red, Pixel(first, 10, 10));
+        Assert.Equal(SKColors.White, Pixel(first, 1, 1)); // top left is the top left
+
+        var second = target.Begin(new Int2(64, 32))!;
+        second.Canvas.Clear(SKColors.Blue);
+        second.Canvas.DrawImage(first, 32, 0);
+        var image = target.End()!;
+        Assert.Equal(SKColors.Blue, Pixel(image, 10, 10));
+        Assert.Equal(SKColors.Red, Pixel(image, 40, 10));
+        Assert.Same(surface, target.Begin(new Int2(64, 32)));
+        target.End();
+
+        using var paint = new SKPaint { Color = SKColors.Orange };
+        for (int i = 0; i < 4; i++)
+        {
+            target.Begin(new Int2(256, 256))!.Canvas.DrawRect(0, 0, 100, 100, paint);
+            target.End();
+        }
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 100; i++)
+        {
+            target.MakeCurrent();
+            target.Begin(new Int2(256, 256))!.Canvas.DrawRect(0, 0, 100, 100, paint);
+            target.End();
+        }
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
+    public void ReadsBackSyncAndAsync()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        using var target = new LinuxGlTarget(s_app);
+        target.MakeCurrent();
+        var surface = target.Begin(new Int2(40, 20))!;
+        surface.Canvas.Clear(SKColors.Lime);
+        surface.Canvas.DrawRect(0, 0, 4, 2, new SKPaint { Color = SKColors.Red });
+        target.End();
+        var sync = target.ReadSync()!;
+        Assert.False(sync.IsTextureBacked);
+        Assert.Equal(SKColors.Lime, Pixel(sync, 5, 5));
+        Assert.Equal(SKColors.Red, Pixel(sync, 1, 1));
+
+        // Async on a target of its own (until its first copy lands, a target hands out its last sync copy)
+        using var asyncTarget = new LinuxGlTarget(s_app);
+        SKImage? copy = null;
+        var colors = new[] { SKColors.Red, SKColors.Green, SKColors.Blue };
+        for (int frame = 0; frame < 200 && copy == null; frame++)
+        {
+            asyncTarget.MakeCurrent();
+            var s = asyncTarget.Begin(new Int2(40, 20))!;
+            s.Canvas.Clear(colors[frame % 3]);
+            s.Canvas.DrawRect(0, 0, 4, 2, new SKPaint { Color = SKColors.White });
+            asyncTarget.End();
+            copy = asyncTarget.ReadAsync();
+            if (copy == null)
+                Thread.Sleep(2);
+        }
+        Assert.NotNull(copy);
+        Assert.False(copy!.IsTextureBacked);
+        Assert.True(colors.Contains(Pixel(copy, 5, 5)), $"{Pixel(copy, 5, 5)} {Pixel(copy, 1, 1)} {copy.ColorType}");
+        Assert.Equal(SKColors.White, Pixel(copy, 1, 1));
+    }
+
+    [Fact]
+    public void ResultDrawsInAWindowOfTheApp()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        using var target = new LinuxGlTarget(s_app);
+        using var window = new LinuxWindow(s_app, new RectangleF(0, 0, 64, 64), "test");
+        Assert.Same(window.Gpu.GRContext, target.Context);
+        target.MakeCurrent();
+        target.Begin(new Int2(32, 32))!.Canvas.Clear(SKColors.Orange);
+        var image = target.End()!;
+        var surface = window.BeginFrame()!;
+        surface.Canvas.Clear(SKColors.Black);
+        surface.Canvas.DrawImage(image, SKRect.Create(0, 0, 64, 64));
+        surface.Canvas.Flush();
+        var pixel = new byte[4];
+        unsafe
+        {
+            fixed (byte* p = pixel)
+                Assert.True(surface.ReadPixels(new SKImageInfo(1, 1, SKColorType.Rgba8888, SKAlphaType.Premul), (IntPtr)p, 4, 30, 30));
+        }
+        Assert.Equal(new byte[] { 255, 165, 0, 255 }, pixel);
+        window.EndFrame();
+    }
+}
