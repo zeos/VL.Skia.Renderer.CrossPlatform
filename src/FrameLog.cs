@@ -1,24 +1,32 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using VL.Skia.CrossPlatform.Interop;
 using static VL.Skia.CrossPlatform.Interop.ObjC;
 
-namespace VL.Skia.CrossPlatform.Mac;
+namespace VL.Skia.CrossPlatform;
 
 /// <summary>
 /// Per-frame timing of one window, for finding frame drops: set the environment variable VL_SKIA_FRAME_LOG to a file
 /// path and each window writes a CSV there when it closes (path-N.csv for the N-th window). Records the mainloop interval,
 /// the time in Update, in nextDrawable, drawing and presenting, GC counts, and when the display actually showed the
-/// frame (CAMetalDrawable.presentedTime, read a few frames later). Preallocated: no allocations per frame.
+/// frame (macOS: CAMetalDrawable.presentedTime, read a few frames later; Linux has no such time, "drawable" is making the
+/// GL context current and "present" is SDL_GL_SwapWindow, where VSync waits). Preallocated: no allocations per frame.
 /// </summary>
 internal sealed class FrameLog
 {
     [DllImport("/System/Library/Frameworks/QuartzCore.framework/QuartzCore")] public static extern double CACurrentMediaTime();
 
+    static readonly double s_tickSeconds = 1.0 / Stopwatch.Frequency;
+
+    /// <summary>Seconds of a monotonic clock: CACurrentMediaTime on macOS (the clock of the display's times), else
+    /// <see cref="Stopwatch"/>.</summary>
+    public static double Now() => OperatingSystem.IsMacOS() ? CACurrentMediaTime() : Stopwatch.GetTimestamp() * s_tickSeconds;
+
     public struct Record
     {
-        public double Start;          // Update start, s (CACurrentMediaTime)
+        public double Start;          // Update start, s (Now)
         public float Drawable;        // ms waiting in nextDrawable
         public float Render;          // ms drawing the layer and flushing Skia
         public float Present;         // ms for present + commit
@@ -74,7 +82,7 @@ internal sealed class FrameLog
         if (_count >= Capacity)
             return;
         Current = default;
-        Current.Start = CACurrentMediaTime();
+        Current.Start = Now();
         Current.Presented = -1;
         Current.Gc0 = GC.CollectionCount(0);
         Current.Gc1 = GC.CollectionCount(1);
@@ -87,14 +95,14 @@ internal sealed class FrameLog
         if (_count >= Capacity)
             return;
         Current.Paced = paced ? (byte)1 : (byte)0;
-        _drawableStart = CACurrentMediaTime();
+        _drawableStart = Now();
     }
 
     public void EndDrawable(IntPtr drawable)
     {
         if (_count >= Capacity)
             return;
-        var now = CACurrentMediaTime();
+        var now = Now();
         Current.Drawable = Ms(now - _drawableStart);
         _phaseStart = now;
         if (drawable != IntPtr.Zero)
@@ -120,7 +128,7 @@ internal sealed class FrameLog
     {
         if (_count >= Capacity)
             return;
-        var now = CACurrentMediaTime();
+        var now = Now();
         Current.Layer = Ms(now - _phaseStart);
         _flushStart = now;
     }
@@ -129,7 +137,7 @@ internal sealed class FrameLog
     public void EndFlush()
     {
         if (_count < Capacity && _flushStart > 0)
-            Current.Flush = Ms(CACurrentMediaTime() - _flushStart);
+            Current.Flush = Ms(Now() - _flushStart);
         _flushStart = 0;
     }
 
@@ -152,7 +160,7 @@ internal sealed class FrameLog
     {
         if (_count >= Capacity)
             return;
-        var now = CACurrentMediaTime();
+        var now = Now();
         Current.Render = Ms(now - _phaseStart);
         _phaseStart = now;
     }
@@ -161,14 +169,14 @@ internal sealed class FrameLog
     {
         if (_count >= Capacity)
             return;
-        Current.Present = Ms(CACurrentMediaTime() - _phaseStart);
+        Current.Present = Ms(Now() - _phaseStart);
     }
 
     public void EndUpdate()
     {
         if (_count >= Capacity)
             return;
-        Current.Update = Ms(CACurrentMediaTime() - Current.Start);
+        Current.Update = Ms(Now() - Current.Start);
         _count++;
         if (s_seconds > 0 && !_written && _records[_count - 1].Start - _records[0].Start >= s_seconds)
             Write(0);

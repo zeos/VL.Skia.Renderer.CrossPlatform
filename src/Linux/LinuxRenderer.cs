@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using SkiaSharp;
 using Stride.Core.Mathematics;
 using VL.Core;
+using VL.Lib.Animation;
 using VL.Lib.IO;
 using VL.Lib.IO.Notifications;
 using VL.Model;
@@ -11,8 +12,8 @@ namespace VL.Skia.CrossPlatform.Linux;
 /// <summary>
 /// Renderer (Cross-Platform) on Linux: a <see cref="LinuxWindow"/> (SDL 3, EGL, OpenGL ES 3) and its frame: pump the
 /// events, clear, draw the layer in its space, present. Same pins and behaviour as on the Mac (Clear, Color, Space, F11
-/// or Alt+Enter for full screen, notifications into the layer). A frame allocates nothing.
-/// Not yet as on the Mac: frame pacing beyond VSync (timer catch-up, phase lock), Background FPS.
+/// or Alt+Enter for full screen, notifications into the layer, Background FPS, timer catch-up). A frame allocates nothing.
+/// Not yet as on the Mac: the phase lock to the display's vsyncs (EGL gives no presentation times).
 /// </summary>
 internal sealed class LinuxRenderer : IDisposable
 {
@@ -27,6 +28,7 @@ internal sealed class LinuxRenderer : IDisposable
     CallerInfo? _lastCallerInfo;
     bool _enableKeyboardShortcuts = true, _wasOpen = true, _wasFullScreen;
     RendererInfo _info = RendererInfo.None;
+    readonly RendererPacing _pacing;
 
     public LinuxRenderer(AppHost appHost, ILogger logger, RectangleF bounds)
     {
@@ -34,6 +36,7 @@ internal sealed class LinuxRenderer : IDisposable
         _logger = logger;
         _window = new LinuxWindow(appHost, bounds, "Skia");
         _subscription = _window.Notifications.Subscribe(OnNotification);
+        _pacing = new RendererPacing(appHost.Services.GetService(typeof(IFrameClock)) as IFrameClock, logger);
     }
 
     public LinuxWindow Window => _window;
@@ -44,7 +47,22 @@ internal sealed class LinuxRenderer : IDisposable
     public RectangleF ClientBounds => _window.IsOpen ? _window.ClientBounds : default;
 
     public void Update(ILayer? input, string title, Color4 color, bool clear, CommonSpace space, bool showCursor, bool vSync,
-        bool enableKeyboardShortcuts, bool enabled, out bool isOpen, out float renderTime)
+        bool enableKeyboardShortcuts, bool enabled, float backgroundFps, out bool isOpen, out float renderTime)
+    {
+        var log = _window.Log;
+        log?.BeginUpdate();
+        try
+        {
+            Frame(input, title, color, clear, space, showCursor, vSync, enableKeyboardShortcuts, enabled, backgroundFps, out isOpen, out renderTime);
+        }
+        finally
+        {
+            log?.EndUpdate();
+        }
+    }
+
+    void Frame(ILayer? input, string title, Color4 color, bool clear, CommonSpace space, bool showCursor, bool vSync,
+        bool enableKeyboardShortcuts, bool enabled, float backgroundFps, out bool isOpen, out float renderTime)
     {
         renderTime = 0;
         LinuxApplication.Pump();
@@ -61,6 +79,8 @@ internal sealed class LinuxRenderer : IDisposable
         {
             _wasOpen = isOpen;
             _logger.LogInformation(isOpen ? "Window \"{Title}\" shown again" : "Window \"{Title}\" closed", _window.Title);
+            if (!isOpen)
+                _pacing.Release(); // the patch's own rate again
         }
         if (!isOpen)
             return;
@@ -70,6 +90,8 @@ internal sealed class LinuxRenderer : IDisposable
             _wasFullScreen = _window.FullScreen;
             _logger.LogInformation("Full screen {State}", _wasFullScreen ? "on" : "off");
         }
+        // Background FPS while no window of the app is in the foreground; timer catch-up with VSync
+        _pacing.Update(LinuxApplication.IsActive && _window.IsVisible, backgroundFps, vSync, _window.CanDraw, _info.RefreshRate);
         if (!enabled)
         {
             _stopwatch.Reset();
@@ -93,6 +115,7 @@ internal sealed class LinuxRenderer : IDisposable
                 canvas.SetMatrix(entry.Spaced.Transformation);
                 input.Render(entry.Spaced);
             }
+            _window.Log?.EndLayer();
         }
         catch (Exception e)
         {
@@ -162,6 +185,7 @@ internal sealed class LinuxRenderer : IDisposable
 
     public void Dispose()
     {
+        _pacing.Release();
         _subscription.Dispose();
         _window.Dispose();
     }

@@ -190,7 +190,7 @@ public sealed class RendererNode : IDisposable
         }
         if (_linux != null)
         {
-            _linux.Update(input, title, color, clear, space, showCursor, vSync, enableKeyboardShortcuts, enabled, out isOpen, out renderTime);
+            _linux.Update(input, title, color, clear, space, showCursor, vSync, enableKeyboardShortcuts, enabled, backgroundFps, out isOpen, out renderTime);
             UpdateKeepAlive(isOpen);
             return;
         }

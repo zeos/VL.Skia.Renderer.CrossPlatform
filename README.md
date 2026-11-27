@@ -71,8 +71,9 @@ Behaviour, as on Windows:
   the app. Info shows the GL renderer, so a software fallback (llvmpipe) is visible at once. Mouse, wheel, keys
   (letters and digits by layout, others by position), text and touch; every touch contact gets its TouchUp, also when
   the system cancels it, the window loses focus, hides or goes away. 0 bytes allocated per frame. libSDL3.so for
-  linux-x64 and linux-arm64 ships in runtimes/ (`native/sdl3/build.sh`, glibc 2.27 and newer). Not yet as on the Mac:
-  frame pacing beyond VSync (timer catch-up, phase lock) and Background FPS. In WSL2 set `GALLIUM_DRIVER=d3d12` for the
+  linux-x64 and linux-arm64 ships in runtimes/ (`native/sdl3/build.sh`, glibc 2.27 and newer). Background FPS (the app
+  is in the background when none of its windows has the focus, or the window is minimized or covered) and the timer
+  catch-up as on the Mac; not yet the phase lock (EGL gives no presentation times). In WSL2 set `GALLIUM_DRIVER=d3d12` for the
   GPU (otherwise llvmpipe); frame timing in WSLg is not representative.
 
 ## Renderer (OffScreen Cross-Platform)
@@ -168,7 +169,9 @@ Set `VL_SKIA_DEBUG_EVENTS=1` to log every AppKit event the pump sees (stderr).
 
 Frame timing: `VL_SKIA_FRAME_LOG=/path/frames.csv` writes per-frame timing of each window (mainloop interval, time in
 Update, waiting for a drawable, drawing, presenting, when the display showed the frame, GC counts) when the window
-closes, or after `VL_SKIA_FRAME_LOG_SECONDS` seconds. Works in exports too. For comparisons: `VL_SKIA_CATCHUP=0` (no
+closes, or after `VL_SKIA_FRAME_LOG_SECONDS` seconds. Works in exports too. On Linux "drawable" is making the GL
+context current, "present" is SDL_GL_SwapWindow (where VSync waits) and there are no display times.
+`python tools/frames.py frames.csv` summarizes a log. For comparisons: `VL_SKIA_CATCHUP=0` (no
 timer catch-up), `VL_SKIA_PHASE=off` or a phase in ms after the vsync, `VL_SKIA_MAX_PENDING=N` (frames waiting for the
 display before one is skipped, default 2).
 

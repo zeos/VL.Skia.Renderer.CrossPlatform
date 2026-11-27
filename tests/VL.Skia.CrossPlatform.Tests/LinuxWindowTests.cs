@@ -232,6 +232,35 @@ public class LinuxWindowTests
         window.Show();
         Assert.True(window.IsOpen);
     }
+
+    [Fact]
+    public void ForegroundFollowsFocusOcclusionAndMinimize()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        using var window = new LinuxWindow(s_app, new RectangleF(0, 0, 100, 100), "test");
+        var id = window.Id;
+        void Send(uint type)
+        {
+            Push(type, e => Set(e, Sdl.WindowId, id));
+            LinuxApplication.Pump();
+        }
+        Send(Sdl.EVENT_WINDOW_FOCUS_GAINED);
+        Assert.True(LinuxApplication.IsActive);
+        Assert.True(window.IsVisible);
+        Send(Sdl.EVENT_WINDOW_OCCLUDED);
+        Assert.False(window.IsVisible); // covered: Background FPS applies
+        Assert.True(window.CanDraw);
+        Send(Sdl.EVENT_WINDOW_EXPOSED);
+        Assert.True(window.IsVisible);
+        Send(Sdl.EVENT_WINDOW_MINIMIZED);
+        Assert.False(window.IsVisible);
+        Assert.False(window.CanDraw);
+        Send(Sdl.EVENT_WINDOW_RESTORED);
+        Send(Sdl.EVENT_WINDOW_FOCUS_LOST);
+        Assert.False(LinuxApplication.IsActive); // the app in the background, though the window is visible
+        Assert.True(window.IsVisible);
+    }
 }
 
 /// <summary>The off-screen GL ring on Linux, on the app's GL context (SDL's offscreen driver: nothing appears). Linux only.</summary>

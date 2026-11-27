@@ -49,6 +49,18 @@ internal static unsafe class LinuxApplication
         s_order.Remove(window);
     }
 
+    /// <summary>Whether the app is active: one of its windows has the keyboard focus.</summary>
+    public static bool IsActive
+    {
+        get
+        {
+            foreach (var w in s_order)
+                if (w.IsFocused)
+                    return true;
+            return false;
+        }
+    }
+
     /// <summary>
     /// Whether this window's swap waits for the display (VSync). Only one window does: the oldest one that is drawn.
     /// With every window waiting, two windows would wait two vblanks per frame (30 fps on 60 Hz); the others swap

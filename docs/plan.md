@@ -160,8 +160,15 @@ Next steps, in order:
    rule, 0 bytes per frame, unit tests with SDL's offscreen driver. Renderer (OffScreen Cross-Platform) on GL done
    (LinuxGlTarget: the GlTarget ring, RGBA, PBO readback; WSL headless test host passes, 0 bytes per frame, 1080p
    0.5–0.6 ms, 4K 1.1–1.6 ms). Console export of HowTo_Skia3D for linux-x64 (vvvvc 0399, net10.0, the WinForms
-   stand-in, libSkiaSharp.so and libSDL3.so next to the app) runs in WSLg on D3D12 (RTX), 2026-11-27. Open: frame pacing,
-   Raspberry Pi 5 (arm64, KMS/DRM).
+   stand-in, libSkiaSharp.so and libSDL3.so next to the app) runs in WSLg on D3D12 (RTX), 2026-11-27.
+   Frame pacing on Linux (2026-11-27): Background FPS (app active = one of its windows has the focus; minimized or
+   occluded windows count as background) and the timer catch-up through the shared RendererPacing; VL_SKIA_FRAME_LOG
+   works on Linux (FrameLog is common now). HowTo_Skia3D export in WSLg, 28 s each, NOT representative (WSLg composites
+   through its own compositor and RDP): with catch-up 59.87 fps (display 59.9 Hz), 4 intervals > 20 ms; without
+   59.69 fps, 7 intervals > 20 ms; layer + flush 0.1 ms. SDL_GL_SwapWindow blocks for up to 18 ms in bursts (the timer
+   and the vsync drift against each other), the mainloop waits there. One gen2 GC at 8.8 s in both runs, none per frame.
+   Open: a phase lock without presentation times (estimate the vsync from swaps that blocked), or skip instead of a
+   blocking swap when timer-paced; measure on real hardware (Raspberry Pi 5, arm64, KMS/DRM).
    Two-window test on the Mac passed 2026-11-27 (M1, macOS 26.6.1, 76d068f; test host `--twowindows`): one Metal
    GRContext for both windows, a click on the second window reaches only its layer, the off-screen image drawn in the
    second window, both windows 180 of 180 frames at 60 Hz, after the first closes the second keeps 180 of 180 and the

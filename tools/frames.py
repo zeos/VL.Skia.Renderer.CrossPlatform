@@ -20,8 +20,9 @@ for path in sys.argv[1:]:
     print('  shown twice (a vsync late):', [f for f, x in pi if 20 < x < 40], ' gaps >40 ms:', [(f, x) for f, x in pi if x >= 40])
     print('  skipped:', sum(r['paced'] == '2' for r in rows), ' drawable waits >1 ms:', sum(num(r, 'drawable') > 1 for r in rows[1:]))
     lat = [num(r, 'latency') for r in steady if num(r, 'latency') is not None]
-    print(f'  latency mean {st.mean(lat):.1f} p99 {sorted(lat)[int(.99*len(lat))]:.1f} max {max(lat):.1f} ms')
-    for k in ('update', 'render'):
+    if lat:  # Linux has no presentation times
+        print(f'  latency mean {st.mean(lat):.1f} p99 {sorted(lat)[int(.99*len(lat))]:.1f} max {max(lat):.1f} ms')
+    for k in ('update', 'render', 'present'):
         v = [num(r, k) for r in steady]
         print(f'  {k} mean {st.mean(v):.2f} p99 {sorted(v)[int(.99*len(v))]:.2f} max {max(v):.2f} ms')
     print('  GC gen0/1/2 during run:', [int(rows[-1][g]) - int(rows[0][g]) for g in ('gc0', 'gc1', 'gc2')])

@@ -26,7 +26,7 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
     Int2 _pixels;
     Vector2 _size;
     string _title = "";
-    bool _open = true, _fullScreen, _focused, _showCursor = true, _cursorHidden, _disposed, _minimized;
+    bool _open = true, _fullScreen, _focused, _showCursor = true, _cursorHidden, _disposed, _minimized, _occluded;
     int _swapInterval = int.MinValue;
 
     public LinuxWindow(object app, RectangleF bounds, string title)
@@ -56,6 +56,9 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
     }
 
     public uint Id { get; }
+
+    /// <summary>Per-frame timing (VL_SKIA_FRAME_LOG), null when off.</summary>
+    internal FrameLog? Log { get; } = FrameLog.CreateIfEnabled();
 
     public LinuxGpu Gpu => _gpu.Gpu;
 
@@ -102,6 +105,9 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
 
     /// <summary>Whether drawing makes sense: open and not minimized.</summary>
     public bool CanDraw => IsOpen && !_minimized;
+
+    /// <summary>Whether the window can be seen: drawn and not covered by other windows (as far as the compositor says).</summary>
+    public bool IsVisible => CanDraw && !_occluded;
 
     public override bool FullScreen
     {
@@ -153,6 +159,7 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
         _open = false;
         Sdl.SDL_HideWindow(_window);
         Focus(false);
+        Log?.Write(RefreshRate);
     }
 
     void Focus(bool focused)
@@ -197,6 +204,10 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
             case Sdl.EVENT_WINDOW_SHOWN:
             case Sdl.EVENT_WINDOW_EXPOSED:
                 _minimized = false;
+                _occluded = false;
+                break;
+            case Sdl.EVENT_WINDOW_OCCLUDED:
+                _occluded = true;
                 break;
             case Sdl.EVENT_WINDOW_ENTER_FULLSCREEN:
                 _fullScreen = true;
@@ -309,6 +320,7 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
         if (!CanDraw)
             return null;
         var gpu = Gpu;
+        Log?.BeginDrawable(false);
         gpu.MakeCurrent(_window);
         var interval = VSync && LinuxApplication.IsVSyncWindow(this) ? 1 : 0;
         if (interval != _swapInterval)
@@ -324,6 +336,8 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
             _target = new GRBackendRenderTarget(_pixels.X, _pixels.Y, 0, 8, new GRGlFramebufferInfo(0, 0x8051 /* GL_RGB8 */));
             _surface = SKSurface.Create(gpu.GRContext, _target, GRSurfaceOrigin.BottomLeft, SKColorType.Rgb888x);
         }
+        Log?.EndDrawable(IntPtr.Zero);
+        Log?.SetSize(_pixels.X, _pixels.Y, false);
         return _surface;
     }
 
@@ -332,7 +346,10 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
     {
         _surface?.Flush();
         Gpu.GRContext.Submit();
+        Log?.EndFlush();
+        Log?.BeginPresent();
         Sdl.SDL_GL_SwapWindow(_window);
+        Log?.EndPresent();
     }
 
     public override void Dispose()
@@ -340,6 +357,7 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
         if (_disposed)
             return;
         Focus(false);
+        Log?.Write(RefreshRate);
         _disposed = true;
         _input.Dispose();
         LinuxApplication.Unregister(this);
