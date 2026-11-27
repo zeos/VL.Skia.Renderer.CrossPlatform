@@ -142,12 +142,13 @@ internal static unsafe class WindowsApplication
 
     /// <summary>
     /// Whether this window's swap waits for the display (VSync). Only one window does: the oldest one that is drawn
-    /// (with every window waiting, two windows would wait two vblanks per frame); the others present right away.
+    /// with VSync on (with every window waiting, two windows would wait two vblanks per frame); the others present
+    /// right away.
     /// </summary>
     public static bool IsVSyncWindow(Win32Window window)
     {
         foreach (var w in s_order)
-            if (w.CanDraw)
+            if (w.CanDraw && w.VSync)
                 return ReferenceEquals(w, window);
         return false;
     }

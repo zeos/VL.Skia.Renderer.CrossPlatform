@@ -297,6 +297,20 @@ public unsafe class Win32WindowTests
     }
 
     [Fact]
+    public void TheVSyncWindowIsTheOldestDrawnOneWithVSyncOn()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        using var gpu = new Gpu();
+        using var first = new Win32Window(() => gpu.Context, null, new RectangleF(100, 100, 64, 64), "first", show: false);
+        using var second = new Win32Window(() => gpu.Context, null, new RectangleF(200, 100, 64, 64), "second", show: false);
+        Assert.True(WindowsApplication.IsVSyncWindow(first));
+        first.VSync = false;
+        Assert.False(WindowsApplication.IsVSyncWindow(first));
+        Assert.True(WindowsApplication.IsVSyncWindow(second));
+    }
+
+    [Fact]
     public void ClosingHides()
     {
         if (!OperatingSystem.IsWindows())

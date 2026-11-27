@@ -12,7 +12,8 @@ namespace VL.Skia.CrossPlatform;
 /// </summary>
 internal sealed class TimerCatchUp
 {
-    /// <summary>The instance of the process (one vvvv app per exported process); the first renderer of a frame drives it.</summary>
+    /// <summary>The instance of the process (one vvvv app per exported process). The first renderer of a frame drives it,
+    /// with what the other renderers reported the frame before (so the order of the renderers does not matter).</summary>
     public static readonly TimerCatchUp Shared = new();
 
     const double PhaseGain = 0.1, MaxPhaseStep = 0.03;
@@ -20,6 +21,9 @@ internal sealed class TimerCatchUp
     double _frame = double.NaN;
     double _target, _base, _written = double.NaN;
     bool _hasTarget;
+    // What the renderers after the first one reported this frame (used by the first call of the next frame)
+    bool _othersActive, _othersActiveBefore;
+    double _othersPhase = double.NaN, _othersPhaseBefore = double.NaN;
 
     /// <summary>The rate the patch asked for (seconds per frame).</summary>
     public double Base => _base;
@@ -43,14 +47,16 @@ internal sealed class TimerCatchUp
         return n > 0.5 && Math.Abs(n - Math.Round(n)) < 0.02;
     }
 
-    /// <summary>Restores the patch's value when the clock still holds one written here; NaN when nothing to do.</summary>
-    public double Release()
+    /// <summary>Restores the patch's value when the clock (<paramref name="current"/>: its DesiredTimeDifference now)
+    /// still holds one written here; NaN when nothing to do (also when the patch set a rate of its own meanwhile).</summary>
+    public double Release(double current)
     {
         if (double.IsNaN(_written))
             return double.NaN;
+        var ours = current.Equals(_written);
         _written = double.NaN;
         _hasTarget = false;
-        return _base;
+        return ours ? _base : double.NaN;
     }
 
     /// <summary>Whether the clock holds an interval written here, not the patch's own value.</summary>
@@ -65,8 +71,19 @@ internal sealed class TimerCatchUp
     public double Update(double frame, double tickStart, double current, bool active, double phaseError = double.NaN)
     {
         if (frame.Equals(_frame))
+        {
+            // Not the first renderer of this frame: its report counts from the next frame on
+            _othersActive |= active;
+            if (active && !double.IsNaN(phaseError) && double.IsNaN(_othersPhase))
+                _othersPhase = phaseError;
             return double.NaN;
+        }
         _frame = frame;
+        (_othersActiveBefore, _othersPhaseBefore) = (_othersActive, _othersPhase);
+        (_othersActive, _othersPhase) = (false, double.NaN);
+        if (!(active && !double.IsNaN(phaseError)) && _othersActiveBefore)
+            phaseError = _othersPhaseBefore; // the phase of a window that waits for the display
+        active |= _othersActiveBefore;
         if (!current.Equals(_written))
         {
             // First frame, or the patch (MainLoop) set a rate: that is the base from now on

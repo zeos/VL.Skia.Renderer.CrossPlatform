@@ -149,9 +149,35 @@ public class InputTranslatorTests : IDisposable
         _input.FlagsChanged(0x38, KeyMapping.FlagShift | KeyMapping.DeviceLeftShift);
         _input.FlagsChanged(0x3C, KeyMapping.FlagShift | KeyMapping.DeviceLeftShift | KeyMapping.DeviceRightShift);
         _input.FlagsChanged(0x38, KeyMapping.FlagShift | KeyMapping.DeviceRightShift); // left released, right held
-        Assert.Equal(2, _got.OfType<KeyDownNotification>().Count());
-        Assert.Single(_got.OfType<KeyUpNotification>());
+        Assert.Single(_got.OfType<KeyDownNotification>()); // one VL key: down with the first, up with the last
+        Assert.Empty(_got.OfType<KeyUpNotification>());
         Assert.Equal(Keys.Shift, _input.Modifiers);
+        _input.FlagsChanged(0x3C, 0);
+        Assert.Equal(Keys.ShiftKey, Single<KeyUpNotification>().KeyCode);
+    }
+
+    [Fact]
+    public void ControlAndCommandHeldTogetherAreOneControlKey()
+    {
+        _input.FlagsChanged(0x3B, KeyMapping.FlagControl | KeyMapping.DeviceLeftControl);
+        _input.FlagsChanged(0x37, KeyMapping.FlagControl | KeyMapping.DeviceLeftControl | KeyMapping.FlagCommand | KeyMapping.DeviceLeftCommand);
+        _input.FlagsChanged(0x37, KeyMapping.FlagControl | KeyMapping.DeviceLeftControl); // Command up, Control held
+        Assert.Equal(Keys.ControlKey, Single<KeyDownNotification>().KeyCode);
+        Assert.Empty(_got.OfType<KeyUpNotification>());
+        Assert.Equal(Keys.Control, _input.Modifiers);
+        _input.FlagsChanged(0x3B, 0);
+        Assert.Equal(Keys.ControlKey, Single<KeyUpNotification>().KeyCode);
+    }
+
+    [Fact]
+    public void DisposeReleasesWhatIsHeldAlsoWithoutFocus()
+    {
+        _input.MouseDown(new Vector2(5, 5), MouseButtons.Left); // first-mouse drag: the window never got the focus
+        _input.KeyDown(Keys.A);
+        _input.TouchDown(1, new Vector2(5, 5));
+        _input.Dispose();
+        Assert.Single(_got.OfType<MouseUpNotification>());
+        Assert.Single(_got.OfType<KeyUpNotification>());
     }
 
     [Fact]

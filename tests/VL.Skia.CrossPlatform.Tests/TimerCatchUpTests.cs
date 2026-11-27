@@ -24,6 +24,29 @@ public class TimerCatchUpTests
     }
 
     [Fact]
+    public void ReleaseRestoresThePatchRateOnlyWhileTheClockHoldsOurs()
+    {
+        var c = new TimerCatchUp();
+        var ours = c.Update(0, 0, P, active: true);
+        Assert.False(double.IsNaN(ours));
+        Assert.Equal(P, c.Release(ours)); // the clock still holds what we wrote: the patch's rate comes back
+
+        ours = c.Update(1, P, P, active: true);
+        Assert.True(double.IsNaN(c.Release(1.0 / 30))); // the patch set 30 fps meanwhile (live reload): keep it
+    }
+
+    [Fact]
+    public void AnotherRendererThatWaitsForTheDisplayKeepsTheCatchUpOn()
+    {
+        var c = new TimerCatchUp();
+        // Frame 0: the first renderer has VSync off, the second one waits for the display
+        Assert.True(double.IsNaN(c.Update(0, 0, P, active: false)));
+        Assert.True(double.IsNaN(c.Update(0, 0, P, active: true)));
+        // Frame 1: the first one still has VSync off, but the catch-up runs for the second
+        Assert.False(double.IsNaN(c.Update(1, P, P, active: false)));
+    }
+
+    [Fact]
     public void OnTimeTicksKeepTheInterval()
     {
         var s = Run(new TimerCatchUp(), 100, _ => 0);

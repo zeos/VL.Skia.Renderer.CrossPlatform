@@ -44,6 +44,7 @@ Behaviour:
   Skia3D and ImGui work as usual. Keys are VL Keys. On macOS Command counts as Control, so Ctrl shortcuts of Windows
   patches work with Cmd. Trackpad scrolling is precise; trackpad pinch and rotate arrive as gesture notifications.
 - Every touch contact gets its TouchUp, also when the system cancels it or the window loses focus, hides or closes.
+  As with VL.Skia's Renderer, the first finger also moves and clicks the mouse (Windows, Linux).
 - Closing the window hides it and Is Open goes false; the patch decides what happens. An exported app stays alive while
   a window is open and ends when the last one closes.
 - HiDPI: the window draws at full resolution and the layer gets the screen's scale; moving to another screen is

@@ -68,6 +68,17 @@ internal static class KeyMapping
         return key != Keys.None;
     }
 
+    /// <summary>The device bits of all physical keys behind a generic VL modifier key.</summary>
+    public static ulong GroupMask(Keys key) => key switch
+    {
+        Keys.ShiftKey => DeviceLeftShift | DeviceRightShift,
+        Keys.ControlKey => DeviceLeftControl | DeviceRightControl | (CommandIsControl ? DeviceLeftCommand | DeviceRightCommand : 0),
+        Keys.Menu => DeviceLeftOption | DeviceRightOption,
+        Keys.LWin => DeviceLeftCommand,
+        Keys.RWin => DeviceRightCommand,
+        _ => 0,
+    };
+
     /// <summary>
     /// The VL key of a key event. Letters and digits follow the keyboard layout (as Windows virtual keys do): they come
     /// from the character the key types without modifiers. Everything else by position.

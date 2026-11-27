@@ -62,14 +62,15 @@ internal static unsafe class LinuxApplication
     }
 
     /// <summary>
-    /// Whether this window's swap waits for the display (VSync). Only one window does: the oldest one that is drawn.
+    /// Whether this window's swap waits for the display (VSync). Only one window does: the oldest one that is drawn
+    /// with VSync on.
     /// With every window waiting, two windows would wait two vblanks per frame (30 fps on 60 Hz); the others swap
     /// right away and show their frame at the next vblank of their own (tearing is up to the compositor).
     /// </summary>
     public static bool IsVSyncWindow(LinuxWindow window)
     {
         foreach (var w in s_order)
-            if (w.CanDraw)
+            if (w.CanDraw && w.VSync)
                 return ReferenceEquals(w, window);
         return false;
     }

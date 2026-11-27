@@ -82,7 +82,7 @@ internal sealed class RendererPacing
     /// <summary>The window is closed or goes away: the patch's own rate again (nothing to do when it already has it).</summary>
     public void Release()
     {
-        if (_clock is FrameClock clock && TimerCatchUp.Shared.Release() is var rate && !double.IsNaN(rate))
+        if (_clock is FrameClock clock && TimerCatchUp.Shared.Release(clock.DesiredTimeDifference) is var rate && !double.IsNaN(rate))
             clock.DesiredTimeDifference = rate;
     }
 }

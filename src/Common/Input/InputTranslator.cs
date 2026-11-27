@@ -174,6 +174,14 @@ internal sealed class InputTranslator : IDisposable
         var wasDown = (before & mask) != 0;
         if (isDown == wasDown)
             isDown = !IsModifierDown(key); // no device bits (synthetic events): toggle by our own state
+        else
+        {
+            // Two physical keys behind one VL key (left and right Shift; Control and Command when Command counts as
+            // Control): down with the first, up with the last
+            isDown = (flags & KeyMapping.GroupMask(key)) != 0;
+            if (isDown == IsModifierDown(key))
+                return;
+        }
         if (isDown)
         {
             MarkModifier(key, true);
@@ -218,9 +226,18 @@ internal sealed class InputTranslator : IDisposable
             LoseFocus();
     }
 
-    /// <summary>Releases what is held when the window loses focus (also when it closes): buttons, keys, gestures.</summary>
+    /// <summary>Releases what is held when the window loses focus (also when it closes): buttons, keys, gestures,
+    /// touches; then one LostFocus.</summary>
     void LoseFocus()
     {
+        ReleaseHeld();
+        _other.OnNext(new LostFocusNotification(_sender, Modifiers));
+    }
+
+    /// <summary>MouseUp, KeyUp, GestureEnd and TouchUp for everything still down, whether the window has focus or not.</summary>
+    void ReleaseHeld()
+    {
+        _inside = false; // the mouse-ups below are outside: no LostFocus of their own
         foreach (var b in s_buttons)
             if ((_pressed & b) != 0)
                 MouseUp(new Vector2(-1, -1), b);
@@ -238,7 +255,6 @@ internal sealed class InputTranslator : IDisposable
                 KeyUp((Keys)k);
         EndGestures(new Vector2(-1, -1));
         CancelTouches();
-        _other.OnNext(new LostFocusNotification(_sender, Modifiers));
     }
 
     static readonly MouseButtons[] s_buttons = [MouseButtons.Left, MouseButtons.Right, MouseButtons.Middle, MouseButtons.XButton1, MouseButtons.XButton2];
@@ -466,11 +482,17 @@ internal sealed class InputTranslator : IDisposable
         _ => MouseButtons.None,
     };
 
+    bool _disposed;
+
     public void Dispose()
     {
+        if (_disposed)
+            return;
+        _disposed = true;
         if (_focused)
             Focus(false); // held buttons, keys and gestures are released before the devices complete
-        CancelTouches();
+        else
+            ReleaseHeld(); // also without focus (a first-mouse drag, a late focus event)
         _mouse.OnCompleted();
         _keys.OnCompleted();
         _other.OnCompleted();
