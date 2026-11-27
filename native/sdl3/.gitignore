@@ -1,0 +1,4 @@
+.sysroot/
+.debs/
+.src/
+.build/

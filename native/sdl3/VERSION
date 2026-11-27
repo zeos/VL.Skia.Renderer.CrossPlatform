@@ -1,0 +1,3 @@
+SDL_REPO=https://github.com/libsdl-org/SDL.git
+SDL_TAG=release-3.4.20
+SDL_COMMIT=f00dc919ca35b9756316e86c4777392de442f9b2

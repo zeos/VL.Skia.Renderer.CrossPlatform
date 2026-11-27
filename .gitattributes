@@ -1,0 +1,4 @@
+*.sh text eol=lf
+native/**/VERSION text eol=lf
+*.so binary
+*.dylib binary
