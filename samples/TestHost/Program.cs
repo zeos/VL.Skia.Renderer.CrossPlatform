@@ -9,6 +9,7 @@ using VL.Skia.CrossPlatform.Mac;
 
 // Same as Program.Main of a vvvv console export, with a C# "patch" that uses Renderer (Cross-Platform).
 // Options:
+//   --maxfps N          MainLoop's Max FPS (0: as fast as possible); default 60
 //   --seconds N         close the window after N seconds (the app should then end by itself)
 //   --screenshot PATH   capture the window to PATH after 2 seconds (screencapture -l)
 //   --selftest          post synthetic AppKit input events and check the notifications the layer gets
@@ -29,16 +30,17 @@ using (var host = new ConsoleAppHost(c => new Patch(c, options), s => { ((Patch)
 Out.Log($"host ended: exit code {Patch.ExitCode}");
 return Patch.ExitCode;
 
-sealed record Options(double Seconds, string? Screenshot, bool SelfTest, bool Lifecycle, bool Empty, CommonSpace Space, RectangleF Bounds)
+sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool SelfTest, bool Lifecycle, bool Empty, CommonSpace Space, RectangleF Bounds)
 {
     public static Options Parse(string[] args)
     {
-        double seconds = 0; string? shot = null; bool self = false, life = false, empty = false;
+        double maxFps = 60, seconds = 0; string? shot = null; bool self = false, life = false, empty = false;
         var space = CommonSpace.Normalized; var bounds = default(RectangleF);
         for (int i = 0; i < args.Length; i++)
         {
             switch (args[i])
             {
+                case "--maxfps": maxFps = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--seconds": seconds = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--screenshot": shot = args[++i]; break;
                 case "--selftest": self = true; break;
@@ -51,7 +53,7 @@ sealed record Options(double Seconds, string? Screenshot, bool SelfTest, bool Li
                     break;
             }
         }
-        return new(seconds, shot, self, life, empty, space, bounds);
+        return new(maxFps, seconds, shot, self, life, empty, space, bounds);
     }
 }
 
@@ -65,6 +67,7 @@ sealed class Patch : IDisposable
     readonly SelfTest? _selfTest;
     readonly LifecycleTest? _lifecycle;
     readonly Stopwatch _clock = Stopwatch.StartNew();
+    Stopwatch _sinceCreate = new();
     double _lastFps;
     int _frames, _framesSinceFps;
     bool _shotTaken, _closed;
@@ -73,7 +76,12 @@ sealed class Patch : IDisposable
     public Patch(NodeContext context, Options options)
     {
         _options = options;
+        // What MainLoop's Max FPS does: 0 means as fast as possible
+        if (context.AppHost.Services.GetService(typeof(VL.Lib.Animation.IFrameClock)) is VL.Lib.Animation.FrameClock clock)
+            clock.DesiredTimeDifference = options.MaxFps > 0 ? 1 / options.MaxFps : 0;
+        _sinceCreate = Stopwatch.StartNew();
         _renderer = new RendererNode(context, options.Bounds);
+        Out.Log($"renderer created in {_sinceCreate.Elapsed.TotalMilliseconds:F0} ms");
         var window = (MacWindow)_renderer.Window!;
         _layer = new TestLayer(window.DeviceName) { Empty = options.Empty };
         if (options.SelfTest)
@@ -88,11 +96,13 @@ sealed class Patch : IDisposable
     {
         var before = GC.GetAllocatedBytesForCurrentThread();
         _renderer.Update(_layer, "Renderer (Cross-Platform) test", new Color4(0.08f, 0.09f, 0.12f, 1), true, _options.Space,
-            true, true, true, true, out var isOpen, out var renderTime);
+            true, true, true, true, -1f, true, out var isOpen, out var renderTime);
         if (_frames >= 120)
             _allocInRenderer += GC.GetAllocatedBytesForCurrentThread() - before;
         _frames++;
         _framesSinceFps++;
+        if (_frames <= 5)
+            Out.Log($"frame {_frames}: render {renderTime:F0} µs, {(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds:F0} ms since process start, {_sinceCreate.Elapsed.TotalMilliseconds:F0} ms since the renderer was created");
         var t = _clock.Elapsed.TotalSeconds;
 
         if (_frames == 600 && _options.Empty)

@@ -36,6 +36,7 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
     readonly IObservable<INotification> _notifications;
     readonly IntPtr _window, _view, _layer;
     readonly SurfaceCache _surfaces = new();
+    readonly PresentQueue _presented = new();
     string _title = "";
     bool _eventFromScreen;
     bool _open = true, _focused, _vsync = true, _showCursor = true, _cursorHidden, _disposed;
@@ -120,6 +121,19 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
     }
     public long WindowNumber => L(_window, Sel.WindowNumber);
     public MetalContext Gpu => _gpu.Context;
+
+    /// <summary>A recent vsync (when the display showed one of this window's frames), CACurrentMediaTime; 0 unknown.</summary>
+    public double LastVsync
+    {
+        get
+        {
+            _presented.Pending();
+            return _presented.LastShown;
+        }
+    }
+
+    /// <summary>Per-frame timing (VL_SKIA_FRAME_LOG), null when off.</summary>
+    internal FrameLog? Log { get; } = FrameLog.CreateIfEnabled();
     public string DeviceName => _gpu.Context.DeviceName;
 
     public override string Title
@@ -289,12 +303,22 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
     /// display (it waits only when three frames are already queued, as a swap chain does). Call inside an autorelease
     /// pool and finish with <see cref="EndFrame"/> in the same pool.
     /// </summary>
-    public SKSurface? BeginFrame(out IntPtr drawable)
+    public SKSurface? BeginFrame(out IntPtr drawable, bool timerPaced = false)
     {
         drawable = IntPtr.Zero;
         if (_disposed || !CanDraw)
             return null;
+        // Paced by the mainloop's timer: never wait for a drawable. When two frames are still waiting for the display,
+        // this one is skipped (the display has enough to show); waiting would make this frame late and the timer and the
+        // display beat against each other. Faster loops (Max FPS 0) wait for a drawable: that paces them to the display.
+        if (timerPaced && _vsync && _presented.Pending() >= PresentQueue.MaxPending)
+        {
+            Log?.Skip();
+            return null;
+        }
+        Log?.BeginDrawable(timerPaced);
         drawable = P(_layer, Sel.NextDrawable);
+        Log?.EndDrawable(drawable);
         if (drawable == IntPtr.Zero)
             return null;
         var texture = P(drawable, Sel.Texture);
@@ -307,9 +331,12 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
         var gr = _gpu.Context.GRContext;
         surface.Flush();
         gr.Submit();
+        Log?.BeginPresent();
         var commandBuffer = P(_gpu.Context.Queue, Sel.CommandBuffer);
         V(commandBuffer, Sel.PresentDrawable, drawable);
         V(commandBuffer, Sel.Commit);
+        _presented.Add(drawable);
+        Log?.EndPresent();
     }
 
     /// <summary>An AppKit event for this window, before AppKit handles it.</summary>
@@ -426,8 +453,10 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
             if (_cursorHidden)
                 V(Class("NSCursor"), Sel.Unhide);
             _cursorHidden = false;
+            Log?.Write(RefreshRate);
             MacApplication.Unregister(this);
             _surfaces.Clear();
+            _presented.Clear();
             V(_window, Sel.OrderOut, IntPtr.Zero);
             V(_window, Sel.Close);
             V(_window, Sel.Release);
@@ -487,6 +516,66 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
                 (_surfaces[i], _targets[i], _textures[i]) = (null, null, IntPtr.Zero);
             }
             _count = 0;
+        }
+    }
+
+    /// <summary>
+    /// The last drawables presented (retained), to count the frames that wait for the display: those after the newest
+    /// one the display has shown (CAMetalDrawable.presentedTime is set when a drawable appears on screen). No allocations.
+    /// </summary>
+    sealed class PresentQueue
+    {
+        public static readonly int MaxPending = int.TryParse(Environment.GetEnvironmentVariable("VL_SKIA_MAX_PENDING"), out var n) && n > 0 ? n : 2;
+
+        // A drawable not shown this long after its present never will be (the window was hidden, or a newer one replaced it)
+        const double StaleSeconds = 0.1;
+        const int Capacity = 4;
+        readonly IntPtr[] _drawables = new IntPtr[Capacity]; // newest at _head - 1
+        readonly double[] _times = new double[Capacity];
+        int _head, _count;
+
+        public void Add(IntPtr drawable)
+        {
+            if (_count == Capacity)
+                V(_drawables[_head], Sel.Release);
+            else
+                _count++;
+            V(drawable, Sel.Retain);
+            _drawables[_head] = drawable;
+            _times[_head] = FrameLog.CACurrentMediaTime();
+            _head = (_head + 1) % Capacity;
+        }
+
+        /// <summary>When the display last showed one of our frames (a vsync, CACurrentMediaTime), 0 when unknown.</summary>
+        public double LastShown { get; private set; }
+
+        /// <summary>Frames presented that the display has not shown yet.</summary>
+        public int Pending()
+        {
+            var now = FrameLog.CACurrentMediaTime();
+            var pending = 0;
+            for (int i = 1; i <= _count; i++)
+            {
+                var k = (_head - i + Capacity) % Capacity;
+                if (now - _times[k] > StaleSeconds)
+                    break;
+                var shown = D(_drawables[k], Sel.PresentedTime);
+                if (shown > 0)
+                {
+                    LastShown = shown;
+                    break;
+                }
+                pending++;
+            }
+            return pending;
+        }
+
+        public void Clear()
+        {
+            for (int i = 0; i < _count; i++)
+                V(_drawables[(_head - 1 - i + Capacity) % Capacity], Sel.Release);
+            _count = 0;
+            _head = 0;
         }
     }
 }

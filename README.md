@@ -45,9 +45,19 @@ Behaviour, as on Windows:
 - One GPU context per app (Metal device, queue, GRContext), shared by all windows. One AppKit event pump for all
   windows, called from each renderer's Update on the main thread (vvvv's console export runs the mainloop there).
   It never waits for events.
-- VSync: CAMetalLayer displaySyncEnabled. With VSync on, a frame waits for a free drawable only when three are queued
-  (as a swap chain), which paces a faster mainloop to the display, like VL.Skia on Windows. Occluded or minimized
-  windows are not drawn (nextDrawable would wait for them).
+- VSync: CAMetalLayer displaySyncEnabled. Two cases:
+  - The mainloop's timer paces the frames (MainLoop Max FPS 60, the default, or 30 on a 60 Hz display): a frame never
+    waits for a drawable. VL's timer schedules each tick an interval after the one before *fired*, so late ticks used
+    to add up (59.8 fps on average) and beat against the display: a frame shown twice every few seconds, ticks blocked
+    up to 16 ms in nextDrawable, 50–85 ms from Update to the screen. Now the renderer keeps the timer on an ideal
+    schedule (a late tick is followed by a shorter interval, through the frame clock's DesiredTimeDifference; the
+    patch's value comes back when the window closes) and locks its phase to the display (Update half a period after a
+    vsync). When two frames still wait for the display (the compositor showed one late) the next one is skipped
+    instead of waiting. Result: 25–30 ms to the screen, no waiting.
+  - Max FPS 0 (or above the refresh rate): a frame waits for a free drawable when three are queued (as a swap chain),
+    which paces the mainloop to the display, like VL.Skia on Windows.
+
+  Occluded or minimized windows are not drawn (nextDrawable would wait for them).
 - While the user resizes a window, AppKit runs its own loop and the mainloop stands still (as during a WinForms resize
   on Windows); the window then draws the last layer at each new size.
 - No managed allocations per frame in the renderer itself (measured: 0 bytes/frame with an empty layer): drawable
@@ -97,6 +107,12 @@ the wheel, type text; the last notifications are listed. Options:
 | `--space NAME`, `--bounds X,Y,W,H`, `--seconds N` | space, initial bounds, close after N seconds |
 
 Set `VL_SKIA_DEBUG_EVENTS=1` to log every AppKit event the pump sees (stderr).
+
+Frame timing: `VL_SKIA_FRAME_LOG=/path/frames.csv` writes per-frame timing of each window (mainloop interval, time in
+Update, waiting for a drawable, drawing, presenting, when the display showed the frame, GC counts) when the window
+closes, or after `VL_SKIA_FRAME_LOG_SECONDS` seconds. Works in exports too. For comparisons: `VL_SKIA_CATCHUP=0` (no
+timer catch-up), `VL_SKIA_PHASE=off` or a phase in ms after the vsync, `VL_SKIA_MAX_PENDING=N` (frames waiting for the
+display before one is skipped, default 2).
 
 ## Open
 

@@ -7,6 +7,8 @@ internal struct CGPoint(double x, double y) { public double X = x, Y = y; }
 
 [StructLayout(LayoutKind.Sequential)]
 internal struct CGSize(double width, double height) { public double Width = width, Height = height; }
+[StructLayout(LayoutKind.Sequential)] internal struct MTLOrigin(ulong x, ulong y, ulong z) { public ulong X = x, Y = y, Z = z; }
+[StructLayout(LayoutKind.Sequential)] internal struct MTLSize(ulong w, ulong h, ulong d) { public ulong Width = w, Height = h, Depth = d; }
 
 [StructLayout(LayoutKind.Sequential)]
 internal struct CGRect(double x, double y, double width, double height)
@@ -47,6 +49,11 @@ internal static unsafe class ObjC
     [DllImport(Lib, EntryPoint = "objc_msgSend")] public static extern void V(IntPtr r, IntPtr s, CGSize a);
     [DllImport(Lib, EntryPoint = "objc_msgSend")] public static extern void V(IntPtr r, IntPtr s, CGRect a, byte b);
     [DllImport(Lib, EntryPoint = "objc_msgSend")] public static extern byte B(IntPtr r, IntPtr s);
+    [DllImport(Lib, EntryPoint = "objc_msgSend")] public static extern IntPtr P(IntPtr r, IntPtr s, ulong a, ulong b, ulong c, byte d);
+    [DllImport(Lib, EntryPoint = "objc_msgSend")] public static extern IntPtr P(IntPtr r, IntPtr s, ulong a, ulong b);
+    [DllImport(Lib, EntryPoint = "objc_msgSend")] public static extern void V(IntPtr r, IntPtr s, ulong a);
+    [DllImport(Lib, EntryPoint = "objc_msgSend")] public static extern void CopyTextureToBuffer(IntPtr r, IntPtr s, IntPtr texture, ulong slice, ulong level,
+        MTLOrigin origin, MTLSize size, IntPtr buffer, ulong offset, ulong bytesPerRow, ulong bytesPerImage);
     [DllImport(Lib, EntryPoint = "objc_msgSend")] public static extern byte B(IntPtr r, IntPtr s, long a);
     [DllImport(Lib, EntryPoint = "objc_msgSend")] public static extern long L(IntPtr r, IntPtr s);
     [DllImport(Lib, EntryPoint = "objc_msgSend")] public static extern ulong U(IntPtr r, IntPtr s);
@@ -198,12 +205,27 @@ internal static class Sel
     public static readonly IntPtr SetAllowsNextDrawableTimeout = R("setAllowsNextDrawableTimeout:");
     public static readonly IntPtr NextDrawable = R("nextDrawable");
     public static readonly IntPtr Texture = R("texture");
+    public static readonly IntPtr PresentedTime = R("presentedTime");
 
     // Metal
     public static readonly IntPtr NewCommandQueue = R("newCommandQueue");
     public static readonly IntPtr CommandBuffer = R("commandBuffer");
     public static readonly IntPtr PresentDrawable = R("presentDrawable:");
     public static readonly IntPtr Commit = R("commit");
+    public static readonly IntPtr Texture2DDescriptor = R("texture2DDescriptorWithPixelFormat:width:height:mipmapped:");
+    public static readonly IntPtr SetUsage = R("setUsage:");
+    public static readonly IntPtr SetStorageMode = R("setStorageMode:");
+    public static readonly IntPtr NewTextureWithDescriptor = R("newTextureWithDescriptor:");
+    public static readonly IntPtr NewBufferWithLength = R("newBufferWithLength:options:");
+    public static readonly IntPtr Contents = R("contents");
+    public static readonly IntPtr BlitCommandEncoder = R("blitCommandEncoder");
+    public static readonly IntPtr CopyFromTextureToBuffer = R("copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toBuffer:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:");
+    public static readonly IntPtr EndEncoding = R("endEncoding");
+    public static readonly IntPtr Status = R("status");
+    public static readonly IntPtr WaitUntilCompleted = R("waitUntilCompleted");
+    public static readonly IntPtr GPUStartTime = R("GPUStartTime");
+    public static readonly IntPtr GPUEndTime = R("GPUEndTime");
+    public static readonly IntPtr SetLabel = R("setLabel:");
 
     // NSEvent
     public static readonly IntPtr Type = R("type");

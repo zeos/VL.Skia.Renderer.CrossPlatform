@@ -17,7 +17,27 @@ internal static class SkiaMetal
     // gr_mtl_textureinfo_t is { const void* fTexture; }: a pointer to the MTLTexture pointer
     [DllImport("libSkiaSharp")] static extern IntPtr gr_backendrendertarget_new_metal(int width, int height, int samples, ref IntPtr textureInfo);
 
+    [DllImport("libSkiaSharp")] static extern IntPtr gr_backendtexture_new_metal(int width, int height, [MarshalAs(UnmanagedType.I1)] bool mipmapped, ref IntPtr textureInfo);
+
     static readonly Func<IntPtr, bool, GRContext> s_wrapContext = CreateContextWrapper();
+    static readonly Func<IntPtr, bool, GRBackendTexture> s_wrapTexture = CreateTextureWrapper();
+
+    static Func<IntPtr, bool, GRBackendTexture> CreateTextureWrapper()
+    {
+        var c = typeof(GRBackendTexture).GetConstructor(BindingFlags.NonPublic | BindingFlags.Instance, [typeof(IntPtr), typeof(bool)])
+            ?? throw new MissingMethodException("GRBackendTexture(IntPtr, bool)");
+        return (h, owns) => (GRBackendTexture)c.Invoke([h, owns]);
+    }
+
+    /// <summary>A backend texture for a Metal texture (not mipmapped). Allocates: callers cache it.</summary>
+    public static GRBackendTexture CreateBackendTexture(int width, int height, IntPtr texture)
+    {
+        var info = texture;
+        var handle = gr_backendtexture_new_metal(width, height, false, ref info);
+        if (handle == IntPtr.Zero)
+            throw new InvalidOperationException("gr_backendtexture_new_metal returned null");
+        return s_wrapTexture(handle, true);
+    }
     static readonly Func<IntPtr, bool, GRBackendRenderTarget> s_wrapRenderTarget = CreateRenderTargetWrapper();
 
     static Func<IntPtr, bool, GRContext> CreateContextWrapper()

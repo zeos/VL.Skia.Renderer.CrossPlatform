@@ -49,6 +49,7 @@ public sealed class RendererNode : IDisposable
     readonly WindowsRenderer? _windows;
     bool _windowsWasOpen;
     bool _wasOpen, _wasFullScreen, _wasPaced;
+    bool _timerPaced;
 
     /// <param name="nodeContext"></param>
     /// <param name="bounds">Initial client bounds in DIP from the top left of the primary screen. Empty: 600x400, centered.</param>
@@ -173,6 +174,9 @@ public sealed class RendererNode : IDisposable
         _enableKeyboardShortcuts = enableKeyboardShortcuts;
 
         var pool = objc_autoreleasePoolPush();
+        var log = _window.Log;
+        log?.BeginUpdate();
+        var updateStart = FrameLog.CACurrentMediaTime();
         try
         {
             MacApplication.Pump();
@@ -211,7 +215,24 @@ public sealed class RendererNode : IDisposable
                 }
                 var frame = _clock != null ? _clock.Time.Seconds : ++_frameFallback;
                 BackgroundPacer.WaitUntil(BackgroundPacer.Shared.Report(frame, Stopwatch.GetTimestamp(), foreground, backgroundFps));
+                // Timer-paced with VSync in the foreground: keep the mainloop's average rate (late ticks are caught up)
+                _timerPaced = IsTimerPaced(_info.RefreshRate);
+                if (s_catchUp && _clock is FrameClock fc)
+                {
+                    // Phase lock: this Update starts at a fixed point between two vsyncs (half a period after one by default)
+                    var vsync = _window.LastVsync;
+                    var hz = _info.RefreshRate;
+                    var phaseError = s_phaseLock && vsync > 0 && hz > 0 && updateStart - vsync < 1
+                        && TimerCatchUp.IsMultipleOfPeriod(TimerCatchUp.Shared.IsAdjusting ? TimerCatchUp.Shared.Base : fc.DesiredTimeDifference, 1.0 / hz)
+                        ? TimerCatchUp.PhaseError(updateStart, vsync, 1.0 / hz, double.IsNaN(s_phaseOffsetMs) ? 0.5 / hz : s_phaseOffsetMs / 1000) : double.NaN;
+                    log?.SetPhase(phaseError);
+                    var interval = TimerCatchUp.Shared.Update(frame, frame, fc.DesiredTimeDifference, vSync && foreground && !paced && _timerPaced, phaseError);
+                    if (!double.IsNaN(interval))
+                        fc.DesiredTimeDifference = interval;
+                }
             }
+            else if (_clock is FrameClock closedClock && TimerCatchUp.Shared.Release() is var rate && !double.IsNaN(rate))
+                closedClock.DesiredTimeDifference = rate; // the patch's own rate again
             if (!enabled || !isOpen)
             {
                 _stopwatch.Reset();
@@ -222,6 +243,7 @@ public sealed class RendererNode : IDisposable
         }
         finally
         {
+            log?.EndUpdate();
             objc_autoreleasePoolPop(pool);
         }
     }
@@ -238,6 +260,7 @@ public sealed class RendererNode : IDisposable
             && i.VSync == vSync && i.RefreshRate == hz)
             return;
         var first = ReferenceEquals(i, RendererInfo.None);
+        _window.Log?.SetRefreshRate(hz);
         _info = new RendererInfo(RendererInfo.OperatingSystemName(), "AppKit", "Metal", _window.DeviceName, pixels, size, scale,
             "BGRA 8 bit", "sRGB", vSync, hz, RendererInfo.SkiaVersions());
         if (first)
@@ -250,10 +273,23 @@ public sealed class RendererNode : IDisposable
             _logger.LogDebug("Resized: {Width} x {Height} px ({PointsWidth} x {PointsHeight} pt)", pixels.X, pixels.Y, size.X, size.Y);
     }
 
+    // Whether the mainloop's timer paces the frames (MainLoop Max FPS at most about the display's rate) rather than the
+    // display (Max FPS 0 or above the refresh rate): then a frame never waits for a drawable
+    bool IsTimerPaced(float refreshRate)
+        => refreshRate > 0 && _clock is FrameClock clock
+        && (TimerCatchUp.Shared.IsAdjusting ? TimerCatchUp.Shared.Base : clock.DesiredTimeDifference) >= 0.9 / refreshRate;
+
+    static readonly bool s_catchUp = Environment.GetEnvironmentVariable("VL_SKIA_CATCHUP") != "0";
+    static readonly bool s_phaseLock = Environment.GetEnvironmentVariable("VL_SKIA_PHASE") != "off";
+    // Where in the display period this Update starts (VL_SKIA_PHASE in ms overrides): half a period after a vsync had the
+    // fewest frames shown twice on an M1 (a start right after the vsync collides with the compositor's own work)
+    static readonly double s_phaseOffsetMs = double.TryParse(Environment.GetEnvironmentVariable("VL_SKIA_PHASE"),
+        System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var ms) ? ms : double.NaN;
+
     /// <summary>Draws the current layer into the next drawable and presents it. Inside an autorelease pool.</summary>
     bool RenderFrame()
     {
-        var surface = _window.BeginFrame(out var drawable);
+        var surface = _window.BeginFrame(out var drawable, _timerPaced);
         if (surface == null)
             return false;
         _stopwatch.StartRender();
@@ -353,6 +389,8 @@ public sealed class RendererNode : IDisposable
         if (_disposed)
             return;
         _disposed = true;
+        if (_clock is FrameClock clock && TimerCatchUp.Shared.Release() is var rate && !double.IsNaN(rate))
+            clock.DesiredTimeDifference = rate;
         _subscription.Dispose();
         _native?.Dispose();
         _keepAlive?.Dispose();
