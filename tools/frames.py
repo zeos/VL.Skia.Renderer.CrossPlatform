@@ -7,10 +7,15 @@ def num(r, k):
 
 for path in sys.argv[1:]:
     rows = list(csv.DictReader(l for l in open(path) if not l.startswith('#')))
-    n = len(rows); dur = num(rows[-1], 'start') / 1000
+    n = len(rows)
+    if n < 2:
+        print(f'== {path}: {n} frames, too short for a summary')
+        continue
+    dur = num(rows[-1], 'start') / 1000
     iv = [num(r, 'interval') for r in rows[1:]]
-    steady = rows[10:]
-    print(f'== {path}: {n} frames in {dur:.1f} s = {n/dur:.2f} fps, interval mean {st.mean(iv):.3f} ms')
+    steady = rows[10:] or rows  # a short log: all frames
+    fps = f'{(n - 1) / dur:.2f} fps' if dur > 0 else 'no time'
+    print(f'== {path}: {n} frames in {dur:.1f} s = {fps}, interval mean {st.mean(iv):.3f} ms')
     print('  first frames (update/render ms):', [(r['frame'], r['update'], r['render']) for r in rows[:3]])
     print('  intervals >20 ms:', sum(x > 20 for x in iv), ' >33 ms:', sum(x > 33 for x in iv),
           [(i + 1, round(x, 1)) for i, x in enumerate(iv) if x > 20])
