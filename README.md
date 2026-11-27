@@ -81,6 +81,17 @@ Async hands out the newest frame the GPU has finished (one or two frames old) wi
 shared buffer; Windows: glReadPixels into a pixel buffer with a fence). Without a GPU and on Linux for now it draws on
 the CPU (`VL_SKIA_OFFSCREEN_CPU=1` forces that).
 
+Readback defaults to Off: as long as Result stays on the GPU (drawn in a renderer, used as an image in other layers,
+fed back into the next frame) nothing is copied. Turn it on only where pixels must reach the CPU: saving images,
+video encoding, streaming, pixel analysis.
+
+Why a pin, when VL.Skia's Renderer (OffScreen) has none: VL.Skia reads its GPU images back implicitly, synchronously,
+whenever a node asks for pixels, but only on its own ANGLE render context. On macOS Result lives on this package's
+Metal context, where that implicit readback does not work, so the CPU copy has to come from the node itself. And Async,
+a copy without waiting for the GPU, is something VL.Skia does not offer; it matters for video, saving every frame or
+analysis. On Windows Result is on VL.Skia's own render context, so VL.Skia's nodes still read it back the usual way and
+the pin is an extra there.
+
 Test scene (gradient, 400 circles, text), GPU time per frame:
 
 | | 1920x1080 | 3840x2160 |
