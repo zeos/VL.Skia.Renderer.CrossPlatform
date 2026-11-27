@@ -206,6 +206,33 @@ Next steps, in order:
    ANGLE (libEGL/libGLESv2) + GRContext.CreateGl, no WinForms, own input including the touch-cancel rule below. Goal:
    one console export that runs on all three systems. It replaces the VL.Skia WinForms fallback for exports; whether
    the editor keeps VL.Skia's window is decided then.
+   Design (2026-11-27):
+   - Graphics: no ANGLE of our own. VL.Core.Skia (in every app that uses Skia, editor and export) already loads
+     vvvv's libEGL/libGLESv2 and gives each app one render context (`AppHost.GetRenderContextProvider()`: D3D11 device,
+     EGL display and context, GRContext), the one VL.Skia's renderers and our AngleTarget use. The window gets an EGL
+     window surface on that context (`EglContext.CreatePlatformWindowSurface(hwnd)`), each frame
+     `MakeCurrent(forRendering: true, surface)`, Skia draws into framebuffer 0, `SwapBuffers`. One module, one share
+     group, one thread (the mainloop's): Result of Renderer (OffScreen Cross-Platform) goes into the window without a copy.
+     Device lost: a new render context from the provider, the surface is made again.
+   - Window (src/Windows): Win32 via P/Invoke (RegisterClassExW, CreateWindowExW), per-monitor DPI aware v2 (the
+     thread's awareness is set around CreateWindowExW, so a console export needs no manifest), WM_DPICHANGED takes
+     the suggested rectangle. Bounds in DIP from the top left of the primary screen, as VL.Skia's. Closing hides.
+   - Pump: in a console export (no WinForms synchronization context) Update drains the thread's messages
+     (PeekMessage); in the editor WinForms dispatches them. Live resize and move (DefWindowProc's modal loop): a 1 ms
+     WM_TIMER between WM_ENTERSIZEMOVE and WM_EXITSIZEMOVE runs the frames waiting in the console app's
+     SingleThreadedSynchronizationContext, as the Mac's run loop timer does; the pump does nothing inside that loop.
+   - Input through the shared InputTranslator: mouse (capture while a button is down, leave via TrackMouseEvent),
+     wheel and horizontal wheel, keys (VL's Keys are the virtual key codes), WM_CHAR text (IME results arrive as
+     WM_CHAR), touch via WM_POINTER (PT_TOUCH) with the cancel rule (TouchUp for every open contact on
+     POINTER_FLAG_CANCELED, WM_POINTERCAPTURECHANGED, focus loss, hide, dispose); touch still gives the emulated mouse
+     as VL.Skia's window does. No WM_GESTURE (a window that takes WM_POINTER gets none; touchpad pinch arrives as
+     Ctrl+wheel).
+   - Pacing: the shared RendererPacing (Background FPS, catch-up). VSync with eglSwapInterval on the oldest drawn
+     window only (as on Linux). Phase lock from DWM's composition timing (DwmGetCompositionTimingInfo: the last
+     vblank in QPC time, the period); ANGLE's swap chain and its DXGI frame statistics are not reachable.
+   - Switch: VL_SKIA_WINDOWS=native (our window) or vlskia (VL.Skia's renderer window, as before). Default for now:
+     native in console exports, VL.Skia's window in the vvvv editor, until decided with the author.
+   - Same pins, outputs and Info as Mac and Linux (windowing "Win32", ANGLE's renderer string with the adapter).
 10. TODO (the author, 2026-11-27): Renderer (OffScreen Cross-Platform): map the mouse onto a scaled or moved Result. Today
    the window's Mouse goes into the off-screen layer in window pixels, which only fits when Result is drawn 1:1 at the
    window's top left (as in VL.Skia's Renderer (OffScreen)). Idea: a way to say where Result is drawn (a rectangle or
