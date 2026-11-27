@@ -30,6 +30,33 @@ internal static unsafe class WindowsApplication
     static readonly Dictionary<IntPtr, Win32Window> s_windows = new();
     static readonly List<Win32Window> s_order = new(); // oldest first
     static MSG s_msg;
+    // VL_SKIA_DEBUG_EVENTS=1 (stderr) or a file path: logs keyboard, focus and activation messages of our windows
+    static readonly TextWriter? s_debug = OpenDebugLog(Environment.GetEnvironmentVariable("VL_SKIA_DEBUG_EVENTS"));
+
+    static TextWriter? OpenDebugLog(string? value)
+    {
+        if (string.IsNullOrEmpty(value) || value == "0")
+            return null;
+        if (value == "1")
+            return Console.Error;
+        try
+        {
+            return TextWriter.Synchronized(new StreamWriter(value, append: true) { AutoFlush = true });
+        }
+        catch (Exception)
+        {
+            return Console.Error;
+        }
+    }
+
+    static void Debug(string where, IntPtr hwnd, uint msg, nint w, nint l)
+    {
+        if (msg is (>= WM_KEYDOWN and <= 0x0109) or WM_SETFOCUS or WM_KILLFOCUS or WM_ACTIVATE or WM_ACTIVATEAPP
+            or WM_GETDLGCODE or 0x0021 /* WM_MOUSEACTIVATE */ or WM_LBUTTONDOWN or WM_LBUTTONUP or (>= 0x010D and <= 0x010F) /* IME */)
+            s_debug!.WriteLine($"{DateTime.Now:HH:mm:ss.fff} [VL.Skia.CrossPlatform] {where} hwnd {hwnd:X} msg 0x{msg:X4} w 0x{w:X} l 0x{l:X} focus {GetFocus():X} fg {GetForegroundWindow():X} ctx {SynchronizationContext.Current?.GetType().Name}");
+    }
+
+    [DllImport("user32.dll")] static extern IntPtr GetFocus();
     static ushort s_class;
     [ThreadStatic] static IntPtr t_charHook;
     static Win32Window? s_creating;
@@ -306,6 +333,8 @@ internal static unsafe class WindowsApplication
         try
         {
             var m = (MSG*)l;
+            if (s_debug != null && code >= 0 && w == PM_REMOVE && s_windows.ContainsKey(m->hwnd))
+                Debug("queue", m->hwnd, m->message, m->wParam, m->lParam);
             if (code >= 0 && w == PM_REMOVE && m->message == WM_CHAR && s_windows.TryGetValue(m->hwnd, out var window))
             {
                 window.HandleMessage(WM_CHAR, m->wParam, m->lParam, out _);
@@ -324,6 +353,8 @@ internal static unsafe class WindowsApplication
     {
         try
         {
+            if (s_debug != null)
+                Debug("wndproc", hwnd, msg, w, l);
             if (!s_windows.TryGetValue(hwnd, out var window))
             {
                 if (s_creating == null)

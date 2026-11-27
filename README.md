@@ -186,7 +186,9 @@ the wheel, type text; the last notifications are listed. Options:
 | `--screenshot PATH` | after 2 s: `screencapture` of the window (needs Screen Recording permission) and the drawable read back to `PATH-drawable.png` |
 | `--space NAME`, `--bounds X,Y,W,H`, `--seconds N` | space, initial bounds, close after N seconds |
 
-Set `VL_SKIA_DEBUG_EVENTS=1` to log every AppKit event the pump sees (stderr).
+Set `VL_SKIA_DEBUG_EVENTS=1` to log every AppKit event the pump sees (stderr). On Windows it logs the keyboard, focus
+and activation messages of the window as the thread's loop takes them from the queue and as the window gets them
+(`=1`: stderr, or a file path, e.g. for the vvvv editor).
 
 Frame timing: `VL_SKIA_FRAME_LOG=/path/frames.csv` writes per-frame timing of each window (mainloop interval, time in
 Update, waiting for a drawable, drawing, presenting, when the display showed the frame, GC counts) when the window
