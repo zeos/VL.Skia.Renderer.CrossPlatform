@@ -44,10 +44,12 @@ public class OffscreenTargetTests
             Assert.Equal(SKColors.Red, Pixel(image, 40, 10, target.Context));
 
             Assert.Same(surface, target.Begin(new Int2(64, 32))); // around the ring
-            var generation = target.Generation;
+            target.End();
             target.Begin(new Int2(100, 50));
-            Assert.Equal(generation + 1, target.Generation);
             Assert.Equal(new Int2(100, 50), target.Size);
+            // the image of two frames ago is still valid after the size change (freed two frames later)
+            if (target is RasterTarget) // (MetalTarget frees its old ring at once: Mac to-do)
+                Assert.Equal(SKColors.Blue, Pixel(image, 10, 10, target.Context));
         }
     }
 

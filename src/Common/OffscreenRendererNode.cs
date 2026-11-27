@@ -145,7 +145,11 @@ public sealed class OffscreenRendererNode : IDisposable
         _spaced = input != null ? spaced : null;
         _space = space;
         if (!enabled)
+        {
+            if (_target.Current < 0)
+                rasterImage = _raster = _result = null; // the ring went (device lost): its images are disposed
             return _result;
+        }
 
         var size = new Int2(Math.Clamp(width, 1, 16384), Math.Clamp(height, 1, 16384));
         if (_target is Windows.AngleTarget angle)
@@ -174,7 +178,10 @@ public sealed class OffscreenRendererNode : IDisposable
         rasterImage = _raster;
         var surface = _target.Begin(size);
         if (surface == null)
+        {
+            rasterImage = _raster = null; // the old ring and its copies are gone
             return _result = null;
+        }
         _stopwatch.StartRender();
         var canvas = surface.Canvas;
         var saveCount = canvas.Save();

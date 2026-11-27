@@ -34,7 +34,7 @@ internal abstract unsafe class GlTarget : OffscreenTarget
     {
         Gles.Init();
         (_internalFormat, _readFormat, _colorType) = (internalFormat, readFormat, colorType);
-        _readback = new Readback(colorType);
+        _readback = new Readback(colorType, FreeLater);
     }
 
     public override SKSurface? Surface(int index) => _surfaces[index];
@@ -43,6 +43,7 @@ internal abstract unsafe class GlTarget : OffscreenTarget
     protected override bool Create(Int2 size)
     {
         var gr = Context!;
+        while (glGetError() != NO_ERROR) { } // errors left by others must not fail this
         for (int i = 0; i < RingSize; i++)
         {
             uint texture, framebuffer;
@@ -98,6 +99,38 @@ internal abstract unsafe class GlTarget : OffscreenTarget
         return _readback.ReadAsync(gr, _framebuffers[Current], Size, _readFormat);
     }
 
+    /// <summary>The ring of the old size: its images may still be drawn for a frame, so it goes two frames later.</summary>
+    protected override void Retire()
+    {
+        if (_textures[0] == 0 && _surfaces[0] == null)
+            return;
+        var gr = Context!;
+        gr.Flush();
+        gr.Submit();
+        var textures = (uint[])_textures.Clone();
+        var framebuffers = (uint[])_framebuffers.Clone();
+        var skia = new IDisposable?[RingSize * 3];
+        for (int i = 0; i < RingSize; i++)
+            (skia[i * 3], skia[i * 3 + 1], skia[i * 3 + 2]) = (_images[i], _surfaces[i], _backendTextures[i]);
+        Array.Clear(_images);
+        Array.Clear(_surfaces);
+        Array.Clear(_backendTextures);
+        Array.Clear(_textures);
+        Array.Clear(_framebuffers);
+        FreeLater(alive =>
+        {
+            foreach (var d in skia)
+                d?.Dispose();
+            if (!alive)
+                return; // the GL names died with the context
+            fixed (uint* t = textures)
+                glDeleteTextures(RingSize, t);
+            fixed (uint* f = framebuffers)
+                glDeleteFramebuffers(RingSize, f);
+            Context?.ResetContext();
+        });
+    }
+
     protected override void Release()
     {
         if (_textures[0] == 0 && _surfaces[0] == null)
@@ -131,6 +164,7 @@ internal abstract unsafe class GlTarget : OffscreenTarget
     /// <summary>The context died (device lost): its GL names died with it, only Skia's wrappers are released.</summary>
     protected void Forget()
     {
+        FreeDue(all: true, alive: false);
         _readback.Clear(deleteGl: false);
         DisposeSkia();
         Array.Clear(_textures);
@@ -150,20 +184,21 @@ internal abstract unsafe class GlTarget : OffscreenTarget
 
     /// <summary>
     /// CPU copies of frames. Raster images must not change once made (Skia caches GPU uploads by image id), so each
-    /// readback makes a new SKImage over pixel memory of a ring of three: the image handed out last is never written to.
-    /// Async: glReadPixels into a pixel pack buffer per slot with a fence behind it; a finished buffer is mapped and copied
-    /// into the slot's pixel memory.
+    /// readback makes a new SKImage over pixel memory of a ring of four: the last two images handed out stay valid and
+    /// their memory is never written to (a patch may hold an image for a frame). Async: glReadPixels into a pixel pack
+    /// buffer per slot with a fence behind it; a finished buffer is mapped and copied into the slot's pixel memory.
     /// </summary>
-    sealed class Readback(SKColorType colorType) : IDisposable
+    sealed class Readback(SKColorType colorType, Action<Action<bool>> freeLater) : IDisposable
     {
-        const int Slots = 3;
+        const int Slots = 4;
         readonly uint[] _buffers = new uint[Slots];            // async: pixel pack buffers
         readonly IntPtr[] _fences = new IntPtr[Slots];         // async: the copy's fence, until it signalled
         readonly long[] _order = new long[Slots];              // async: frame number of the copy in a slot
         readonly SKBitmap?[] _bitmaps = new SKBitmap?[Slots];  // pixel memory
         Int2 _size;
-        int _latestSlot = -1, _next;
+        int _latestSlot = -1, _previousSlot = -1, _next;
         long _frame;
+        SKImage? _previous;
 
         public SKImage? Latest { get; private set; }
 
@@ -174,6 +209,7 @@ internal abstract unsafe class GlTarget : OffscreenTarget
             var bitmap = _bitmaps[slot]!;
             if (!surface.ReadPixels(bitmap.Info, bitmap.GetPixels(), bitmap.RowBytes, 0, 0))
                 return Latest;
+            _order[slot] = ++_frame; // newer than any async copy still in flight
             return Publish(slot);
         }
 
@@ -223,7 +259,7 @@ internal abstract unsafe class GlTarget : OffscreenTarget
             for (int k = 0; k < Slots; k++)
             {
                 var i = (_next + k) % Slots;
-                if (i != _latestSlot && _fences[i] == IntPtr.Zero)
+                if (i != _latestSlot && i != _previousSlot && _fences[i] == IntPtr.Zero)
                 {
                     slot = i;
                     break;
@@ -247,9 +283,17 @@ internal abstract unsafe class GlTarget : OffscreenTarget
             return Latest;
         }
 
+        // A slot for a sync copy: not one of the two images handed out (an async copy in flight there is dropped)
         int NextSlot()
         {
-            var slot = _next == _latestSlot ? (_next + 1) % Slots : _next;
+            var slot = _next;
+            while (slot == _latestSlot || slot == _previousSlot)
+                slot = (slot + 1) % Slots;
+            if (_fences[slot] != IntPtr.Zero)
+            {
+                glDeleteSync(_fences[slot]);
+                _fences[slot] = IntPtr.Zero;
+            }
             _next = (slot + 1) % Slots;
             return slot;
         }
@@ -257,7 +301,8 @@ internal abstract unsafe class GlTarget : OffscreenTarget
         SKImage? Publish(int slot)
         {
             var bitmap = _bitmaps[slot]!;
-            Latest?.Dispose();
+            _previous?.Dispose();
+            (_previous, _previousSlot) = (Latest, _latestSlot);
             Latest = SKImage.FromPixels(bitmap.Info, bitmap.GetPixels(), bitmap.RowBytes);
             _latestSlot = slot;
             return Latest;
@@ -267,6 +312,20 @@ internal abstract unsafe class GlTarget : OffscreenTarget
         {
             if (size != _size)
             {
+                // The images handed out (and their pixel memory) stay valid two more frames; GL buffers go now
+                if (Latest != null || _previous != null)
+                {
+                    var (latest, previous, bitmaps) = (Latest, _previous, (SKBitmap?[])_bitmaps.Clone());
+                    (Latest, _previous) = (null, null);
+                    Array.Clear(_bitmaps);
+                    freeLater(_ =>
+                    {
+                        latest?.Dispose();
+                        previous?.Dispose();
+                        foreach (var b in bitmaps)
+                            b?.Dispose();
+                    });
+                }
                 Clear(deleteGl: true);
                 _size = size;
             }
@@ -279,8 +338,9 @@ internal abstract unsafe class GlTarget : OffscreenTarget
         public void Clear(bool deleteGl)
         {
             Latest?.Dispose();
-            Latest = null;
-            _latestSlot = -1;
+            _previous?.Dispose();
+            (Latest, _previous) = (null, null);
+            (_latestSlot, _previousSlot) = (-1, -1);
             if (deleteGl)
             {
                 for (int i = 0; i < Slots; i++)

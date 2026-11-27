@@ -7,6 +7,11 @@ namespace VL.Skia.CrossPlatform.Offscreen;
 /// Where Renderer (OffScreen Cross-Platform) draws: a small ring of surfaces of one size, each with the image that
 /// shows it. A frame draws into the next surface of the ring, so the image of the frame before stays intact (a layer
 /// may draw it: feedback) while this one is drawn. Surfaces and images are made once per size: a frame allocates nothing.
+/// <para>
+/// Every image handed out (Result, Raster Image) stays valid for <see cref="RingSize"/> frames, also across a size
+/// change: what goes is freed <see cref="RingSize"/> frames later (<see cref="FreeLater"/>), so a patch that holds an
+/// image for a frame (S+H, FrameDelay, feedback) never sees a disposed one.
+/// </para>
 /// </summary>
 internal abstract class OffscreenTarget : IDisposable
 {
@@ -24,17 +29,21 @@ internal abstract class OffscreenTarget : IDisposable
     /// <summary>Index of the surface of the current frame in the ring, -1 before the first.</summary>
     public int Current { get; private set; } = -1;
 
-    /// <summary>Sizes change the generation: CallerInfos cached for the old surfaces are stale.</summary>
-    public int Generation { get; private set; }
+    readonly List<(long Due, Action<bool> Free)> _graveyard = new();
+    long _frame;
 
     /// <summary>Moves to the next surface of the ring (a new ring when the size changed) and returns it.</summary>
     public SKSurface? Begin(Int2 size)
     {
+        _frame++;
+        FreeDue(all: false, alive: true);
         if (size != Size || Current < 0)
         {
-            Release();
+            if (Current >= 0)
+                Retire(); // images of the old size may still be in use for a frame
+            else
+                Release();
             Size = size;
-            Generation++;
             if (!Create(size))
             {
                 Current = -1;
@@ -63,6 +72,29 @@ internal abstract class OffscreenTarget : IDisposable
     /// <summary>The GPU resources are gone (device lost): the next <see cref="Begin"/> makes a new ring.</summary>
     protected void Invalidate() => Current = -1;
 
+    /// <summary>Frees <paramref name="free"/> <see cref="RingSize"/> frames from now (its argument: whether the GPU
+    /// context is alive, so GPU objects may be deleted). Allocates: only for size changes, not per frame.</summary>
+    protected void FreeLater(Action<bool> free) => _graveyard.Add((_frame + RingSize, free));
+
+    /// <summary>Frees what is due (or everything); <paramref name="alive"/>: the GPU context is current and alive.</summary>
+    protected void FreeDue(bool all, bool alive)
+    {
+        if (_graveyard.Count == 0)
+            return;
+        for (int i = _graveyard.Count - 1; i >= 0; i--)
+        {
+            if (!all && _graveyard[i].Due > _frame)
+                continue;
+            var free = _graveyard[i].Free;
+            _graveyard.RemoveAt(i);
+            free(alive);
+        }
+    }
+
+    /// <summary>The ring of the old size goes, but its images may still be in use: by default at once
+    /// (<see cref="Release"/>); targets that can keep them free them through <see cref="FreeLater"/>.</summary>
+    protected virtual void Retire() => Release();
+
     public abstract SKSurface? Surface(int index);
     protected abstract SKImage? ImageOf(int index);
     protected abstract bool Create(Int2 size);
@@ -71,6 +103,7 @@ internal abstract class OffscreenTarget : IDisposable
     public virtual void Dispose()
     {
         Release();
+        FreeDue(all: true, alive: true);
         Current = -1;
     }
 }

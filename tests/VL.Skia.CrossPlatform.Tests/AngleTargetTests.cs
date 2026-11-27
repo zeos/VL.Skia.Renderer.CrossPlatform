@@ -76,10 +76,53 @@ public class AngleTargetTests
         Assert.Same(first, target.End());
         Assert.Equal(SKColors.Lime, Pixel(first, 10, 10));
 
-        var generation = target.Generation;
+        // A new size: the images of the old one stay valid for two frames (a patch may still draw them), then go
         target.Begin(new Int2(100, 50))!.Canvas.Clear(SKColors.White);
-        Assert.Equal(generation + 1, target.Generation);
         Assert.Equal(100, target.End()!.Width);
+        Assert.Equal(SKColors.Lime, Pixel(first, 10, 10));
+        target.Begin(new Int2(100, 50));
+        target.End();
+        Assert.NotEqual(IntPtr.Zero, first.Handle);
+        target.Begin(new Int2(100, 50));
+        target.End();
+        Assert.Equal(IntPtr.Zero, first.Handle);
+    }
+
+    [Fact]
+    public void RasterImagesStayValidForTwoFrames()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        using var gpu = new Gpu();
+        using var target = new AngleTarget(() => gpu.Context, null);
+        using var current = target.MakeCurrent();
+        SKImage Frame(SKColor color, Int2 size, bool sync)
+        {
+            target.Begin(size)!.Canvas.Clear(color);
+            target.End();
+            return (sync ? target.ReadSync() : target.ReadAsync())!;
+        }
+        var red = Frame(SKColors.Red, new Int2(16, 16), sync: true);
+        var green = Frame(SKColors.Green, new Int2(16, 16), sync: true);
+        Assert.Equal(SKColors.Red, Pixel(red, 1, 1)); // held for a frame (S+H, FrameDelay): still intact
+        Assert.Equal(SKColors.Green, Pixel(green, 1, 1));
+        Frame(SKColors.Blue, new Int2(16, 16), sync: true);
+        Assert.Equal(SKColors.Green, Pixel(green, 1, 1));
+        Assert.Equal(IntPtr.Zero, red.Handle); // two frames later it goes
+
+        // Across a size change too
+        var before = Frame(SKColors.Yellow, new Int2(16, 16), sync: true);
+        Frame(SKColors.Blue, new Int2(32, 8), sync: true);
+        Assert.Equal(SKColors.Yellow, Pixel(before, 1, 1));
+
+        // Sync then async: never an older frame than the last sync one
+        var last = Frame(SKColors.Cyan, new Int2(32, 8), sync: true);
+        for (int i = 0; i < 3; i++)
+        {
+            var image = Frame(SKColors.Magenta, new Int2(32, 8), sync: false);
+            Assert.Contains(Pixel(image, 1, 1), new[] { SKColors.Cyan, SKColors.Magenta });
+        }
+        GC.KeepAlive(last);
     }
 
     [Fact]
