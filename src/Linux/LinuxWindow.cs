@@ -310,7 +310,7 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
             return null;
         var gpu = Gpu;
         gpu.MakeCurrent(_window);
-        var interval = VSync ? 1 : 0;
+        var interval = VSync && LinuxApplication.IsVSyncWindow(this) ? 1 : 0;
         if (interval != _swapInterval)
         {
             _swapInterval = interval;

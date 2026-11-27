@@ -174,6 +174,51 @@ public class LinuxWindowTests
     }
 
     [Fact]
+    public void SeveralWindowsShareTheContextAndGetTheirOwnInput()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        using var first = new LinuxWindow(s_app, new RectangleF(0, 0, 200, 100), "first");
+        using var second = new LinuxWindow(s_app, new RectangleF(0, 0, 300, 150), "second");
+        Assert.Same(first.Gpu, second.Gpu);
+        Assert.NotEqual(first.Id, second.Id);
+        Assert.True(LinuxApplication.IsVSyncWindow(first));
+        Assert.False(LinuxApplication.IsVSyncWindow(second));
+
+        var toFirst = new List<INotification>();
+        var toSecond = new List<INotification>();
+        using var a = first.Notifications.Subscribe(toFirst.Add);
+        using var b = second.Notifications.Subscribe(toSecond.Add);
+        var id = second.Id;
+        Push(Sdl.EVENT_MOUSE_BUTTON_DOWN, e => { Set(e, Sdl.WindowId, id); Set<byte>(e, Sdl.ButtonButton, 3); Set(e, Sdl.ButtonX, 5f); Set(e, Sdl.ButtonY, 6f); });
+        LinuxApplication.Pump();
+        Assert.Empty(toFirst.OfType<MouseDownNotification>());
+        Assert.Equal(MouseButtons.Right, Assert.Single(toSecond.OfType<MouseDownNotification>()).Buttons);
+
+        // Both draw in one frame; an image of one draws in the other (one GRContext)
+        var s1 = first.BeginFrame()!;
+        s1.Canvas.Clear(SKColors.Blue);
+        using var image = s1.Snapshot();
+        first.EndFrame();
+        var s2 = second.BeginFrame()!;
+        s2.Canvas.Clear(SKColors.Black);
+        s2.Canvas.DrawImage(image, 0, 0);
+        s2.Canvas.Flush();
+        var pixel = new byte[4];
+        unsafe
+        {
+            fixed (byte* p = pixel)
+                Assert.True(s2.ReadPixels(new SKImageInfo(1, 1, SKColorType.Rgba8888, SKAlphaType.Premul), (IntPtr)p, 4, 10, 10));
+        }
+        Assert.Equal(new byte[] { 0, 0, 255, 255 }, pixel);
+        second.EndFrame();
+
+        // The first one closed: the second one waits for the display now
+        first.Close();
+        Assert.True(LinuxApplication.IsVSyncWindow(second));
+    }
+
+    [Fact]
     public void CloseHidesAndShowOpensAgain()
     {
         if (!OperatingSystem.IsLinux())

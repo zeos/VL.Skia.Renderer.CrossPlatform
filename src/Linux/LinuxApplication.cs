@@ -11,6 +11,7 @@ namespace VL.Skia.CrossPlatform.Linux;
 internal static unsafe class LinuxApplication
 {
     static readonly Dictionary<uint, LinuxWindow> s_windows = new();
+    static readonly List<LinuxWindow> s_order = new(); // oldest first
     static Sdl.Event s_event;
     static bool s_started;
 
@@ -36,9 +37,30 @@ internal static unsafe class LinuxApplication
         s_started = true;
     }
 
-    public static void Register(LinuxWindow window) => s_windows[window.Id] = window;
+    public static void Register(LinuxWindow window)
+    {
+        s_windows[window.Id] = window;
+        s_order.Add(window);
+    }
 
-    public static void Unregister(LinuxWindow window) => s_windows.Remove(window.Id);
+    public static void Unregister(LinuxWindow window)
+    {
+        s_windows.Remove(window.Id);
+        s_order.Remove(window);
+    }
+
+    /// <summary>
+    /// Whether this window's swap waits for the display (VSync). Only one window does: the oldest one that is drawn.
+    /// With every window waiting, two windows would wait two vblanks per frame (30 fps on 60 Hz); the others swap
+    /// right away and show their frame at the next vblank of their own (tearing is up to the compositor).
+    /// </summary>
+    public static bool IsVSyncWindow(LinuxWindow window)
+    {
+        foreach (var w in s_order)
+            if (w.CanDraw)
+                return ReferenceEquals(w, window);
+        return false;
+    }
 
     /// <summary>Drains SDL's event queue and hands each event to its window. Allocates nothing.</summary>
     public static void Pump()
