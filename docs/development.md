@@ -1,0 +1,121 @@
+# Development
+
+## Layout
+
+```
+VL.Skia.CrossPlatform.vl   the package document (references lib/net10.0/VL.Skia.CrossPlatform.dll)
+help/                      HowTo_Skia3D.vl (+ .targets for exports from source)
+src/                       VL.Skia.CrossPlatform.csproj -> lib/net10.0/VL.Skia.CrossPlatform.dll
+  Common/                  platform independent: the two nodes, SkiaWindow, RendererInfo, RendererPacing
+                           (Background FPS, timer catch-up, phase lock), FrameLog, Input/ (key mapping, input
+                           translator with the touch cancel rule), Logging/, Offscreen/ (target base, CPU raster)
+  Gl/                      shared GL for Linux and Windows: the off-screen ring GlTarget, the GLES calls
+  Mac/                     MacRenderer (the frame), NSApplication and event pump, NSWindow + CAMetalLayer, Metal
+                           context, Skia Metal interop, MetalTarget, AppKit modal loops, ObjC runtime
+  Linux/                   LinuxRenderer, SDL 3 window and event pump, EGL/GLES context, LinuxGlTarget
+  Windows/                 WindowsRenderer, Win32 window, message pump and modal loops, Win32 calls, AngleTarget
+tests/VL.Skia.CrossPlatform.Tests/   xunit tests (dotnet test); tests/vvvv/ImGui_Input.vl: input test patch
+samples/TestHost/          the node under VL's console export host, with a C# test layer
+native/sdl3/build.sh       builds libSDL3.so for linux-x64 and linux-arm64 into runtimes/
+tools/export/              FromSource.targets: exports of patches here build the node from src
+tools/winforms-standin/    stand-in System.Windows.Forms.dll for macOS/Linux exports (a VL.Skia issue)
+tools/MainThreadProbe/     VL's console host with a probe: which thread the mainloop runs on
+tools/frames.py            summary of a VL_SKIA_FRAME_LOG csv
+tools/zip-mac.py           zips an export for the Mac with the executable bits kept
+docs/                      plan.md (status and open work), vl-skia-survey.md, spike/
+```
+
+VL.Core, VL.Core.Skia and SkiaSharp 2.88.8 are compile-only references (vvvv provides them).
+SkiaSharp.NativeAssets.macOS and .Linux are real dependencies, so macOS and Linux exports get libSkiaSharp.
+
+## Build and test
+
+    dotnet build src
+    dotnet test tests/VL.Skia.CrossPlatform.Tests
+    dotnet run --project samples/TestHost -c Release -- [options]
+
+The tests run on every system; platform tests return early elsewhere. On Windows they use hidden windows. On Linux
+they use SDL's offscreen driver (`SDL_VIDEO_DRIVER=offscreen` for the test host without a display).
+
+Edit the help patch in vvvv (Windows): close vvvv (it locks the DLL), then run `start.bat` (or
+`start.bat nobuild other.vl`). It builds `src`, makes `%LOCALAPPDATA%\VL.Skia.CrossPlatform\package-repository` (a
+junction to this repo) and starts the latest vvvv gamma with the patch and that package repository.
+
+### Test host
+
+TestHost runs Program.Main of a vvvv console export (`VL.App.ConsoleHost.ConsoleAppHost`) with a C# patch that uses
+Renderer (Cross-Platform) and a test layer: drag the square with the left mouse, rotate with the right, scale with the
+wheel, type text.
+
+| Option | |
+|---|---|
+| `--seconds N` | close the window after N seconds |
+| `--empty` | draw nothing and log the renderer's managed allocations per frame |
+| `--offscreen [PNG]` | Renderer (OffScreen Cross-Platform): readback pixel checks, 0 allocations, GPU time at 1080p and 4K (Windows, Linux: headless) |
+| `--screenshot PATH` | after 2 s, the drawable read back to PATH (macOS: to PATH-drawable.png, and `screencapture` of the window to PATH) |
+| `--space NAME`, `--bounds X,Y,W,H`, `--maxfps N` | space, initial bounds, MainLoop's Max FPS |
+| `--modal menu` | Windows: opens the system menu; frames must keep running in DefWindowProc's menu loop |
+| `--selftest` | macOS: synthetic AppKit mouse, key and scroll events, checks what the layer gets |
+| `--lifecycle` | macOS: bounds, full screen on and off, close button; the app must end by itself |
+| `--modal simulated` | macOS: a deferred mouse-down runs a tracking loop like a live resize; frames must keep running |
+| `--twowindows` | macOS: a second window: shared GRContext, input per window, pacing handed over |
+| `--deactivate N` | macOS: the app becomes inactive after N s; pacing must not change |
+
+## Switches
+
+| Variable | |
+|---|---|
+| `VL_SKIA_FRAME_LOG=path.csv` | per-frame timing of each window (interval, update, drawable, render, present, display time, GCs), written when the window closes or after `VL_SKIA_FRAME_LOG_SECONDS`. `python tools/frames.py path.csv` summarizes it |
+| `VL_SKIA_DEBUG_EVENTS=1` or a path | macOS: every AppKit event the pump sees. Windows: keyboard, focus and activation messages as the loop takes them and as the window gets them |
+| `VL_SKIA_CATCHUP=0` | no timer catch-up |
+| `VL_SKIA_PHASE=off` or ms | no phase lock, or the phase in ms after the vsync (default half a period) |
+| `VL_SKIA_MAX_PENDING=N` | macOS: frames waiting for the display before one is skipped (default 2) |
+| `VL_SKIA_MODAL_FRAMES=0` | macOS: no frames during AppKit's resize and move loops |
+| `VL_SKIA_RESIZE_TRANSACTION=0` | macOS: present as usual during a live resize |
+| `VL_SKIA_WARMUP=0` | macOS: no shader warm-up when the first window opens |
+| `VL_SKIA_OFFSCREEN_CPU=1` | Renderer (OffScreen Cross-Platform) draws on the CPU |
+| `VL_SKIA_GL=es` | Linux: no fallback to desktop OpenGL |
+
+## How it works
+
+- **Main thread.** vvvv's console export runs the mainloop on the process main thread; the window node pumps the
+  system's events from its Update without blocking. In the vvvv editor (Windows) WinForms runs the message loop.
+- **Modal loops.** Moving or resizing a window runs the system's own loop (AppKit tracking, DefWindowProc). In a
+  console export a frame is a message on VL's SingleThreadedSynchronizationContext: the event that starts such a loop
+  goes to the system after the frame, and while the loop runs a timer (macOS run loop timer, Windows 1 ms waker
+  thread) runs the waiting frames.
+- **Windows keyboard in the editor.** WinForms hands keyboard messages of windows it does not know to
+  IsDialogMessage. The window answers WM_GETDLGCODE with all keys, and a WH_GETMESSAGE hook hands WM_CHAR to it (the
+  dialog code would swallow it).
+- **Windows DPI.** Every Win32 or EGL call that sees sizes runs per-monitor DPI aware (v2) on the thread, since a
+  console export is DPI unaware.
+- **Pacing.** VL's timer schedules each tick an interval after the previous one fired, so late ticks add up and beat
+  against the display. With VSync and Max FPS at about the refresh rate, RendererPacing corrects the timer's next
+  interval through FrameClock.DesiredTimeDifference (the patch's value comes back when the window closes) and locks
+  the Update's phase to the display's vblanks: CAMetalDrawable presentation times on macOS, DWM's composition timing
+  on Windows, none on Linux. Only the oldest drawn window waits for VSync.
+- **Touch cancel rule.** VL has no TouchCancel yet (vvvv/VL.StandardLibs#728). Every contact that went down gets its
+  TouchUp on cancel, capture loss, focus loss, hide and dispose; held buttons and keys are released the same way.
+
+## Exports from this repository
+
+A `<Patch>.targets` next to the patch that imports `tools/export/FromSource.targets` (as `help/` has) makes vvvvc
+build the node from `src` instead of looking for a package, and adds the WinForms stand-in for macOS and Linux:
+
+    vvvvc.exe help\HowTo_Skia3D.vl --package-repositories <folder with a junction VL.Skia.CrossPlatform -> this repo>
+              --rid osx-arm64 --output-type Exe --self-contained false --output-directory artifacts\export\osx-arm64
+
+The same with `--rid win-x64`, `linux-x64` or `linux-arm64`. For the Mac, `python tools/zip-mac.py <app folder> <zip>
+<AppName>` keeps the executable bits.
+
+## Linux in WSL2
+
+Keep a clone on the Linux file system, sync from Windows and run there (git and pushes stay on Windows):
+
+    rsync -a --delete --exclude bin --exclude obj --exclude .git --exclude artifacts --exclude lib --exclude runtimes \
+      /mnt/c/<path to this repo>/ ~/VL.Skia.CrossPlatform/
+    export GALLIUM_DRIVER=d3d12
+    cd ~/VL.Skia.CrossPlatform && dotnet test tests/VL.Skia.CrossPlatform.Tests
+
+From Git Bash, call `wsl` with `MSYS_NO_PATHCONV=1`. `artifacts/sync-wsl.sh` (local) does the sync, tests, test host
+and off-screen test in one go. Rebuild SDL with `ZIG=<zig> bash native/sdl3/build.sh linux-x64`.
