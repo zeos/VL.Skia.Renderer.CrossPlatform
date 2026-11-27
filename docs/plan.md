@@ -178,6 +178,29 @@ Next steps, in order:
    Info, input rules including the touch cancel rule), a shared GL part (EGL/GLES context, the off-screen ring and its
    readback, used by Linux and the Windows ANGLE path) and one folder each for macOS, Linux and Windows. New Linux code
    is written so it moves there as it is.
+   Done on the PC (2026-11-27, 0b81be2 and de699c0): src/Common, src/Gl, src/Mac, src/Linux, src/Windows (README,
+   Layout). RendererNode only dispatches to MacRenderer, LinuxRenderer or WindowsRenderer; the Mac frame loop (Pump,
+   Info, Background FPS, catch-up with phase lock, render, live resize) moved unchanged into Mac/MacRenderer and paces
+   through the shared RendererPacing, which Linux uses too. Namespaces changed only for internal types (Gles and GlTarget
+   in .Gl; ObjC, Geometry and MetalTarget in .Mac); public nodes, pins and types are unchanged. No EGL code is shared yet:
+   Linux makes its context through SDL, Windows uses VL.Skia's; the shared EGL context comes with our own Windows path.
+   Windows and WSL: 178 tests pass, TestHost and its off-screen test pass headless in WSL. The Mac code only compiled
+   here (it builds on Windows).
+   **The next Mac session must verify** on the M1, after git pull (main at the restructure or later):
+   1. `dotnet build src` and `dotnet test tests/VL.Skia.CrossPlatform.Tests` (all pass, incl. the Metal tests).
+   2. `dotnet run --project samples/TestHost -c Release -- --selftest` (exit code 0).
+   3. `-- --lifecycle`: bounds, full screen on/off, close button; the app ends by itself.
+   4. `-- --modal simulated` (and by hand `resize`, `move`): frames keep running in AppKit's loops, no stuck button.
+   5. `-- --offscreen`: Result in the window, sync/async readback checks, 0 allocations, GPU time at 1080p and 4K.
+   6. `-- --twowindows` with `VL_SKIA_FRAME_LOG=/tmp/two.csv`: 180 of 180 frames in both windows, a click only in its
+      own window, the off-screen image in the second, catch-up stays on after the first closes; compare
+      `python3 tools/frames.py` with the numbers above (frame pacing table: doubled frames, ticks > 20 ms, latency).
+   7. `-- --deactivate 3 --seconds 8` with a frame log: pacing unchanged while the app is inactive but visible.
+   8. The HowTo_Skia3D export (osx-arm64) with VL_SKIA_FRAME_LOG: PerfMeter green, the Info and shader warm-up log
+      lines as before.
+   No intended behaviour change. Known behaviour kept as it was: while a Mac window is closed (hidden) its
+   renderer gives the patch's rate back every frame, so with a second window open the catch-up restarts each frame
+   (Linux gives it back once, when the window closes). If the two-window frame log shows that, switch the Mac to once.
 9. Then our own Windows path (decided by the author, 2026-11-27): Win32 window via P/Invoke, own message pump in Update,
    ANGLE (libEGL/libGLESv2) + GRContext.CreateGl, no WinForms, own input including the touch-cancel rule below. Goal:
    one console export that runs on all three systems. It replaces the VL.Skia WinForms fallback for exports; whether
@@ -187,8 +210,9 @@ Next steps, in order:
    window's top left (as in VL.Skia's Renderer (OffScreen)). Idea: a way to say where Result is drawn (a rectangle or
    transformation), and the node maps positions into image pixels (and drops events outside, optional).
 11. TODO (the author, 2026-11-27): Raspberry Pi 5 (linux-arm64) when the Pi is at hand: the export with --rid linux-arm64
-   (libSDL3.so for arm64 is in runtimes/), with a desktop and without one (KMS/DRM), frame pacing measured there with
-   VL_SKIA_FRAME_LOG (the first real Linux hardware: tune the blocking swap, item 7).
+   (libSDL3.so for arm64 is in runtimes/), with a desktop and as a kiosk without one (KMS/DRM), frame pacing measured
+   there with VL_SKIA_FRAME_LOG (the first real Linux hardware: the SDL_GL_SwapWindow blocking bursts seen in WSLg,
+   item 7).
 
 Touch and cancelled contacts (vvvv/VL.StandardLibs#728, "TouchNotificationKind - missing TouchCancel", open): VL has
 only TouchDown/Up/Move, and VL.Skia's WinForms TouchMessageProcessor and VL.Stride drop contacts the OS cancels

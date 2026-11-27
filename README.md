@@ -73,8 +73,18 @@ Behaviour, as on Windows:
   the system cancels it, the window loses focus, hides or goes away. 0 bytes allocated per frame. libSDL3.so for
   linux-x64 and linux-arm64 ships in runtimes/ (`native/sdl3/build.sh`, glibc 2.27 and newer). Background FPS (the app
   is in the background when none of its windows has the focus, or the window is minimized or covered) and the timer
-  catch-up as on the Mac; not yet the phase lock (EGL gives no presentation times). In WSL2 set `GALLIUM_DRIVER=d3d12` for the
-  GPU (otherwise llvmpipe); frame timing in WSLg is not representative.
+  catch-up as on the Mac; not yet the phase lock (EGL gives no presentation times).
+
+### Linux in WSL2 (WSLg)
+
+- Set `GALLIUM_DRIVER=d3d12` for the GPU, otherwise Mesa draws on the CPU. Check the Info line (or the "Window ...
+  opened" log line): it should name the GPU ("... on D3D12 (NVIDIA ...)"), not "llvmpipe".
+- `SDL_VIDEO_DRIVER=x11` or `SDL_VIDEO_DRIVER=wayland` picks the backend (SDL's default is X11 there). Wayland gives
+  native HiDPI (e.g. 1600 x 1200 px at scale 2 for an 800 x 600 window), X11 draws at scale 1.
+- EGL warnings at start are harmless in WSL (there is no DRM device node): on X11 "libEGL warning: DRI3 error: Could
+  not get DRI3 device", on Wayland "libEGL warning: failed to get driver name for fd -1" and "MESA-LOADER: failed to
+  retrieve device information".
+- Frame timing in WSLg is not representative (its own compositor, shown through RDP).
 
 ## Renderer (OffScreen Cross-Platform)
 
@@ -131,11 +141,17 @@ tools/zip-mac.py           zips an export for the Mac with the executable bits k
 tools/frames.py            summary of a VL_SKIA_FRAME_LOG csv (fps, long frames, doubled frames, latency, GCs)
 docs/spike/                the spike that proved the approach: findings and logs
 src/                       VL.Skia.CrossPlatform.csproj -> lib/net10.0/VL.Skia.CrossPlatform.dll
-  RendererNode.cs          the node (ProcessNode "Renderer (Cross-Platform)")
-  SkiaWindow.cs            the public window object
-  Input/                   platform-independent: key/modifier/text mapping, notifications and devices
-  Mac/                     NSApplication + event pump, NSWindow + CAMetalLayer, Metal GPU context, Skia Metal
-  Interop/ObjC.cs          the Objective-C runtime (blittable objc_msgSend signatures, cached selectors)
+  Common/                  platform independent
+    RendererNode.cs        the node "Renderer (Cross-Platform)": pins, keep-alive, hands each frame to the platform renderer
+    OffscreenRendererNode.cs  the node "Renderer (OffScreen Cross-Platform)"
+    SkiaWindow.cs, RendererInfo.cs  the public window object and Info
+    RendererPacing.cs      Background FPS (BackgroundPacer) and timer catch-up (TimerCatchUp) with optional phase lock
+    FrameLog.cs            VL_SKIA_FRAME_LOG; Input/ (keys, text, touch cancel rule), Logging/, Offscreen/ (target base, raster)
+  Gl/                      shared GL (Linux and the Windows ANGLE path): the off-screen ring GlTarget, the GLES calls
+  Mac/                     MacRenderer (the frame), NSApplication + event pump, NSWindow + CAMetalLayer, Metal context,
+                           Skia Metal, MetalTarget, ObjC runtime, AppKit coordinates
+  Linux/                   LinuxRenderer (the frame), SDL 3 window and event pump, EGL/GLES context, LinuxGlTarget
+  Windows/                 WindowsRenderer (VL.Skia's renderer window), AngleTarget (the GL ring on VL.Skia's context)
 tests/                     xunit tests of the mapping, the input translator and the coordinates (dotnet test)
 samples/TestHost/          the node under VL's own console export host, with a C# test layer
 ```
