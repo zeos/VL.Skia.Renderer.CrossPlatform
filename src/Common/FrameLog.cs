@@ -52,9 +52,10 @@ internal sealed class FrameLog
     readonly Record[] _records = new Record[Capacity];
     readonly IntPtr[] _drawables = new IntPtr[Capacity]; // retained until presentedTime is read
     readonly string _file;
+    readonly EventHandler _onExit;
     int _count;
     double _drawableStart, _phaseStart, _flushStart;
-    bool _written;
+    int _written; // 1 once the CSV is written (main thread, or the exit handler's thread)
     double _refreshRate;
 
     public void SetRefreshRate(double hz) => _refreshRate = hz;
@@ -68,11 +69,13 @@ internal sealed class FrameLog
         return new FrameLog(file);
     }
 
-    FrameLog(string file)
+    internal FrameLog(string file)
     {
         _file = file;
-        // An export stopped with SIGTERM or Ctrl+C does not dispose its window
-        AppDomain.CurrentDomain.ProcessExit += (_, _) => Write(0);
+        // An export stopped with SIGTERM or Ctrl+C does not dispose its window. Removed once written: the process does
+        // not keep every closed window's log alive.
+        _onExit = (_, _) => WriteFile(Volatile.Read(ref _count));
+        AppDomain.CurrentDomain.ProcessExit += _onExit;
     }
 
     ref Record Current => ref _records[_count];
@@ -178,7 +181,7 @@ internal sealed class FrameLog
             return;
         Current.Update = Ms(Now() - Current.Start);
         _count++;
-        if (s_seconds > 0 && !_written && _records[_count - 1].Start - _records[0].Start >= s_seconds)
+        if (s_seconds > 0 && _written == 0 && _records[_count - 1].Start - _records[0].Start >= s_seconds)
             Write(0);
     }
 
@@ -201,23 +204,32 @@ internal sealed class FrameLog
 
     static float Ms(double seconds) => (float)(seconds * 1000);
 
-    /// <summary>Writes the CSV (once) and releases the drawables still held.</summary>
+    /// <summary>Writes the CSV (once) and releases the drawables still held. Main thread.</summary>
     public void Write(double refreshRate)
     {
-        if (_written)
+        if (Volatile.Read(ref _written) != 0)
             return;
-        _written = true;
+        AppDomain.CurrentDomain.ProcessExit -= _onExit;
         if (refreshRate > 0)
             _refreshRate = refreshRate;
-        refreshRate = _refreshRate;
         for (int i = Math.Max(0, _count - PresentedDelay); i < _count; i++)
             ReadPresented(i);
+        WriteFile(_count);
+    }
+
+    /// <summary>Writes the first <paramref name="count"/> records; also from the exit handler's thread, so no ObjC
+    /// calls here (the drawables still held go with the process then).</summary>
+    void WriteFile(int count)
+    {
+        if (Interlocked.Exchange(ref _written, 1) != 0)
+            return;
+        var refreshRate = _refreshRate;
         var c = CultureInfo.InvariantCulture;
         var sb = new StringBuilder();
         sb.AppendLine($"# refresh {refreshRate.ToString(c)} Hz; times in ms; start and presented relative to the first frame");
         sb.AppendLine("frame,start,interval,update,drawable,render,present,paced,presented,presentedInterval,latency,gc0,gc1,gc2,phase,layer,flush,width,height,liveResize");
-        double t0 = _count > 0 ? _records[0].Start : 0, lastPresented = 0;
-        for (int i = 0; i < _count; i++)
+        double t0 = count > 0 ? _records[0].Start : 0, lastPresented = 0;
+        for (int i = 0; i < count; i++)
         {
             ref var r = ref _records[i];
             var interval = i > 0 ? (r.Start - _records[i - 1].Start) * 1000 : 0;
