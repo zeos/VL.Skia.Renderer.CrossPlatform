@@ -237,6 +237,8 @@ internal static class Sel
     public static readonly IntPtr SetColorspace = R("setColorspace:");
     public static readonly IntPtr ContainsPoint = R("mouse:inRect:");
     public static readonly IntPtr WindowNumber = R("windowNumber");
+    public static readonly IntPtr SetFrameSize = R("setFrameSize:");
+    public static readonly IntPtr InLiveResize = R("inLiveResize");
     public static readonly IntPtr MouseLocation = R("mouseLocation");
     public static readonly IntPtr WindowNumberAtPoint = R("windowNumberAtPoint:belowWindowWithWindowNumber:");
     public static readonly IntPtr ConvertPointFromScreen = R("convertPointFromScreen:");

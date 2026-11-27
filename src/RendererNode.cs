@@ -21,12 +21,17 @@ public sealed class RendererNode : IDisposable
     readonly NodeContext _nodeContext;
     readonly AppHost _appHost;
     readonly MacWindow _window;
-    readonly SetSpaceUpstream2 _space = new();
+    readonly SetSpaceUpstream2 _spaceLayer = new();
     readonly RenderStopwatch _stopwatch = new();
     readonly IDisposable _subscription;
     readonly CallerInfoCache _callerInfos = new();
     IDisposable? _keepAlive;
     ILayer? _layer;
+    ILayer? _input;
+    Color4 _color;
+    bool _clear;
+    CommonSpace _spaceKind;
+    bool _enabled = true;
     CallerInfo? _lastCallerInfo;
     bool _enableKeyboardShortcuts = true;
     bool _disposed;
@@ -41,6 +46,7 @@ public sealed class RendererNode : IDisposable
             throw new PlatformNotSupportedException("Renderer (Cross-Platform) runs on macOS for now; use VL.Skia's Renderer on Windows");
         _window = new MacWindow(_appHost, bounds, "Skia");
         _subscription = _window.Notifications.Subscribe(OnNotification);
+        _window.LiveResize = OnLiveResize;
         _keepAlive = _appHost.KeepAlive();
     }
 
@@ -87,9 +93,11 @@ public sealed class RendererNode : IDisposable
         isOpen = false;
         if (_disposed)
             return;
+        _enabled = enabled;
 
-        _space.Update(input, out var spaced, space);
+        _spaceLayer.Update(input, out var spaced, space);
         _layer = input != null ? spaced : null;
+        (_input, _color, _clear, _spaceKind) = (input, color, clear, space);
         _enableKeyboardShortcuts = enableKeyboardShortcuts;
 
         var pool = objc_autoreleasePoolPush();
@@ -108,38 +116,60 @@ public sealed class RendererNode : IDisposable
                 _stopwatch.Reset();
                 return;
             }
-
-            var surface = _window.BeginFrame(out var drawable);
-            if (surface == null)
-                return;
-            _stopwatch.StartRender();
-            var canvas = surface.Canvas;
-            var saveCount = canvas.Save();
-            try
-            {
-                canvas.ResetMatrix();
-                if (clear)
-                    canvas.Clear(ToSKColor(color));
-                var callerInfo = _lastCallerInfo = _callerInfos.Get(surface, _window.SizeInPixels, _window.Scaling, _window.Gpu.GRContext);
-                _layer?.Render(callerInfo);
-            }
-            catch (Exception e)
-            {
-                RuntimeGraph.ReportException(e, _appHost);
-            }
-            finally
-            {
-                canvas.RestoreToCount(saveCount);
-            }
-            AfterRender?.Invoke(surface);
-            _window.EndFrame(surface, drawable);
-            _stopwatch.EndRender();
-            renderTime = _stopwatch.RenderTime;
+            if (RenderFrame())
+                renderTime = _stopwatch.RenderTime;
         }
         finally
         {
             objc_autoreleasePoolPop(pool);
         }
+    }
+
+    /// <summary>Draws the current layer into the next drawable and presents it. Inside an autorelease pool.</summary>
+    bool RenderFrame()
+    {
+        var surface = _window.BeginFrame(out var drawable);
+        if (surface == null)
+            return false;
+        _stopwatch.StartRender();
+        var canvas = surface.Canvas;
+        var saveCount = canvas.Save();
+        try
+        {
+            canvas.ResetMatrix();
+            if (_clear)
+                canvas.Clear(ToSKColor(_color));
+            // What VL.Skia's WithinCommonSpace layer does, without its per-frame CallerInfo: the space's transformation
+            // and the CallerInfo with it are cached per surface and rebuilt only when size, scale or space change
+            ref readonly var entry = ref _callerInfos.Get(surface, _window.SizeInPixels, _window.Scaling, _spaceKind, _window.Gpu.GRContext, _spaceLayer);
+            _lastCallerInfo = entry.Base;
+            if (_input != null)
+            {
+                canvas.SetMatrix(entry.Spaced.Transformation);
+                _input.Render(entry.Spaced);
+            }
+        }
+        catch (Exception e)
+        {
+            RuntimeGraph.ReportException(e, _appHost);
+        }
+        finally
+        {
+            canvas.RestoreToCount(saveCount);
+        }
+        AfterRender?.Invoke(surface);
+        _window.EndFrame(surface, drawable);
+        _stopwatch.EndRender();
+        return true;
+    }
+
+    // During a live resize the mainloop stands still (AppKit's own loop runs inside Pump): draw the last layer
+    void OnLiveResize()
+    {
+        if (!_enabled || _disposed)
+            return;
+        using var _ = _appHost.MakeCurrentIfNone();
+        RenderFrame();
     }
 
     // The export stays alive while the window is open; closing it lets the app end (as closing VL.Skia's Renderer
@@ -199,37 +229,48 @@ public sealed class RendererNode : IDisposable
     }
 
     /// <summary>
-    /// One CallerInfo per drawable surface: rebuilt only when the size or scale changes, so a frame does not allocate.
+    /// CallerInfos per drawable surface (the renderer's own, and the one in the chosen space), rebuilt only when the
+    /// size, scale or space change, so a frame does not allocate.
     /// </summary>
     sealed class CallerInfoCache
     {
-        readonly SKSurface?[] _surfaces = new SKSurface?[4];
-        readonly CallerInfo?[] _infos = new CallerInfo?[4];
+        public struct Entry
+        {
+            public SKSurface? Surface;
+            public CallerInfo Base, Spaced;
+        }
+
+        readonly Entry[] _entries = new Entry[4];
         Int2 _size;
         float _scale;
+        CommonSpace _spaceKind;
 
-        public CallerInfo Get(SKSurface surface, Int2 size, float scale, GRContext context)
+        public ref readonly Entry Get(SKSurface surface, Int2 size, float scale, CommonSpace space, GRContext context, SetSpaceUpstream2 spaceLayer)
         {
-            if (size != _size || scale != _scale)
+            if (size != _size || scale != _scale || space != _spaceKind)
             {
-                Array.Clear(_surfaces);
-                Array.Clear(_infos);
-                (_size, _scale) = (size, scale);
+                Array.Clear(_entries);
+                (_size, _scale, _spaceKind) = (size, scale, space);
             }
-            for (int i = 0; i < _surfaces.Length; i++)
+            var free = -1;
+            for (int i = 0; i < _entries.Length; i++)
             {
-                if (ReferenceEquals(_surfaces[i], surface))
-                    return _infos[i]!;
-                if (_surfaces[i] == null)
-                {
-                    _surfaces[i] = surface;
-                    return _infos[i] = CallerInfo.InRenderer(size.X, size.Y, surface, context, scale);
-                }
+                if (ReferenceEquals(_entries[i].Surface, surface))
+                    return ref _entries[i];
+                if (free < 0 && _entries[i].Surface == null)
+                    free = i;
             }
-            Array.Clear(_surfaces);
-            Array.Clear(_infos);
-            _surfaces[0] = surface;
-            return _infos[0] = CallerInfo.InRenderer(size.X, size.Y, surface, context, scale);
+            if (free < 0)
+            {
+                Array.Clear(_entries);
+                free = 0;
+            }
+            ref var e = ref _entries[free];
+            e.Surface = surface;
+            e.Base = CallerInfo.InRenderer(size.X, size.Y, surface, context, scale);
+            spaceLayer.UpdateTransformation(e.Base.ViewportBounds, space, scale);
+            e.Spaced = e.Base.WithTransformation(spaceLayer.Transformation);
+            return ref e;
         }
     }
 }

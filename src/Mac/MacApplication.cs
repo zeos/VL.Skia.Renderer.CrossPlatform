@@ -156,6 +156,7 @@ internal static unsafe class MacApplication
         class_addMethod(cls, Sel.KeyDown, (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, void>)&Ignore, "v@:@");
         class_addMethod(cls, Sel.KeyUp, (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, void>)&Ignore, "v@:@");
         class_addMethod(cls, Sel.FlagsChanged, (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, void>)&Ignore, "v@:@");
+        class_addMethod(cls, Sel.SetFrameSize, (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, CGSize, void>)&SetFrameSize, "v@:{CGSize=dd}");
         objc_registerClassPair(cls);
         return cls;
     }
@@ -176,6 +177,43 @@ internal static unsafe class MacApplication
     [UnmanagedCallersOnly] static byte Yes(IntPtr self, IntPtr sel) => 1;
     [UnmanagedCallersOnly] static byte YesWithArg(IntPtr self, IntPtr sel, IntPtr arg) => 1;
     [UnmanagedCallersOnly] static void Ignore(IntPtr self, IntPtr sel, IntPtr arg) { }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct ObjCSuper { public IntPtr Receiver, SuperClass; }
+
+    [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_msgSendSuper")]
+    static extern void SendSuper(ref ObjCSuper super, IntPtr sel, CGSize size);
+
+    static IntPtr s_nsView;
+
+    // While the user resizes a window AppKit runs its own event loop inside sendEvent: (in Pump), so the mainloop
+    // stands still until the mouse is released. Like WM_PAINT for VL.Skia on Windows, the window then draws the last
+    // layer at each new size, so the content follows the frame.
+    [UnmanagedCallersOnly]
+    static void SetFrameSize(IntPtr self, IntPtr sel, CGSize size)
+    {
+        if (s_nsView == IntPtr.Zero)
+            s_nsView = Class("NSView");
+        var super = new ObjCSuper { Receiver = self, SuperClass = s_nsView };
+        SendSuper(ref super, sel, size);
+        if (B(self, Sel.InLiveResize) == 0)
+            return;
+        foreach (var window in s_windows.Values)
+        {
+            if (window.View == self)
+            {
+                try
+                {
+                    window.OnLiveResize();
+                }
+                catch (Exception e)
+                {
+                    Console.Error.WriteLine($"[VL.Skia.CrossPlatform] live resize: {e}");
+                }
+                break;
+            }
+        }
+    }
 
     [UnmanagedCallersOnly]
     static ulong ShouldTerminate(IntPtr self, IntPtr sel, IntPtr app)

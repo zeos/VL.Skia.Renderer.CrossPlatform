@@ -98,6 +98,26 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
     }
 
     public IntPtr Handle => _window;
+    public IntPtr View => _view;
+
+    /// <summary>Called while the user resizes the window (AppKit's live resize loop): draw a frame at the new size.</summary>
+    public Action? LiveResize { get; set; }
+
+    public void OnLiveResize()
+    {
+        if (_disposed || !_open)
+            return;
+        var pool = objc_autoreleasePoolPush();
+        try
+        {
+            UpdateState();
+            LiveResize?.Invoke();
+        }
+        finally
+        {
+            objc_autoreleasePoolPop(pool);
+        }
+    }
     public long WindowNumber => L(_window, Sel.WindowNumber);
     public MetalContext Gpu => _gpu.Context;
     public string DeviceName => _gpu.Context.DeviceName;

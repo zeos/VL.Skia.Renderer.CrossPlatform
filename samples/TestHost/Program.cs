@@ -12,6 +12,7 @@ using VL.Skia.CrossPlatform.Mac;
 //   --seconds N         close the window after N seconds (the app should then end by itself)
 //   --screenshot PATH   capture the window to PATH after 2 seconds (screencapture -l)
 //   --selftest          post synthetic AppKit input events and check the notifications the layer gets
+//   --lifecycle         resize, full screen on/off, close button: the app must end by itself
 //   --empty             draw nothing and log the managed allocations per frame of the renderer itself
 //   --space NAME        Normalized (default), DIP, DIPTopLeft, PixelTopLeft
 //   --bounds X,Y,W,H    initial client bounds in DIP
@@ -28,11 +29,11 @@ using (var host = new ConsoleAppHost(c => new Patch(c, options), s => { ((Patch)
 Out.Log($"host ended: exit code {Patch.ExitCode}");
 return Patch.ExitCode;
 
-sealed record Options(double Seconds, string? Screenshot, bool SelfTest, bool Empty, CommonSpace Space, RectangleF Bounds)
+sealed record Options(double Seconds, string? Screenshot, bool SelfTest, bool Lifecycle, bool Empty, CommonSpace Space, RectangleF Bounds)
 {
     public static Options Parse(string[] args)
     {
-        double seconds = 0; string? shot = null; bool self = false, empty = false;
+        double seconds = 0; string? shot = null; bool self = false, life = false, empty = false;
         var space = CommonSpace.Normalized; var bounds = default(RectangleF);
         for (int i = 0; i < args.Length; i++)
         {
@@ -42,6 +43,7 @@ sealed record Options(double Seconds, string? Screenshot, bool SelfTest, bool Em
                 case "--screenshot": shot = args[++i]; break;
                 case "--selftest": self = true; break;
                 case "--empty": empty = true; break;
+                case "--lifecycle": life = true; break;
                 case "--space": space = Enum.Parse<CommonSpace>(args[++i]); break;
                 case "--bounds":
                     var v = args[++i].Split(',').Select(s => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
@@ -49,7 +51,7 @@ sealed record Options(double Seconds, string? Screenshot, bool SelfTest, bool Em
                     break;
             }
         }
-        return new(seconds, shot, self, empty, space, bounds);
+        return new(seconds, shot, self, life, empty, space, bounds);
     }
 }
 
@@ -61,11 +63,12 @@ sealed class Patch : IDisposable
     readonly RendererNode _renderer;
     readonly TestLayer _layer;
     readonly SelfTest? _selfTest;
+    readonly LifecycleTest? _lifecycle;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     double _lastFps;
     int _frames, _framesSinceFps;
     bool _shotTaken, _closed;
-    long _allocStart;
+    long _allocInRenderer;
 
     public Patch(NodeContext context, Options options)
     {
@@ -75,22 +78,25 @@ sealed class Patch : IDisposable
         _layer = new TestLayer(window.DeviceName) { Empty = options.Empty };
         if (options.SelfTest)
             _selfTest = new SelfTest(window, _layer);
+        if (options.Lifecycle)
+            _lifecycle = new LifecycleTest(window);
         Out.Log($"patch Create: window {window.WindowNumber}, GPU {window.DeviceName}, client bounds {window.ClientBounds}, " +
                     $"{window.SizeInPixels.X}x{window.SizeInPixels.Y} px, scaling {window.Scaling}, main thread {MacApplication.IsMainThread}");
     }
 
     public void Update()
     {
+        var before = GC.GetAllocatedBytesForCurrentThread();
         _renderer.Update(_layer, "Renderer (Cross-Platform) test", new Color4(0.08f, 0.09f, 0.12f, 1), true, _options.Space,
             true, true, true, true, out var isOpen, out var renderTime);
+        if (_frames >= 120)
+            _allocInRenderer += GC.GetAllocatedBytesForCurrentThread() - before;
         _frames++;
         _framesSinceFps++;
         var t = _clock.Elapsed.TotalSeconds;
 
-        if (_frames == 120 && _options.Empty)
-            _allocStart = GC.GetAllocatedBytesForCurrentThread();
-        if (_frames == 720 && _options.Empty)
-            Out.Log($"allocations: {(GC.GetAllocatedBytesForCurrentThread() - _allocStart) / 600.0:F1} bytes per frame over 600 frames (renderer + host, empty layer)");
+        if (_frames == 600 && _options.Empty)
+            Out.Log($"allocations in Renderer (Cross-Platform) Update: {_allocInRenderer / 480.0:F1} bytes per frame over 480 frames (empty layer)");
 
         if (t - _lastFps >= 1)
         {
@@ -122,6 +128,7 @@ sealed class Patch : IDisposable
         }
 
         _selfTest?.Update(_frames);
+        _lifecycle?.Update(_frames);
 
         if (_options.Seconds > 0 && t > _options.Seconds && !_closed)
         {
@@ -141,6 +148,8 @@ sealed class Patch : IDisposable
         Out.Log("patch Dispose");
         if (_selfTest != null)
             ExitCode = _selfTest.Passed ? 0 : 1;
+        if (_lifecycle != null && !_lifecycle.Passed)
+            ExitCode = 1;
         _renderer.Dispose();
     }
 }
