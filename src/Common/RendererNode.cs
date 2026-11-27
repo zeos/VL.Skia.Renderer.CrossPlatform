@@ -21,7 +21,7 @@ namespace VL.Skia.CrossPlatform;
 public sealed class RendererNode : IDisposable
 {
     readonly AppHost _appHost;
-    readonly ILogger _logger;
+    readonly ConsoleMirrorLogger _logger;
     readonly MacRenderer? _mac;
     readonly Linux.LinuxRenderer? _linux;
     readonly WindowsRenderer? _windows;
@@ -117,7 +117,7 @@ public sealed class RendererNode : IDisposable
     {
         renderTime = 0;
         isOpen = false;
-        ConsoleMirrorLogger.Enabled = logToConsole;
+        _logger.Enabled = logToConsole; // this renderer's messages only: another renderer's pin does not change them
         if (_mac != null)
             _mac.Update(input, title, color, clear, space, showCursor, vSync, enableKeyboardShortcuts, enabled, backgroundFps, out isOpen, out renderTime);
         else if (_linux != null)

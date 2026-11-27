@@ -4,15 +4,16 @@ using VL.Core;
 namespace VL.Skia.CrossPlatform.Logging;
 
 /// <summary>
-/// Forwards to the logger of the AppHost and, while <see cref="Enabled"/> (Renderer (Cross-Platform)'s Log To Console pin), also writes
+/// Forwards to the logger of the AppHost and, while <see cref="Enabled"/> (the Log To Console pin of the Renderer (Cross-Platform)
+/// that owns this logger; per node, not for the whole app), also writes
 /// Information and above to the console: an exported app has no log window, and its LoggerFactory prints nothing, so
 /// the log of an export (stdout) shows window, GPU and screen changes and errors. Taken from VL.WebRenderer.
 /// One line "VL.Skia.CrossPlatform &lt;level&gt;: &lt;message&gt;", the exception on the lines after it. Logging is rare, off the hot path.
 /// </summary>
 internal sealed class ConsoleMirrorLogger : ILogger
 {
-    /// <summary>Console mirroring of all loggers of this package, set by the Log To Console pin of Renderer (Cross-Platform).</summary>
-    internal static volatile bool Enabled = true;
+    /// <summary>Console mirroring of this logger (the node's and what it hands it to): its Log To Console pin.</summary>
+    internal volatile bool Enabled = true;
 
     // The process's stdout itself, not Console.Out: in an exported app Console.Out may be replaced by a writer that
     // drops the line break of WriteLine, so on macOS every message ran into the next one in <App>.log
@@ -29,14 +30,14 @@ internal sealed class ConsoleMirrorLogger : ILogger
     }
 
     /// <summary>The logger for <typeparamref name="T"/> from the AppHost, mirrored to the console while <see cref="Enabled"/>.</summary>
-    internal static ILogger Create<T>(AppHost appHost)
+    internal static ConsoleMirrorLogger Create<T>(AppHost appHost)
         => new ConsoleMirrorLogger(appHost.LoggerFactory.CreateLogger<T>());
 
     public IDisposable? BeginScope<TState>(TState state) where TState : notnull => _inner.BeginScope(state);
 
     public bool IsEnabled(LogLevel logLevel) => Mirrors(logLevel) || _inner.IsEnabled(logLevel);
 
-    static bool Mirrors(LogLevel logLevel) => Enabled && logLevel >= LogLevel.Information && logLevel != LogLevel.None;
+    bool Mirrors(LogLevel logLevel) => Enabled && logLevel >= LogLevel.Information && logLevel != LogLevel.None;
 
     public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
     {
