@@ -158,6 +158,10 @@ Next steps, in order:
    ANGLE (libEGL/libGLESv2) + GRContext.CreateGl, no WinForms, own input including the touch-cancel rule below. Goal:
    one console export that runs on all three systems. It replaces the VL.Skia WinForms fallback for exports; whether
    the editor keeps VL.Skia's window is decided then.
+9. TODO (the author, 2026-11-27): Renderer (OffScreen Cross-Platform): map the mouse onto a scaled or moved Result. Today
+   the window's Mouse goes into the off-screen layer in window pixels, which only fits when Result is drawn 1:1 at the
+   window's top left (as in VL.Skia's Renderer (OffScreen)). Idea: a way to say where Result is drawn (a rectangle or
+   transformation), and the node maps positions into image pixels (and drops events outside, optional).
 
 Touch and cancelled contacts (vvvv/VL.StandardLibs#728, "TouchNotificationKind - missing TouchCancel", open): VL has
 only TouchDown/Up/Move, and VL.Skia's WinForms TouchMessageProcessor and VL.Stride drop contacts the OS cancels
