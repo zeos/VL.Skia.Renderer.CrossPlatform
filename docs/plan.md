@@ -141,6 +141,7 @@ Next steps, in order:
    In vvvv 0399 (the author, over RDP): Result drawn in Renderer (Cross-Platform), Mouse/Keyboard from the window into
    the off-screen layer (Camera (Orbit) at 1:1) work. Mouse positions are not mapped when Result is drawn scaled or
    placed elsewhere (as in VL.Skia).
+   Readback stays Off / Sync / Async (decided by the author, 2026-11-27).
 3. Unit tests and a test-host run (offscreen image drawn in the window, readback pixels, GPU time at 1080p and 4K),
    help patch HowTo_OffScreen.vl (PC). Unit tests and test host done (abeec8f; Windows: AngleTargetTests, test host
    `--offscreen` headless); the help patch is open (with the author).
