@@ -1,0 +1,100 @@
+# VL.Skia.CrossPlatform
+
+Native, GPU-accelerated Skia windows for [vvvv gamma](https://visualprogramming.net) on macOS (Linux later): the
+node **Renderer (Cross-Platform)** in category Graphics.Skia shows a Layer in a native window, in the editor's patches
+and in exported console apps. Spec: [docs/plan.md](docs/plan.md); what it has to match in VL.Skia:
+[docs/vl-skia-survey.md](docs/vl-skia-survey.md). The spike that proved the approach is in [spike/](spike/README.md).
+
+Status: milestone 1 (plan steps 1–4, macOS) works in a test host on Apple Silicon; not yet tried inside a vvvv export.
+
+## Renderer (Cross-Platform)
+
+| Pin | | |
+|---|---|---|
+| Bounds (Create) | in | Initial client bounds in DIP from the top left of the primary screen. Empty: 600×400, centered |
+| Input | in | The Layer |
+| Title | in | Window title, default "Skia" |
+| Color, Clear | in | Clear color and whether to clear, as VL.Skia's Renderer |
+| Space | in | Normalized (default), DIP, DIPTopLeft, PixelTopLeft, as VL.Skia's Renderer (WithinCommonSpace) |
+| Show Cursor, VSync, Enabled | in | As VL.Skia's Renderer |
+| Enable Keyboard Shortcuts | in | F11 or Alt+Enter toggle full screen (Ctrl+Cmd+F and the green button always do) |
+| Window | out | The window object (SkiaWindow: Title, Client Bounds, SetClientBounds, Full Screen, Show, Close, Scaling, Size In Pixels, Is Focused, Notifications) |
+| Mouse, Keyboard | out | VL's Mouse and Keyboard devices of the window |
+| Client Bounds | out | Client area in DIP |
+| Is Open | out | False once the user closed the window |
+| Render Time | out | µs to draw and submit the frame |
+
+Behaviour, as on Windows:
+
+- Notifications (MouseDown/Up/Move/Wheel/HorizontalWheel, injected MouseClick, KeyDown/Up, KeyPress, Got/LostFocus,
+  client area) go into the layer's Notify, in pixels of the client area, sender = the window (IProjectionSpace,
+  IWorldSpace2d). So Camera (Orbit), Skia3D orbiting and ImGui get input as with VL.Skia's Renderer.
+- Keys are VL Keys (Windows virtual keys). Letters follow the keyboard layout, everything else the key position.
+  **Command counts as Control** (modifier and key code), so Ctrl shortcuts of Windows patches work with Cmd on a Mac;
+  the physical Control key is Control too. Option is Alt.
+- Trackpad and Magic Mouse scrolling is precise: 12 wheel units per point (one line of 10 points = one notch of 120),
+  fractions carry over, a new gesture starts from zero; the user's scroll direction setting is respected; momentum
+  scrolling arrives as wheel events too. Horizontal scrolling as MouseHorizontalWheel (positive = right).
+- Closing the window hides it; Is Open goes false. An exported console app stays alive while a window is open and ends
+  when the last one is closed. Cmd+Q closes all windows (the patch's Dispose runs as usual) instead of exit().
+- Retina: the drawable is in pixels (2× on Retina), the layer gets Scaling = backingScaleFactor; scale changes (moving
+  to another screen) are picked up each frame.
+- One GPU context per app (Metal device, queue, GRContext), shared by all windows. One AppKit event pump for all
+  windows, called from each renderer's Update on the main thread (vvvv's console export runs the mainloop there).
+  It never waits for events.
+- VSync: CAMetalLayer displaySyncEnabled. With VSync on, a frame waits for a free drawable only when three are queued
+  (as a swap chain), which paces a faster mainloop to the display, like VL.Skia on Windows. Occluded or minimized
+  windows are not drawn (nextDrawable would wait for them).
+- While the user resizes a window, AppKit runs its own loop and the mainloop stands still (as during a WinForms resize
+  on Windows); the window then draws the last layer at each new size.
+- No managed allocations per frame in the renderer itself (measured: 0 bytes/frame with an empty layer): drawable
+  surfaces, render targets and CallerInfos are cached per drawable texture.
+- On Windows and Linux the node is inert for now (no window, empty Mouse/Keyboard), so patches using it still open
+  there; on Windows VL.Skia's Renderer is the one to use (plan step 7).
+
+## Layout
+
+```
+src/                       VL.Skia.CrossPlatform.csproj -> lib/net10.0/VL.Skia.CrossPlatform.dll
+  RendererNode.cs          the node (ProcessNode "Renderer (Cross-Platform)")
+  SkiaWindow.cs            the public window object
+  Input/                   platform-independent: key/modifier/text mapping, notifications and devices
+  Mac/                     NSApplication + event pump, NSWindow + CAMetalLayer, Metal GPU context, Skia Metal
+  Interop/ObjC.cs          the Objective-C runtime (blittable objc_msgSend signatures, cached selectors)
+tests/                     xunit tests of the mapping, the input translator and the coordinates (dotnet test)
+samples/TestHost/          the node under VL's own console export host, with a C# test layer
+spike/                     the earlier spike: main-thread probe and Metal window
+```
+
+VL.Core, VL.Core.Skia (2026.8.0-0392) and SkiaSharp 2.88.8 are compile-only references (vvvv provides them);
+SkiaSharp.NativeAssets.macOS 2.88.8 is a real dependency so macOS exports get libSkiaSharp.dylib.
+
+## Build and test on a Mac (.NET 10 SDK)
+
+    dotnet build src
+    dotnet test tests/VL.Skia.CrossPlatform.Tests
+    dotnet run --project samples/TestHost -c Release
+
+TestHost runs Program.Main of a vvvv console export (`VL.App.ConsoleHost.ConsoleAppHost`) with a C# patch that uses
+Renderer (Cross-Platform) and a test layer: drag the square with the left mouse, rotate it with the right, scale it with
+the wheel, type text; the last notifications are listed. Options:
+
+| Option | |
+|---|---|
+| `--selftest` | posts synthetic AppKit mouse, key and scroll events and checks what the layer gets (exit code 1 on failure) |
+| `--lifecycle` | SetClientBounds, full screen on and off, then the close button: the app must end by itself |
+| `--empty` | draws nothing and logs the renderer's managed allocations per frame |
+| `--screenshot PATH` | after 2 s: `screencapture` of the window (needs Screen Recording permission) and the drawable read back to `PATH-drawable.png` |
+| `--space NAME`, `--bounds X,Y,W,H`, `--seconds N` | space, initial bounds, close after N seconds |
+
+Set `VL_SKIA_DEBUG_EVENTS=1` to log every AppKit event the pump sees (stderr).
+
+## Open
+
+- LICENSE: to decide.
+- Text input is per key (NSEvent characters): dead keys and input methods (accents via Option+e, CJK) do not compose
+  yet; that needs NSTextInputClient.
+- Pinch, rotate and smart-zoom trackpad gestures are not forwarded yet (VL's GestureNotification is shaped after
+  Windows' WM_GESTURE).
+- Renderer (OffScreen Cross-Platform), several screens for Bounds (a rectangle off all screens), Always On Top,
+  Commands: later steps of the plan.

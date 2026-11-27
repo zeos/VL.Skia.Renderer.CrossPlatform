@@ -20,7 +20,8 @@ public sealed class RendererNode : IDisposable
 {
     readonly NodeContext _nodeContext;
     readonly AppHost _appHost;
-    readonly MacWindow _window;
+    readonly MacWindow? _native;
+    MacWindow _window => _native!;
     readonly SetSpaceUpstream2 _spaceLayer = new();
     readonly RenderStopwatch _stopwatch = new();
     readonly IDisposable _subscription;
@@ -43,8 +44,14 @@ public sealed class RendererNode : IDisposable
         _nodeContext = nodeContext;
         _appHost = nodeContext.AppHost;
         if (!OperatingSystem.IsMacOS())
-            throw new PlatformNotSupportedException("Renderer (Cross-Platform) runs on macOS for now; use VL.Skia's Renderer on Windows");
-        _window = new MacWindow(_appHost, bounds, "Skia");
+        {
+            // Windows and Linux come later (on Windows VL.Skia's Renderer does the job): stay inert so patches using
+            // this node still open in the editor there
+            _subscription = System.Reactive.Disposables.Disposable.Empty;
+            _disposed = true;
+            return;
+        }
+        _native = new MacWindow(_appHost, bounds, "Skia");
         _subscription = _window.Notifications.Subscribe(OnNotification);
         _window.LiveResize = OnLiveResize;
         _keepAlive = _appHost.KeepAlive();
@@ -53,17 +60,17 @@ public sealed class RendererNode : IDisposable
     /// <summary>Test hook: called with the frame's surface after the layer drew into it, before it is presented.</summary>
     internal Action<SKSurface>? AfterRender { get; set; }
 
-    /// <summary>The native window.</summary>
-    public SkiaWindow Window => _window;
+    /// <summary>The native window (null where the node does not run yet: Windows, Linux).</summary>
+    public SkiaWindow? Window => _native;
 
     /// <summary>The window's mouse (pixels of the client area).</summary>
-    public Mouse Mouse => _window.Mouse;
+    public Mouse Mouse => _native?.Mouse ?? Mouse.Empty;
 
     /// <summary>The window's keyboard.</summary>
-    public Keyboard Keyboard => _window.Keyboard;
+    public Keyboard Keyboard => _native?.Keyboard ?? Keyboard.Empty;
 
     /// <summary>The client area in DIP, from the top left of the primary screen.</summary>
-    public RectangleF ClientBounds => _window.IsOpen ? _window.ClientBounds : default;
+    public RectangleF ClientBounds => _native is { IsOpen: true } w ? w.ClientBounds : default;
 
     /// <param name="input">The layer to show.</param>
     /// <param name="title">Window title.</param>
@@ -223,7 +230,7 @@ public sealed class RendererNode : IDisposable
             return;
         _disposed = true;
         _subscription.Dispose();
-        _window.Dispose();
+        _native?.Dispose();
         _keepAlive?.Dispose();
         _keepAlive = null;
     }

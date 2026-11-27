@@ -74,7 +74,7 @@ sealed class Patch : IDisposable
     {
         _options = options;
         _renderer = new RendererNode(context, options.Bounds);
-        var window = (MacWindow)_renderer.Window;
+        var window = (MacWindow)_renderer.Window!;
         _layer = new TestLayer(window.DeviceName) { Empty = options.Empty };
         if (options.SelfTest)
             _selfTest = new SelfTest(window, _layer);
@@ -102,7 +102,7 @@ sealed class Patch : IDisposable
         {
             _layer.Fps = _framesSinceFps / (t - _lastFps);
             Out.Log($"{_layer.Fps:F0} fps, frame {_frames}, open {isOpen}, render {renderTime:F0} µs, " +
-                        $"{_renderer.Window.SizeInPixels.X}x{_renderer.Window.SizeInPixels.Y} px, scaling {_renderer.Window.Scaling}, bounds {_renderer.ClientBounds}");
+                        $"{_renderer.Window!.SizeInPixels.X}x{_renderer.Window!.SizeInPixels.Y} px, scaling {_renderer.Window!.Scaling}, bounds {_renderer.ClientBounds}");
             _lastFps = t;
             _framesSinceFps = 0;
         }
@@ -110,7 +110,7 @@ sealed class Patch : IDisposable
         if (_options.Screenshot != null && !_shotTaken && t > 2)
         {
             _shotTaken = true;
-            var window = (MacWindow)_renderer.Window;
+            var window = (MacWindow)_renderer.Window!;
             var path = _options.Screenshot;
             // What the window shows, from the compositor (needs Screen Recording permission)...
             Process.Start("/usr/sbin/screencapture", ["-x", "-o", "-l", window.WindowNumber.ToString(), path]);
@@ -134,7 +134,7 @@ sealed class Patch : IDisposable
         {
             _closed = true;
             Out.Log("closing the window (--seconds)");
-            _renderer.Window.Close();
+            _renderer.Window!.Close();
         }
         if (!isOpen && !_closed)
         {
