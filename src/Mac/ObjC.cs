@@ -169,6 +169,7 @@ internal static class Sel
     public static readonly IntPtr Close = R("close");
     public static readonly IntPtr PerformClose = R("performClose:");
     public static readonly IntPtr IsVisible = R("isVisible");
+    public static readonly IntPtr IsHidden = R("isHidden");
     public static readonly IntPtr IsMiniaturized = R("isMiniaturized");
     public static readonly IntPtr IsKeyWindow = R("isKeyWindow");
     public static readonly IntPtr BackingScaleFactor = R("backingScaleFactor");

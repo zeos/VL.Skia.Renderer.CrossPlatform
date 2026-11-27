@@ -6,9 +6,10 @@ namespace VL.Skia.CrossPlatform.Mac;
 
 /// <summary>
 /// The process's NSApplication, set up once on the main thread: a regular app (Dock icon, focus) with a small menu
-/// (Quit, Full Screen), and the one event pump all windows share. vvvv's console export runs the mainloop on the main
-/// thread and nothing pumps AppKit there, so window nodes call <see cref="Pump"/> from their Update: it drains the
-/// waiting events without blocking and hands each to the window it belongs to before AppKit sees it.
+/// (Hide, Hide Others, Show All, Quit; Full Screen), and the one event pump all windows share. vvvv's console export
+/// runs the mainloop on the main thread and nothing pumps AppKit there, so window nodes call <see cref="Pump"/> from
+/// their Update: it drains the waiting events without blocking and hands each to the window it belongs to before
+/// AppKit sees it.
 /// </summary>
 internal static unsafe class MacApplication
 {
@@ -79,6 +80,9 @@ internal static unsafe class MacApplication
     /// <summary>Whether this app is the active (frontmost) application.</summary>
     public static bool IsActive => s_started && B(s_app, Sel.IsActive) != 0;
 
+    /// <summary>Whether the app is hidden (Cmd+H, Hide Others): its windows are not visible but stay open.</summary>
+    public static bool IsHidden => s_started && B(s_app, Sel.IsHidden) != 0;
+
     public static void Activate() => V(s_app, Sel.ActivateIgnoringOtherApps, (byte)1);
 
     public static void Register(MacWindow window) => s_windows[window.Handle] = window;
@@ -98,8 +102,8 @@ internal static unsafe class MacApplication
     public static void Pump()
     {
         FramesPumped++;
-        if (ModalLoop.Active)
-            return; // AppKit's own loop takes the events (see ModalLoop)
+        if (ModalLoop.Active || ModalLoop.Pending)
+            return; // AppKit's own loop takes the events, or a deferred event must reach AppKit first (see ModalLoop)
         IntPtr e;
         while ((e = NextEvent(s_app, Sel.NextEventMatchingMask, NSEventMaskAny, s_distantPast, s_runLoopMode, 1)) != IntPtr.Zero)
         {
@@ -148,6 +152,15 @@ internal static unsafe class MacApplication
         var appMenu = P(P(Class("NSMenu"), Sel.Alloc), Sel.Init);
         var name = Path.GetFileNameWithoutExtension(Environment.ProcessPath) ?? "vvvv";
         V(appMenu, Sel.AddItem, InitMenuItem(P(Class("NSMenuItem"), Sel.Alloc), Sel.InitWithTitleActionKeyEquivalent,
+            NSString($"Hide {name}"), sel_registerName("hide:"), NSString("h")));
+        var hideOthers = InitMenuItem(P(Class("NSMenuItem"), Sel.Alloc), Sel.InitWithTitleActionKeyEquivalent,
+            NSString("Hide Others"), sel_registerName("hideOtherApplications:"), NSString("h"));
+        V(hideOthers, Sel.SetKeyEquivalentModifierMask, (long)(KeyModifierCommand | KeyModifierOption));
+        V(appMenu, Sel.AddItem, hideOthers);
+        V(appMenu, Sel.AddItem, InitMenuItem(P(Class("NSMenuItem"), Sel.Alloc), Sel.InitWithTitleActionKeyEquivalent,
+            NSString("Show All"), sel_registerName("unhideAllApplications:"), NSString("")));
+        V(appMenu, Sel.AddItem, P(Class("NSMenuItem"), sel_registerName("separatorItem")));
+        V(appMenu, Sel.AddItem, InitMenuItem(P(Class("NSMenuItem"), Sel.Alloc), Sel.InitWithTitleActionKeyEquivalent,
             NSString($"Quit {name}"), Sel.Terminate, NSString("q")));
         V(appItem, Sel.SetSubmenu, appMenu);
 
@@ -163,6 +176,7 @@ internal static unsafe class MacApplication
     }
 
     const ulong KeyModifierControl = 1 << 18;
+    const ulong KeyModifierOption = 1 << 19;
     const ulong KeyModifierCommand = 1 << 20;
 
     // The content view: a plain NSView that takes key focus and ignores key events itself (they reach the window

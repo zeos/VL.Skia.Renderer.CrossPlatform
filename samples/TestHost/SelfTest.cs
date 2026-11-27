@@ -117,10 +117,39 @@ sealed unsafe class SelfTest(MacWindow window, TestLayer layer)
         T<MouseWheelNotification>(got, n => n.WheelDelta == 360, "precise scroll of 30 px = 360 wheel units");
         if (window.Keyboard.Modifiers != Keys.None)
             _failures.Add($"Keyboard.Modifiers after release: {window.Keyboard.Modifiers}");
+        CheckNothingAutoreleased();
 
         Passed = _failures.Count == 0;
         Out.Log($"selftest: {got.Count} notifications: " + string.Join(" | ", got.Where(n => n is not MouseMoveNotification).Select(TestLayer.Describe)));
         Out.Log(Passed ? "selftest: PASSED" : "selftest: FAILED: " + string.Join("; ", _failures));
+    }
+
+    // What the patch may read or call each frame outside the renderer's autorelease pool must leave nothing in the
+    // caller's pool (on the main thread it is never drained: a leak per frame). A pool token is the address of its
+    // boundary in the pool page, so two tokens are 8 bytes apart when nothing was autoreleased between them.
+    void CheckNothingAutoreleased()
+    {
+        var bounds = window.ClientBounds;
+        void Measure(string what, Action action)
+        {
+            long least = long.MaxValue;
+            for (int i = 0; i < 3; i++)
+            {
+                var t1 = objc_autoreleasePoolPush();
+                action();
+                var t2 = objc_autoreleasePoolPush();
+                objc_autoreleasePoolPop(t1);
+                if ((long)t2 > (long)t1)
+                    least = Math.Min(least, (long)t2 - (long)t1);
+            }
+            Out.Log($"selftest: {what}: {(least - IntPtr.Size) / IntPtr.Size} objects autoreleased");
+            if (least != IntPtr.Size)
+                _failures.Add($"{what} autoreleases ({(least - IntPtr.Size) / IntPtr.Size} objects)");
+        }
+        Measure("ClientBounds", () => _ = window.ClientBounds);
+        Measure("SetClientBounds", () => window.SetClientBounds(bounds));
+        Measure("RefreshRate", () => _ = window.RefreshRate);
+        Measure("CanDraw, FullScreen, IsOpen", () => _ = window.CanDraw && window.FullScreen && window.IsOpen);
     }
 
     void T<TN>(List<INotification> got, Func<TN, bool> match, string what) where TN : INotification

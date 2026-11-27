@@ -45,6 +45,10 @@ internal static unsafe class ModalLoop
     /// <summary>Inside AppKit's own loop (started by a deferred event): <see cref="MacApplication.Pump"/> does nothing.</summary>
     public static bool Active { get; private set; }
 
+    /// <summary>An event waits to be given to AppKit after this frame: <see cref="MacApplication.Pump"/> takes no more
+    /// events until then (another window's pump would hand AppKit the events behind it first, e.g. the mouse-up).</summary>
+    public static bool Pending => s_event != IntPtr.Zero;
+
     /// <summary>When a frame last ran inside AppKit's loop (CACurrentMediaTime), 0 never.</summary>
     public static double LastFrameInLoop { get; private set; }
 

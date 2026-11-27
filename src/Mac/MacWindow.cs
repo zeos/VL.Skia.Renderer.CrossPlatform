@@ -180,13 +180,22 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
         }
     }
 
+    // Read by the patch (Client Bounds) outside the frame's autorelease pool: what autoreleases has a pool of its own
     public override RectangleF ClientBounds
     {
         get
         {
-            var frame = Rect(_window, Sel.Frame);
-            var content = Rect(_window, Sel.ContentRectForFrameRect, frame);
-            return Geometry.CocoaToTopLeft(content, PrimaryScreenHeight());
+            var pool = objc_autoreleasePoolPush();
+            try
+            {
+                var frame = Rect(_window, Sel.Frame);
+                var content = Rect(_window, Sel.ContentRectForFrameRect, frame);
+                return Geometry.CocoaToTopLeft(content, PrimaryScreenHeight());
+            }
+            finally
+            {
+                objc_autoreleasePoolPop(pool);
+            }
         }
     }
 
@@ -194,10 +203,18 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
     {
         if (bounds.Width <= 0 || bounds.Height <= 0 || FullScreen)
             return;
-        var content = Geometry.TopLeftToCocoa(bounds, PrimaryScreenHeight());
-        var frame = Rect(_window, Sel.FrameRectForContentRect, content);
-        V(_window, Sel.SetFrameDisplay, frame, 1);
-        UpdateState();
+        var pool = objc_autoreleasePoolPush();
+        try
+        {
+            var content = Geometry.TopLeftToCocoa(bounds, PrimaryScreenHeight());
+            var frame = Rect(_window, Sel.FrameRectForContentRect, content);
+            V(_window, Sel.SetFrameDisplay, frame, 1);
+            UpdateState();
+        }
+        finally
+        {
+            objc_autoreleasePoolPop(pool);
+        }
     }
 
     public override Int2 SizeInPixels => new(_pixelWidth, _pixelHeight);
@@ -211,12 +228,20 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
     {
         get
         {
-            var screen = P(_window, Sel.Screen);
-            if (screen == IntPtr.Zero)
-                return 0;
-            if (s_maxFpsSupported == 0)
-                s_maxFpsSupported = B(screen, Sel.RespondsToSelector, (long)Sel.MaximumFramesPerSecond) != 0 ? 1 : -1;
-            return s_maxFpsSupported > 0 ? L(screen, Sel.MaximumFramesPerSecond) : 0;
+            var pool = objc_autoreleasePoolPush(); // -[NSWindow screen] autoreleases
+            try
+            {
+                var screen = P(_window, Sel.Screen);
+                if (screen == IntPtr.Zero)
+                    return 0;
+                if (s_maxFpsSupported == 0)
+                    s_maxFpsSupported = B(screen, Sel.RespondsToSelector, (long)Sel.MaximumFramesPerSecond) != 0 ? 1 : -1;
+                return s_maxFpsSupported > 0 ? L(screen, Sel.MaximumFramesPerSecond) : 0;
+            }
+            finally
+            {
+                objc_autoreleasePoolPop(pool);
+            }
         }
     }
     public override float Scaling => (float)_scale;
@@ -245,15 +270,19 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
         if (_disposed)
             return;
         _open = true;
+        var pool = objc_autoreleasePoolPush();
         V(_window, Sel.MakeKeyAndOrderFront, IntPtr.Zero);
         MacApplication.Activate();
+        objc_autoreleasePoolPop(pool);
     }
 
     public override void Close()
     {
         if (!_open)
             return;
+        var pool = objc_autoreleasePoolPush();
         V(_window, Sel.OrderOut, IntPtr.Zero);
+        objc_autoreleasePoolPop(pool);
         OnClosed();
     }
 
@@ -289,8 +318,8 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
 
     void UpdateState()
     {
-        if (_open && B(_window, Sel.IsVisible) == 0 && B(_window, Sel.IsMiniaturized) == 0)
-            OnClosed(); // the close button orders the window out (it is not released)
+        if (_open && B(_window, Sel.IsVisible) == 0 && B(_window, Sel.IsMiniaturized) == 0 && !MacApplication.IsHidden)
+            OnClosed(); // the close button orders the window out (it is not released); a hidden app's windows stay open
         if (!_open)
             return;
 
@@ -483,12 +512,25 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
 
     bool Inside(Vector2 p) => p.X >= 0 && p.Y >= 0 && p.X < _pixelWidth && p.Y < _pixelHeight;
 
+    static IntPtr s_nsScreen;
+
+    // +[NSScreen screens] is autoreleased: a pool of its own, so callers outside a pool (Client Bounds) leak nothing
     static double PrimaryScreenHeight()
     {
-        var screens = P(Class("NSScreen"), Sel.Screens);
-        if (U(screens, Sel.Count) == 0)
-            return 0;
-        return Rect(P(screens, Sel.ObjectAtIndex, 0L), Sel.Frame).Size.Height;
+        var pool = objc_autoreleasePoolPush();
+        try
+        {
+            if (s_nsScreen == IntPtr.Zero)
+                s_nsScreen = Class("NSScreen");
+            var screens = P(s_nsScreen, Sel.Screens);
+            if (U(screens, Sel.Count) == 0)
+                return 0;
+            return Rect(P(screens, Sel.ObjectAtIndex, 0L), Sel.Frame).Size.Height;
+        }
+        finally
+        {
+            objc_autoreleasePoolPop(pool);
+        }
     }
 
     // IProjectionSpace / IWorldSpace2d, as VL.Skia's renderer window: notifications are in pixels

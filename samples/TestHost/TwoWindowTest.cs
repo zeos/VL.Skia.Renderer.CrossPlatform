@@ -38,6 +38,7 @@ sealed class TwoWindowTest : IDisposable
     readonly List<string> _failures = new();
     int _step, _stepFrame, _firstFrames, _secondFrames, _firstStart, _secondStart;
     SKColor? _readBack;
+    bool? _upStillQueued;
 
     public TwoWindowTest(NodeContext context, RendererNode first, TestLayer firstLayer)
     {
@@ -75,6 +76,16 @@ sealed class TwoWindowTest : IDisposable
             case 0 when frame >= 40:
                 Check("one GRContext for both windows", ReferenceEquals(First.Gpu.GRContext, Second.Gpu.GRContext), "");
                 Check("the off-screen image is on that context", image?.IsTextureBacked == true && ReferenceEquals(_offscreen.Context, First.Gpu.GRContext), $"{image?.IsTextureBacked}");
+                // Both windows pump each frame: after the first pump defers the mouse-down (AppKit gets it after the frame),
+                // the second must not hand the mouse-up behind it to AppKit first (AppKit would then track a drag that
+                // never ends: a click on the title bar of the other window moved it with the mouse)
+                ModalLoop.SendEventForTest = e =>
+                {
+                    ModalLoop.SendEventForTest = null;
+                    _upStillQueued = NextEvent(MacApplication.App, Sel.NextEventMatchingMask, 1 << 2 /* left up */,
+                        P(Class("NSDate"), Sel.DistantPast), NSString("kCFRunLoopDefaultMode"), 0) != IntPtr.Zero;
+                    V(MacApplication.App, Sel.SendEvent, e);
+                };
                 PostClick(Second);
                 (_firstStart, _secondStart) = (_firstLayer.Received.Count, _secondLayer.Received.Count);
                 _second.AfterRender = surface =>
@@ -95,6 +106,7 @@ sealed class TwoWindowTest : IDisposable
                 var firstGot = _firstLayer.Received.Skip(_firstStart).OfType<MouseDownNotification>().Any();
                 Check("a click on the second window reaches its layer", secondGot, $"{_secondLayer.Received.Count - _secondStart} notifications");
                 Check("and not the first window's", !firstGot, "");
+                Check("the mouse-up reaches AppKit after the deferred mouse-down", _upStillQueued == true, $"{_upStillQueued}");
                 Check("the off-screen image drawn in the second window", _readBack == Probe, $"{_readBack}");
                 (_firstFrames, _secondFrames) = (0, 0);
                 Next();
