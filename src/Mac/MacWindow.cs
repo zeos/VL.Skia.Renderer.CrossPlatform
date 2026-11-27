@@ -39,9 +39,10 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
     readonly PresentQueue _presented = new();
     string _title = "";
     bool _eventFromScreen, _liveResize;
-    // VL_SKIA_RESIZE_TRANSACTION=1: present in the window's transaction during a live resize (presentsWithTransaction).
-    // Off by default: on the M1 it did not show more frames and looked less smooth to the author (runs 6 and 7, 2026-11-27)
-    static readonly bool s_resizeTransaction = Environment.GetEnvironmentVariable("VL_SKIA_RESIZE_TRANSACTION") == "1";
+    // During a live resize: present in the window's transaction (presentsWithTransaction), so the content resizes with
+    // the frame and a frame never waits for a drawable. On the M1 (runs 6-9, 2026-11-27) the longest on-screen gaps
+    // while resizing were 350-983 ms this way vs 1717-2083 ms presenting as usual. VL_SKIA_RESIZE_TRANSACTION=0: as usual.
+    static readonly bool s_resizeTransaction = Environment.GetEnvironmentVariable("VL_SKIA_RESIZE_TRANSACTION") != "0";
     bool _open = true, _focused, _vsync = true, _showCursor = true, _cursorHidden, _disposed;
     double _scale, _viewWidth, _viewHeight;
     int _pixelWidth, _pixelHeight;
