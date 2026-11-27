@@ -50,8 +50,9 @@ Measured:
 0. Mac audit of 2026-11-27: fixed and tested on the M1 (1af03c2, bdfba46): two windows (the pump waits while a
    deferred mouse-down is pending), Cmd+H (a hidden app's windows stay open; Hide, Hide Others, Show All in the app
    menu), autorelease pools (Metal context creation, Client Bounds, Refresh Rate, Show/Close), MetalTarget retires
-   its ring and readback memory two frames late. Still to check by hand in an export (the author): Cmd+H and Hide Others,
-   a title-bar click on the other of two windows (tests/vvvv/Two_Windows.vl). Lower, open: QuitRequested never
+   its ring and readback memory two frames late. Checked by the author in the HowTo_Skia3D export (export-fix8,
+   2026-11-27): works. Still to check by hand: a title-bar click on the other of two windows (an osx-arm64 export of
+   tests/vvvv/Two_Windows.vl). Lower, open: QuitRequested never
    resets after Cmd+Q; MetalTarget at 0 x 0 retries every frame; window surfaces sized from the window rather than
    the drawable texture; async readback allocates 252 B per frame (a new SKImage per copy).
 1. Windows: pacing on a local display (VL_SKIA_FRAME_LOG); a DPI or refresh rate change between screens; touch on a
