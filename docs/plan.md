@@ -248,7 +248,13 @@ Next steps, in order:
    win-x64 console export of help/HowTo_Skia3D (vvvvc 0399, `--rid win-x64 --output-type Exe`, artifacts/export/win-x64):
    runs with our window (Info: Win32, ANGLE on VL.Skia's render context, 1600 x 1200 px at scale 2), 60.09 fps over
    8 s, no frame > 23 ms, update 0.16 ms mean. VL.Core.Skia brings libEGL/libGLESv2/d3dcompiler_47 into the export.
-   Next: the editor with the author (move/resize by hand), pacing on a local display.
+   Editor check with the author (2026-11-27): works in vvvv 0399, fallback removed (89207a9). Keyboard needed two fixes:
+   the editor's WinForms loop gives keyboard messages of windows it does not know to IsDialogMessage, which kept key
+   downs (fixed: WM_GETDLGCODE asks for all keys) and swallows WM_CHAR of a top-level window (fixed: a WH_GETMESSAGE
+   hook on the thread hands WM_CHAR to the window, the same path in the console pump). VL_SKIA_DEBUG_EVENTS logs the
+   messages (stderr or a file). ImGui input (tests/vvvv/ImGui_Input.vl) and the Skia3D camera reset (R + click) work;
+   the reset needed the help patch to pass the window's Keyboard into Renderer (OffScreen Cross-Platform) (1b223ed).
+   Open: pacing on a local display, move/resize and a DPI change by hand, touch on a touch screen.
 10. TODO (the author, 2026-11-27): Renderer (OffScreen Cross-Platform): map the mouse onto a scaled or moved Result. Today
    the window's Mouse goes into the off-screen layer in window pixels, which only fits when Result is drawn 1:1 at the
    window's top left (as in VL.Skia's Renderer (OffScreen)). Idea: a way to say where Result is drawn (a rectangle or
