@@ -258,7 +258,20 @@ public class AngleTargetTests
             }
             Thread.Sleep(1);
         }
-        Assert.True(last >= 50, $"newest copy {last}");
+        // The last frame's copy arrives, however busy the GPU is (no frame count the GPU must keep up with)
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (last < 59 && waited.Elapsed.TotalSeconds < 5)
+        {
+            using (target.MakeCurrent())
+                if (target.ReadAsync() is { } copy)
+                {
+                    var red = Pixel(copy, 4, 4).Red;
+                    Assert.True(red >= last && red <= 59, $"after the frames: copy of {red} after {last}");
+                    last = red;
+                }
+            Thread.Sleep(1);
+        }
+        Assert.Equal(59, last);
     }
 
     [Fact]
