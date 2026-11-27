@@ -53,7 +53,9 @@ Measured:
    its ring and readback memory two frames late. Checked by the author in the HowTo_Skia3D export (export-fix8,
    2026-11-27): Cmd+H and Dock restore, Hide Others / Show All, Cmd+Q, minimize/restore, resize work. Still to
    check by hand: a title-bar click on the other of two windows (needs an osx-arm64 export of
-   tests/vvvv/Two_Windows.vl from the PC). Lower, open: QuitRequested never resets after Cmd+Q; MetalTarget at
+   tests/vvvv/Two_Windows.vl from the PC; VL.ImGui ships no macOS cimgui, so copy libcimgui.dylib from
+   VL.WebRenderer's runtimes/osx-arm64/native next to the exported binary, or the ImGui layer throws
+   DllNotFoundException every frame; with it both windows open, 2026-11-27). Lower, open: QuitRequested never resets after Cmd+Q; MetalTarget at
    0 x 0 retries every frame; window surfaces sized from the window rather than the drawable texture; async readback
    allocates 252 B per frame (a new SKImage per copy).
 1. Windows: pacing on a local display (VL_SKIA_FRAME_LOG); a DPI or refresh rate change between screens; touch on a
