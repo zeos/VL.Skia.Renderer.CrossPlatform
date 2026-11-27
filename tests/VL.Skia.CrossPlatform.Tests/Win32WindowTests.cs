@@ -310,6 +310,114 @@ public unsafe class Win32WindowTests
         Assert.True(WindowsApplication.IsVSyncWindow(second));
     }
 
+    /// <summary>
+    /// A console export: a message that may start DefWindowProc's modal loop (here a non-client click) goes to
+    /// DefWindowProc after the frame, and no window's pump of the same frame may take the messages behind it (the
+    /// button-up the loop needs). After the frame they come in order.
+    /// </summary>
+    [Fact]
+    public void ADeferredMessageHoldsTheQueueForEveryWindow()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        using var gpu = new Gpu();
+        using var a = new Win32Window(() => gpu.Context, null, new RectangleF(100, 100, 64, 64), "a", show: false);
+        using var b = new Win32Window(() => gpu.Context, null, new RectangleF(200, 100, 64, 64), "b", show: false);
+        var got = new List<KeyNotification>();
+        using var _ = b.Notifications.OfType<KeyNotification>().Subscribe(got.Add);
+        var previous = SynchronizationContext.Current;
+        var context = new Microsoft.VisualStudio.Threading.SingleThreadedSynchronizationContext();
+        SynchronizationContext.SetSynchronizationContext(context);
+        try
+        {
+            Post(a, WM_NCLBUTTONDOWN, HTCLIENT, 0); // DefWindowProc: nothing to track on the client area
+            Post(b, WM_KEYDOWN, (nint)Keys.B, 0x00300001);
+            WindowsApplication.Pump(); // window a's frame: defers the click, stops
+            WindowsApplication.Pump(); // window b's frame: must leave the queue alone
+            Assert.Empty(got);
+            var frame = new Microsoft.VisualStudio.Threading.SingleThreadedSynchronizationContext.Frame();
+            context.Post(f => ((Microsoft.VisualStudio.Threading.SingleThreadedSynchronizationContext.Frame)f!).Continue = false, frame);
+            context.PushFrame(frame); // after the frame: the deferred click goes to DefWindowProc
+            WindowsApplication.Pump();
+            Assert.Contains(got, n => n is KeyDownNotification { KeyCode: Keys.B });
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+    }
+
+    [Fact]
+    public void AQuitMessageDoesNotHoldBackInput()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        using var gpu = new Gpu();
+        using var window = new Win32Window(() => gpu.Context, null, new RectangleF(100, 100, 64, 64), "test", show: false);
+        var got = new List<KeyNotification>();
+        using var _ = window.Notifications.OfType<KeyNotification>().Subscribe(got.Add);
+        PostMessageW(IntPtr.Zero, WM_QUIT, 7, 0); // somebody's quit, before the input
+        Post(window, WM_KEYDOWN, (nint)Keys.Q, 0x00100001);
+        for (int i = 0; i < 3; i++)
+            WindowsApplication.Pump();
+        Assert.Contains(got, n => n is KeyDownNotification { KeyCode: Keys.Q });
+        MSG m; // the quit is still there for its owner, retrieved last
+        Assert.NotEqual(0, PeekMessageW(&m, IntPtr.Zero, WM_QUIT, WM_QUIT, PM_REMOVE));
+        Assert.Equal(7, (int)m.wParam);
+    }
+
+    [Fact]
+    public void ADeviceLossWhileTheLayerDrawsDropsTheSurfaceAfterTheFrame()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        using var gpu = new Gpu();
+        var lost = new Subject<Unit>();
+        using var window = new Win32Window(() => gpu.Context, lost, new RectangleF(100, 100, 64, 64), "test", show: false);
+        window.VSync = false;
+        SKSurface? first = null, second = null;
+        Assert.True(window.Render(new Drawer(s =>
+        {
+            first = s;
+            lost.OnNext(Unit.Default); // a layer asks for the render context and VL.Skia finds the device lost
+            s.Canvas.Clear(SKColors.Red); // still drawable: the frame ends normally
+        })));
+        Assert.True(window.Render(new Drawer(s => second = s)));
+        Assert.NotSame(first, second); // a new surface after the frame
+    }
+
+    [Fact]
+    public void ThePatchDrawsWithTheThreadsOwnDpiAwareness()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        using var gpu = new Gpu();
+        using var window = new Win32Window(() => gpu.Context, null, new RectangleF(100, 100, 64, 64), "test", show: false);
+        window.VSync = false;
+        var outside = GetThreadDpiAwarenessContext();
+        IntPtr inside = default;
+        Assert.True(window.Render(new Drawer(_ => inside = GetThreadDpiAwarenessContext())));
+        Assert.NotEqual(0, AreDpiAwarenessContextsEqual(outside, inside));
+        Assert.NotEqual(0, AreDpiAwarenessContextsEqual(outside, GetThreadDpiAwarenessContext()));
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetThreadDpiAwarenessContext();
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int AreDpiAwarenessContextsEqual(IntPtr a, IntPtr b);
+
+    [Fact]
+    public void LeavingFullScreenKeepsAClosedWindowHidden()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        using var gpu = new Gpu();
+        using var window = new Win32Window(() => gpu.Context, null, new RectangleF(100, 100, 64, 64), "test", show: false);
+        window.FullScreen = true;
+        window.Close();
+        window.FullScreen = false;
+        Assert.False(window.FullScreen);
+        Assert.Equal(0, IsWindowVisible(window.Handle));
+    }
+
     [Fact]
     public void ClosingHides()
     {

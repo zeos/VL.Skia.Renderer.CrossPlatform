@@ -98,8 +98,8 @@ internal static unsafe class Win32
         [FieldOffset(184)] public uint dmDisplayFrequency;
     }
 
-    [DllImport(User32)] public static extern ushort RegisterClassExW(WNDCLASSEXW* wc);
-    [DllImport(User32)] public static extern IntPtr CreateWindowExW(uint exStyle, char* className, char* title, uint style,
+    [DllImport(User32, SetLastError = true)] public static extern ushort RegisterClassExW(WNDCLASSEXW* wc);
+    [DllImport(User32, SetLastError = true)] public static extern IntPtr CreateWindowExW(uint exStyle, char* className, char* title, uint style,
         int x, int y, int width, int height, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr param);
     [DllImport(User32)] public static extern int DestroyWindow(IntPtr hwnd);
     [DllImport(User32)] public static extern nint DefWindowProcW(IntPtr hwnd, uint msg, nint wParam, nint lParam);
@@ -107,6 +107,7 @@ internal static unsafe class Win32
     [DllImport(User32)] public static extern int TranslateMessage(MSG* msg);
     [DllImport(User32)] public static extern nint DispatchMessageW(MSG* msg);
     [DllImport(User32)] public static extern int PostMessageW(IntPtr hwnd, uint msg, nint wParam, nint lParam);
+    [DllImport(User32)] public static extern void PostQuitMessage(int exitCode);
     [DllImport(User32)] public static extern int ShowWindow(IntPtr hwnd, int cmd);
     [DllImport(User32)] public static extern int SetForegroundWindow(IntPtr hwnd);
     [DllImport(User32)] public static extern IntPtr GetForegroundWindow();

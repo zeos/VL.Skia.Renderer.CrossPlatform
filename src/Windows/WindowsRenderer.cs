@@ -38,8 +38,16 @@ internal sealed class WindowsRenderer : IDisposable, Win32Window.IFrameDrawer
         _logger = logger;
         var provider = appHost.GetRenderContextProvider();
         _window = new Win32Window(provider.GetRenderContext, provider.OnDeviceLost, bounds, "Skia");
-        _subscription = _window.Notifications.Subscribe(OnNotification);
-        _pacing = new RendererPacing(appHost.Services.GetService(typeof(IFrameClock)) as IFrameClock, logger);
+        try
+        {
+            _subscription = _window.Notifications.Subscribe(OnNotification);
+            _pacing = new RendererPacing(appHost.Services.GetService(typeof(IFrameClock)) as IFrameClock, logger);
+        }
+        catch
+        {
+            _window.Dispose(); // no window left behind by a node that could not start
+            throw;
+        }
     }
 
     public Win32Window Window => _window;
@@ -100,7 +108,9 @@ internal sealed class WindowsRenderer : IDisposable, Win32Window.IFrameDrawer
         // Background FPS while no window of the app is in the foreground; timer catch-up with VSync, phase locked to
         // DWM's vblanks (the composition clock is the QPC, as FrameLog.Now on Windows)
         // DWM's last vblank is old while it composes nothing (an idle desktop): the vblank grid goes on from it
-        var lastVsync = Win32.DwmTiming.TryGet(out var vblank, out var period, out _)
+        // DWM's timing is the primary screen's: no phase lock for a window on a screen with another rate
+        var lastVsync = Win32.DwmTiming.TryGet(out var vblank, out var period, out var dwmRate)
+            && Math.Abs(dwmRate - _window.RefreshRate) < 1
             ? vblank + Math.Floor((updateStart - vblank) / period) * period : 0;
         var phase = _pacing.Update(WindowsApplication.IsActive && _window.IsVisible, backgroundFps, vSync, _window.CanDraw,
             _info.RefreshRate, updateStart, lastVsync);

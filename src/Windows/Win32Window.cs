@@ -40,7 +40,7 @@ internal sealed unsafe class Win32Window : SkiaWindow
     EglSurface? _eglSurface;
     GRBackendRenderTarget? _target;
     SKSurface? _surface;
-    bool _inFrame;
+    bool _inFrame, _dropPending;
     Int2 _pixels;
     float _scale = 1;
     string _title;
@@ -67,9 +67,9 @@ internal sealed unsafe class Win32Window : SkiaWindow
             _input.OtherNotifications, _input.TouchNotifications);
         using (DpiScope.PerMonitorV2())
         {
-            WindowsApplication.Create(this, Style, ExStyle, unchecked((int)0x80000000), 0, 600, 400, title); // CW_USEDEFAULT
-            if (_hwnd == IntPtr.Zero)
+            if (WindowsApplication.Create(this, Style, ExStyle, unchecked((int)0x80000000), 0, 600, 400, title) == IntPtr.Zero) // CW_USEDEFAULT
             {
+                _hwnd = IntPtr.Zero;
                 var reason = Marshal.GetLastPInvokeErrorMessage();
                 _input.Dispose();
                 throw new InvalidOperationException($"CreateWindowExW failed: {reason}");
@@ -219,7 +219,11 @@ internal sealed unsafe class Win32Window : SkiaWindow
             {
                 SetWindowLongPtrW(_hwnd, GWL_STYLE, (nint)((style & ~WS_POPUP) | WS_OVERLAPPEDWINDOW));
                 fixed (WINDOWPLACEMENT* p = &_restorePlacement)
+                {
+                    if (!_open)
+                        p->showCmd = SW_HIDE; // closed meanwhile: it stays hidden
                     SetWindowPlacement(_hwnd, p);
+                }
                 SetWindowPos(_hwnd, IntPtr.Zero, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
             }
             _fullScreen = value;
@@ -408,8 +412,15 @@ internal sealed unsafe class Win32Window : SkiaWindow
                 return false;
             case WM_DPICHANGED:
             {
-                var r = (RECT*)l; // the suggested window rectangle at the new DPI
-                SetWindowPos(_hwnd, IntPtr.Zero, r->Left, r->Top, r->Width, r->Height, SWP_NOZORDER | SWP_NOACTIVATE);
+                var r = *(RECT*)l; // the suggested window rectangle at the new DPI
+                if (_fullScreen)
+                {
+                    // Full screen: cover the screen the window is on, not the suggested rectangle
+                    var info = new MONITORINFOEXW { cbSize = (uint)sizeof(MONITORINFOEXW) };
+                    if (GetMonitorInfoW(MonitorFromWindow(_hwnd, MONITOR_DEFAULTTONEAREST), &info) != 0)
+                        r = info.rcMonitor;
+                }
+                SetWindowPos(_hwnd, IntPtr.Zero, r.Left, r.Top, r.Width, r.Height, SWP_NOZORDER | SWP_NOACTIVATE);
                 UpdateSize();
                 return true;
             }
@@ -528,10 +539,11 @@ internal sealed unsafe class Win32Window : SkiaWindow
             _context = context;
         }
         Log?.BeginDrawable(false);
-        // Per-monitor aware while ANGLE sizes its swap chain from the client area (an unaware thread gets scaled sizes)
-        using var dpi = DpiScope.PerMonitorV2();
-        _eglSurface ??= context.EglContext.CreatePlatformWindowSurface(_hwnd, directComposition: false);
-        using var scope = context.MakeCurrent(forRendering: true, _eglSurface);
+        // Per-monitor aware while ANGLE sizes its swap chain from the client area (an unaware thread gets scaled
+        // sizes); not while the patch draws
+        var dpi = DpiScope.PerMonitorV2();
+        var eglSurface = _eglSurface ??= context.EglContext.CreatePlatformWindowSurface(_hwnd, directComposition: false);
+        using var scope = context.MakeCurrent(forRendering: true, eglSurface);
         _inFrame = true;
         try
         {
@@ -547,7 +559,7 @@ internal sealed unsafe class Win32Window : SkiaWindow
                 context.EglContext.SwapInterval(interval); // for the surface current now
             }
             // ANGLE resizes its swap chain to the client area when it is made current or swapped
-            var size = _eglSurface.Size;
+            var size = eglSurface.Size;
             if (size.X <= 0 || size.Y <= 0)
                 size = _pixels;
             if (_surface == null || _target == null || _target.Width != size.X || _target.Height != size.Y)
@@ -561,31 +573,45 @@ internal sealed unsafe class Win32Window : SkiaWindow
             }
             Log?.EndDrawable(IntPtr.Zero);
             Log?.SetSize(size.X, size.Y, WindowsApplication.InModalLoop);
+            var surface = _surface;
+            dpi.Dispose();
             try
             {
-                drawer.Draw(_surface);
+                drawer.Draw(surface);
             }
             finally
             {
-                _surface.Flush();
+                dpi = DpiScope.PerMonitorV2();
+                surface.Flush();
                 context.SkiaContext.Submit();
                 Log?.EndFlush();
                 Log?.BeginPresent();
-                if (!context.EglContext.SwapBuffers(_eglSurface) && context.IsLost)
-                    DropSurface(lost: true);
+                if (!context.EglContext.SwapBuffers(eglSurface) && context.IsLost)
+                    _dropPending = true;
                 Log?.EndPresent();
             }
             return true;
         }
         finally
         {
+            dpi.Dispose();
             _inFrame = false;
+            if (_dropPending)
+            {
+                _dropPending = false;
+                DropSurface(lost: true); // a device loss during the frame: the surface goes after it
+            }
         }
     }
 
     /// <summary>The surface goes (another context, device lost, dispose). Lost: only Skia's wrappers are released.</summary>
     void DropSurface(bool lost)
     {
+        if (_inFrame)
+        {
+            _dropPending = true; // the frame still draws into it (a layer may report the device loss)
+            return;
+        }
         if (_surface == null && _target == null && _eglSurface == null)
             return;
         var context = _context;

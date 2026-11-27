@@ -24,7 +24,9 @@ namespace VL.Skia.CrossPlatform.Windows;
 /// </summary>
 internal static unsafe class WindowsApplication
 {
-    const string ClassName = "VL.Skia.CrossPlatform";
+    // One class per load of this assembly: a second load (another load context) cannot reuse the first one's, whose
+    // window procedure lives in the other copy
+    static readonly string ClassName = "VL.Skia.CrossPlatform." + Guid.NewGuid().ToString("N")[..8];
     const uint WM_DRAIN = 0x8000 + 0x5653; // WM_APP + "VS": run waiting frames inside a modal loop
 
     static readonly Dictionary<IntPtr, Win32Window> s_windows = new();
@@ -107,9 +109,19 @@ internal static unsafe class WindowsApplication
         s_creating = window;
         try
         {
+            IntPtr hwnd;
             fixed (char* c = ClassName)
             fixed (char* t = title)
-                return CreateWindowExW(exStyle, c, t, style, x, y, width, height, IntPtr.Zero, IntPtr.Zero, GetModuleHandleW(null), IntPtr.Zero);
+                hwnd = CreateWindowExW(exStyle, c, t, style, x, y, width, height, IntPtr.Zero, IntPtr.Zero, GetModuleHandleW(null), IntPtr.Zero);
+            if (hwnd == IntPtr.Zero)
+            {
+                // Failed after its first messages: no registration may stay behind (it would count as a window)
+                foreach (var (h, w) in s_windows.ToArray())
+                    if (ReferenceEquals(w, window))
+                        s_windows.Remove(h);
+                s_order.Remove(window);
+            }
+            return hwnd;
         }
         finally
         {
@@ -157,7 +169,8 @@ internal static unsafe class WindowsApplication
     /// pumps. Allocates nothing.</summary>
     public static void Pump()
     {
-        if (InModalLoop || s_pumping || !NeedsPump)
+        // A message waits for DefWindowProc after this frame: the messages behind it stay queued for every window
+        if (InModalLoop || s_pumping || !NeedsPump || s_deferred.Hwnd != IntPtr.Zero)
             return;
         s_pumping = true;
         s_stopPump = false;
@@ -169,7 +182,7 @@ internal static unsafe class WindowsApplication
                 {
                     if (m->message == WM_QUIT)
                     {
-                        PostMessageW(IntPtr.Zero, WM_QUIT, m->wParam, 0); // not ours: leave it for whoever quits
+                        PostQuitMessage((int)m->wParam); // not ours: back for whoever quits (as WM_QUIT, retrieved last)
                         break;
                     }
                     MessagesPumped++;
@@ -187,7 +200,7 @@ internal static unsafe class WindowsApplication
     /// <summary>Whether <paramref name="msg"/> may start a modal loop and should go to DefWindowProc after this frame:
     /// only inside a frame of a console app (its frames run on a SingleThreadedSynchronizationContext).</summary>
     static bool ShouldDefer(uint msg)
-        => s_pumping && !InModalLoop && msg is WM_SYSCOMMAND or WM_NCLBUTTONDOWN or WM_NCLBUTTONDBLCLK or WM_NCRBUTTONDOWN or WM_NCRBUTTONUP
+        => s_pumping && !InModalLoop && s_deferred.Hwnd == IntPtr.Zero && msg is WM_SYSCOMMAND or WM_NCLBUTTONDOWN or WM_NCLBUTTONDBLCLK or WM_NCRBUTTONDOWN or WM_NCRBUTTONUP
         && SynchronizationContext.Current?.GetType().FullName == "Microsoft.VisualStudio.Threading.SingleThreadedSynchronizationContext";
 
     static void Defer(IntPtr hwnd, uint msg, nint w, nint l)
