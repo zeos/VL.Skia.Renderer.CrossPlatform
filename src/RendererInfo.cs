@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text;
 using SkiaSharp;
 using Stride.Core.Mathematics;
@@ -70,7 +71,14 @@ public sealed record RendererInfo(
 
     internal static string SkiaVersions()
     {
-        var managed = typeof(SKSurface).Assembly.GetName().Version?.ToString(3) ?? "?";
+        // The informational version is the package version (2.88.8); the assembly version stays 2.88.0.0
+        var assembly = typeof(SKSurface).Assembly;
+        var managed = assembly.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            ?? assembly.GetCustomAttribute<System.Reflection.AssemblyFileVersionAttribute>()?.Version
+            ?? assembly.GetName().Version?.ToString(3) ?? "?";
+        var plus = managed.IndexOf('+');
+        if (plus > 0)
+            managed = managed[..plus];
         string native;
         try
         {
