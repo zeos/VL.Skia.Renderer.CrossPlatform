@@ -97,7 +97,7 @@ Measured:
     natives for osx-arm64 and linux in exports, the DPI fix. Avalonia 11 matches SkiaSharp 2.88; Avalonia 12
     (SkiaSharp 3) would clash. One AvaloniaLayer per window. Upstream changes in January; a spike is about half a day
     (Windows editor, then a Mac export). Not tried yet (2026-11-27).
-14. Always On Top (Create pin as VL.Skia's, Ctrl+T toggles it; Windows topmost, AppKit floating level, SDL): tested on
+14. Always On Top (Create pin, a Channel<bool> as VL.Skia's; Ctrl+T, our addition, toggles it and writes it back; Windows topmost, AppKit floating level, SDL): tested on
     Windows and Linux (WSL); to check by hand on the Mac (Cmd+T, and that the window stays above others).
 15. Commands (optional pin as VL.Skia's): the patch's commands first, then (Enable Keyboard Shortcuts) the renderer's own
     shortcuts and the editor's commands; Ctrl+1 / the editor's one-up key shows the patch. Not taken over: VL.Skia's

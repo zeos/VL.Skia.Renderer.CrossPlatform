@@ -33,7 +33,7 @@ Pins that differ from VL.Skia:
 | | Background FPS (optional) | Frame rate of the app while none of its windows is in front. -1: as in front |
 | | Log To Console (optional) | Log messages also go to stdout, for exported apps |
 | | Save Bounds, Bound to Document, Dialog If Document Changed (Create, optional) | Editor only, as with VL.Skia's Renderer: a moved or resized window writes its bounds into the Bounds pin; closing the window closes the document (asking to save if changed). Nothing in an export |
-| | Always On Top (Create, optional) | The window starts above other windows. Ctrl+T toggles it (Wayland: not supported) |
+| | Always On Top (Create, optional) | A channel, as with VL.Skia's Renderer: the window stays above other windows while it is on; Ctrl+T toggles it and writes it back (Wayland: not supported) |
 | | Commands (optional) | VL Commands bound to keys, executed before the layer gets the key, as with VL.Skia's Renderer |
 | | Enable Keyboard Shortcuts | F11 or Alt+Enter full screen, Ctrl+T Always On Top (macOS: Cmd+T), Ctrl+1 shows the patch (editor), and the editor's commands. On macOS Ctrl+Cmd+F (View menu) works also with this off |
 | Renderer (OffScreen Cross-Platform) | Readback (optional) | Off (default); Sync: a CPU copy of this frame, waits for the GPU; Async: the newest finished frame, no waiting |

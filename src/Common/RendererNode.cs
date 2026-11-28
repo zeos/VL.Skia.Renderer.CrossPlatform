@@ -8,6 +8,7 @@ using VL.Lang.PublicAPI;
 using VL.Lib.IO;
 using Microsoft.Extensions.Logging;
 using VL.Model;
+using VL.Lib.Reactive;
 using VL.Skia.CrossPlatform.Logging;
 using VL.Skia.CrossPlatform.Windows;
 using VL.Skia.CrossPlatform.Mac;
@@ -29,6 +30,7 @@ public sealed class RendererNode : IDisposable
     readonly WindowsRenderer? _windows;
     IDisposable? _keepAlive;
     readonly BoundsSaver? _boundsSaver;
+    readonly IDisposable? _alwaysOnTopSubscription;
 
     /// <param name="nodeContext"></param>
     /// <param name="bounds">Initial client bounds in DIP from the top left of the primary screen. Empty: 600x400, centered.</param>
@@ -36,12 +38,13 @@ public sealed class RendererNode : IDisposable
     /// moved or resized (as VL.Skia's Renderer). Nothing in an export.</param>
     /// <param name="boundToDocument">Editor: closing the window closes the document of the patch. Nothing in an export.</param>
     /// <param name="dialogIfDocumentChanged">With Bound to Document: ask to save a changed document before closing it.</param>
-    /// <param name="alwaysOnTop">The window starts above all other windows. Ctrl+T (macOS: Cmd+T) toggles it.</param>
+    /// <param name="alwaysOnTop">The window stays above all other windows, as a channel (as VL.Skia's Renderer): the patch
+    /// sets it, Ctrl+T (macOS: Cmd+T) toggles it and writes it back.</param>
     public RendererNode(NodeContext nodeContext, RectangleF bounds = default,
         [Pin(Name = "Save Bounds", Visibility = PinVisibility.Optional)][DefaultValue(true)] bool saveBounds = true,
         [Pin(Name = "Bound to Document", Visibility = PinVisibility.Optional)] bool boundToDocument = false,
         [Pin(Name = "Dialog If Document Changed", Visibility = PinVisibility.Optional)] bool dialogIfDocumentChanged = false,
-        [Pin(Name = "Always On Top", Visibility = PinVisibility.Optional)] bool alwaysOnTop = false)
+        [Pin(Name = "Always On Top", Visibility = PinVisibility.Optional)] IChannel<bool>? alwaysOnTop = null)
     {
         _appHost = nodeContext.AppHost;
         _logger = ConsoleMirrorLogger.Create<RendererNode>(_appHost);
@@ -58,8 +61,17 @@ public sealed class RendererNode : IDisposable
                 _windows = new WindowsRenderer(_appHost, _logger, bounds); // Windows 10 1703 or later, VL.Skia's render context (ANGLE)
             if (_mac != null || _linux != null || _windows != null)
                 _keepAlive = _appHost.KeepAlive(); // a console export ends when nothing keeps it alive
-            if (alwaysOnTop && Window is { } window)
-                window.AlwaysOnTop = true;
+            if (alwaysOnTop != null && Window is { } window)
+            {
+                window.AlwaysOnTop = alwaysOnTop.Value;
+                _alwaysOnTopSubscription = alwaysOnTop.Subscribe(v =>
+                {
+                    if (Window is { } w)
+                        w.AlwaysOnTop = v;
+                });
+                if (Shortcuts is { } s)
+                    s.AlwaysOnTop = alwaysOnTop;
+            }
             if (!_appHost.IsExported && IDevSession.Current is { } session && Window is { } w)
             {
                 // The editor only, as VL.Skia's Renderer: bounds into the document, closing closes the document
@@ -187,6 +199,7 @@ public sealed class RendererNode : IDisposable
 
     public void Dispose()
     {
+        _alwaysOnTopSubscription?.Dispose();
         _mac?.Dispose();
         _linux?.Dispose();
         _windows?.Dispose();

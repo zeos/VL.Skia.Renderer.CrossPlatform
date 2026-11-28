@@ -102,6 +102,20 @@ public class KeyboardShortcutsTests
     }
 
     [Fact]
+    public void CtrlTWritesBackIntoTheAlwaysOnTopChannel()
+    {
+        var window = new FakeWindow();
+        var channel = VL.Lib.Reactive.Channel.Create(false);
+        var shortcuts = new KeyboardShortcuts { AlwaysOnTop = channel };
+        Assert.True(shortcuts.Handle(window, Down(Keys.T, Keys.Control, window), true));
+        Assert.True(window.AlwaysOnTop);
+        Assert.True(channel.Value); // the patch sees it
+        Assert.True(shortcuts.Handle(window, Down(Keys.T, Keys.Control, window), true));
+        Assert.False(window.AlwaysOnTop);
+        Assert.False(channel.Value);
+    }
+
+    [Fact]
     public void CtrlOneShowsThePatchInTheEditor()
     {
         var window = new FakeWindow();

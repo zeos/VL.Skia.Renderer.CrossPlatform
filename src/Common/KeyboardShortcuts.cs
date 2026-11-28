@@ -2,6 +2,7 @@ using VL.Core.Commands;
 using VL.Lang.PublicAPI;
 using VL.Lib.IO;
 using VL.Lib.IO.Notifications;
+using VL.Lib.Reactive;
 
 namespace VL.Skia.CrossPlatform;
 
@@ -16,6 +17,9 @@ internal sealed class KeyboardShortcuts
 {
     /// <summary>The Commands pin.</summary>
     public ICommandList? Commands { get; set; }
+
+    /// <summary>The Always On Top pin: Ctrl+T writes into it (and the window follows it).</summary>
+    public IChannel<bool>? AlwaysOnTop { get; set; }
 
     /// <summary>Shows the patch the renderer node is in (editor only); null: no such shortcut.</summary>
     public Action? ShowPatch { get; set; }
@@ -55,7 +59,12 @@ internal sealed class KeyboardShortcuts
         if (key == (Keys.T | Keys.Control))
         {
             if (k.IsKeyDown)
-                window.AlwaysOnTop = !window.AlwaysOnTop;
+            {
+                var onTop = !window.AlwaysOnTop;
+                window.AlwaysOnTop = onTop;
+                if (AlwaysOnTop != null)
+                    AlwaysOnTop.Value = onTop; // back into the patch's channel
+            }
             return true;
         }
         if (ShowPatch != null && (key == (Keys.D1 | Keys.Control) || (SessionNodes.OneUp != Keys.None && key == SessionNodes.OneUp)))
