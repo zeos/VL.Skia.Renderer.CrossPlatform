@@ -12,8 +12,7 @@ exported apps.
   1. Clone this repository into a folder of its own, for example `C:\vvvv-packages\VL.Skia.CrossPlatform`.
   2. Build it once: `dotnet build src -c Release`.
   3. Start vvvv with the parent folder as a package repository: `vvvv.exe --package-repositories "C:\vvvv-packages"`.
-- Later as a NuGet package (not available yet): in vvvv, Main menu > Manage Nugets > Commandline:
-  `nuget install VL.Skia.CrossPlatform -pre`
+- Later from vvvv's Package Manager (not available yet): search for VL.Skia.CrossPlatform, with prereleases shown.
 - Help patches are in the Help Browser (F1), for example HowTo_Skia3D.
 
 ## Usage
