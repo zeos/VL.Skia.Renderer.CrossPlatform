@@ -17,6 +17,9 @@ not tested on hardware yet).
 | macOS (tested on Apple Silicon) | AppKit | Metal |
 | Linux | SDL 3: X11, Wayland, or KMS/DRM without a desktop | OpenGL ES 3 through EGL (desktop OpenGL 3.3 if there is no GLES) |
 
+Tested so far: Windows 11 (over Remote Desktop; not yet on a local display), macOS on an M1, Linux x64 in WSLg only.
+linux-arm64 and KMS/DRM without a desktop: built, not tested.
+
 All windows and off-screen renderers of an app share one GPU context, so images go between them without a copy.
 
 ## Renderer (Cross-Platform)
@@ -29,11 +32,11 @@ All windows and off-screen renderers of an app share one GPU context, so images 
 | Color, Clear | in | Clear color and whether to clear, as in VL.Skia's Renderer |
 | Space | in | Normalized (default), DIP, DIPTopLeft, PixelTopLeft, as in VL.Skia's Renderer |
 | Show Cursor, VSync, Enabled | in | As in VL.Skia's Renderer. With Enabled off the window keeps its last image and still delivers input |
-| Enable Keyboard Shortcuts | in | F11 or Alt+Enter toggle full screen (on macOS also Ctrl+Cmd+F) |
+| Enable Keyboard Shortcuts | in | F11 or Alt+Enter toggle full screen. On macOS Ctrl+Cmd+F (the View menu) works also with this off |
 | Background FPS (optional) | in | Frame rate of the whole app while it is in the background (no window of it focused, or the window minimized or covered). -1: as in the foreground |
 | Log To Console (optional) | in | Log messages also go to stdout, for exported apps. They always go to vvvv's log |
 | Is Open | out | False once the user closed the window |
-| Render Time | out | Time to draw and submit the frame in µs |
+| Render Time | out | Time to draw the layer, send it to the GPU and present the frame, in µs |
 | Window | out | The window: Title, Client Bounds, Set Client Bounds, Full Screen, Show, Close, Scaling, Size In Pixels |
 | Mouse, Keyboard | out | VL's Mouse and Keyboard devices of the window |
 | Client Bounds | out | Client area in DIP |
@@ -47,13 +50,16 @@ Behaviour:
   Keys. On macOS Command counts as Control, so Ctrl shortcuts of Windows
   patches work with Cmd. Trackpad scrolling is precise; trackpad pinch and rotate arrive as gesture notifications.
 - Every touch contact gets its TouchUp, also when the system cancels it or the window loses focus, hides or closes.
-  As with VL.Skia's Renderer, the first finger also moves and clicks the mouse (Windows, Linux).
+  As with VL.Skia's Renderer, the first finger also moves and clicks the mouse (Windows, Linux). Touch on Windows and
+  Linux is implemented but not yet tested on a touch screen.
 - Closing the window hides it and Is Open goes false; the patch decides what happens. An exported app stays alive while
   a window is open and ends when the last one closes.
 - HiDPI: the window draws at full resolution and the layer gets the screen's scale; moving to another screen is
-  picked up.
+  picked up (tested on macOS; on Windows not yet tested across screens).
 - With VSync on and MainLoop's Max FPS at about the display rate, the renderer keeps the mainloop's timer in step with
-  the display, so frames are neither doubled nor waited for. With Max FPS 0 the display paces the mainloop.
+  the display (phase lock), so frames are neither doubled nor waited for: measured on macOS (M1); on Windows not yet
+  measured on a local display; on Linux catch-up only, without the phase lock. With Max FPS 0 the display paces the
+  mainloop.
 - Frames keep running while a window is moved or resized (Windows, macOS).
 - No managed allocations per frame.
 
@@ -77,7 +83,7 @@ streaming or reading pixels. While Result stays on the GPU it is not needed and 
 
 ## Use in vvvv
 
-Add the package to a patch (a NuGet package or this repository as a source package) and use the nodes like VL.Skia's
+Add this repository as a source package (a NuGet package will follow) and use the nodes like VL.Skia's
 Renderer and Renderer (OffScreen). The help patch `help/HowTo_Skia3D.vl` shows a Skia3D scene with Camera (Orbit)
 (drag to orbit, wheel to zoom, R + click to reset).
 

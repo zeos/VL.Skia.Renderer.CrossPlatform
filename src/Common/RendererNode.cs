@@ -99,7 +99,7 @@ public sealed class RendererNode : IDisposable
     /// window minimized or covered. -1: the same as in the foreground (MainLoop).</param>
     /// <param name="logToConsole">Log messages (Information and above) also go to the console (stdout), for exported apps.</param>
     /// <param name="isOpen">False once the user closed the window.</param>
-    /// <param name="renderTime">Time to draw the layer in µs.</param>
+    /// <param name="renderTime">Time to draw the layer, send it to the GPU and present the frame, in µs.</param>
     public void Update(
         ILayer? input,
         [DefaultValue("Skia")] string title,

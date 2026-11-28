@@ -14,7 +14,8 @@ src/                       VL.Skia.CrossPlatform.csproj -> lib/net10.0/VL.Skia.C
                            context, Skia Metal interop, MetalTarget, AppKit modal loops, ObjC runtime
   Linux/                   LinuxRenderer, SDL 3 window and event pump, EGL/GLES context, LinuxGlTarget
   Windows/                 WindowsRenderer, Win32 window, message pump and modal loops, Win32 calls, AngleTarget
-tests/VL.Skia.CrossPlatform.Tests/   xunit tests (dotnet test); tests/vvvv/ImGui_Input.vl: input test patch
+tests/VL.Skia.CrossPlatform.Tests/   xunit tests (dotnet test)
+tests/vvvv/                ImGui_Input.vl (input test patch), Two_Windows.vl (+ .targets): two windows in a console export
 samples/TestHost/          the node under VL's console export host, with a C# test layer
 native/sdl3/build.sh       builds libSDL3.so for linux-x64 and linux-arm64 into runtimes/
 tools/export/              FromSource.targets: exports of patches here build the node from src
@@ -117,5 +118,4 @@ Keep a clone on the Linux file system, sync from Windows and run there (git and 
     export GALLIUM_DRIVER=d3d12
     cd ~/VL.Skia.CrossPlatform && dotnet test tests/VL.Skia.CrossPlatform.Tests
 
-From Git Bash, call `wsl` with `MSYS_NO_PATHCONV=1`. `artifacts/sync-wsl.sh` (local) does the sync, tests, test host
-and off-screen test in one go. Rebuild SDL with `ZIG=<zig> bash native/sdl3/build.sh linux-x64`.
+From Git Bash, call `wsl` with `MSYS_NO_PATHCONV=1`. Rebuild SDL with `ZIG=<zig> bash native/sdl3/build.sh linux-x64`.

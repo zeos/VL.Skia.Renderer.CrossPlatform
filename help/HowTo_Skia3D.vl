@@ -441,7 +441,7 @@
             <Pin Id="O4Bpv9a6PbXMEVyV4Ifquc" Name="Log To Console" Kind="InputPin" IsHidden="true" />
             <Pin Id="LuxhuwirgYsMw5m19Q9Exq" Name="Client Bounds" Kind="OutputPin" />
           </Node>
-          <Pad Id="Mx2CqT6vNs9KwB4hRz7LdP" Bounds="934,731,326,127" ShowValueBox="true" isIOBox="true" Value="Skia3d scene in a native window: Renderer (Cross-Platform) from VL.Skia.CrossPlatform (macOS). Drag to orbit, wheel to zoom.">
+          <Pad Id="Mx2CqT6vNs9KwB4hRz7LdP" Bounds="934,731,326,127" ShowValueBox="true" isIOBox="true" Value="Skia3d scene in a native window: Renderer (Cross-Platform) from VL.Skia.CrossPlatform. Drag to orbit, wheel to zoom.">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -546,7 +546,7 @@
             <Pin Id="E1DVT8F9af6Ln2ADhUKYBI" Name="Enabled" Kind="InputPin" />
             <Pin Id="AVWDZ9RB1JXNliu9x6QlaD" Name="Baseline Position" Kind="OutputPin" />
           </Node>
-          <Pad Id="Rd4XkP9wFy6VcQ2mBg8StG" Bounds="620,1016,390,123" ShowValueBox="true" isIOBox="true" Value="PerfMeter: VL.Skia's layer, as with VL.Skia's Renderer. Info (through a String Channel, set each frame): what Renderer (Cross-Platform) runs on (OS, Metal GPU, sizes, VSync, display Hz, Skia).">
+          <Pad Id="Rd4XkP9wFy6VcQ2mBg8StG" Bounds="620,1016,390,123" ShowValueBox="true" isIOBox="true" Value="PerfMeter: VL.Skia's layer, as with VL.Skia's Renderer. Info (through a String Channel, set each frame): what Renderer (Cross-Platform) runs on (OS, GPU, sizes, VSync, display Hz, Skia).">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>

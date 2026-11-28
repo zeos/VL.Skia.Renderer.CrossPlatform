@@ -17,9 +17,9 @@ editor and in exports; one console export per system, no WinForms. A package of 
 - One GPU context per app: Metal on macOS, EGL + GLES 3 on Linux, and on Windows VL.Core.Skia's own render context
   (ANGLE on Direct3D 11, the one VL.Skia uses: no second ANGLE, Result goes between renderers without a copy).
 - Stock SkiaSharp 2.88.8 as vvvv ships it; Metal through the native functions and SkiaSharp's internal constructors.
-- Windows: our own Win32 window in the editor too; the VL.Skia renderer-window fallback is removed (the author,
+- Windows: our own Win32 window in the editor too; the VL.Skia renderer-window fallback is removed (decided
   2026-11-27).
-- Readback stays Off / Sync / Async (the author, 2026-11-27).
+- Readback stays Off / Sync / Async (decided 2026-11-27).
 - Touch cancel rule: every contact gets its TouchUp on cancel, capture or focus loss, hide and dispose, until VL has a
   TouchCancel (vvvv/VL.StandardLibs#728).
 - 0 managed allocations per frame; GL only on the main thread.
@@ -50,11 +50,11 @@ Measured:
 0. Mac audit of 2026-11-27: fixed and tested on the M1 (1af03c2, bdfba46): two windows (the pump waits while a
    deferred mouse-down is pending), Cmd+H (a hidden app's windows stay open; Hide, Hide Others, Show All in the app
    menu), autorelease pools (Metal context creation, Client Bounds, Refresh Rate, Show/Close), MetalTarget retires
-   its ring and readback memory two frames late. Checked by the author in the HowTo_Skia3D export (export-fix8,
+   its ring and readback memory two frames late. Checked by hand in the HowTo_Skia3D export (export-fix8,
    2026-11-27): Cmd+H and Dock restore, Hide Others / Show All, Cmd+Q, minimize/restore, resize work. Two windows
-   checked by the author in the tests/vvvv/Two_Windows.vl export (2026-11-27): works. VL.ImGui ships no macOS cimgui:
-   that export needed libcimgui.dylib from VL.WebRenderer's runtimes/osx-arm64/native copied next to the binary
-   (without it the ImGui layer throws DllNotFoundException every frame). Lower items fixed (29f627f): Quit closes
+   checked by hand in the tests/vvvv/Two_Windows.vl export (2026-11-27): works with a copied libcimgui. VL.ImGui
+   ships no macOS cimgui: that export needed libcimgui.dylib copied next to the binary (without it the ImGui layer
+   throws DllNotFoundException every frame). Lower items fixed (29f627f): Quit closes
    the windows open then, a window opened again stays open (--lifecycle checks it); a size the off-screen target
    cannot make (0 x 0, over 16384) is tried once per size, not every frame, and MetalTarget does not ask Metal for
    it (at 0 x 0 the validation layer asserts); window surfaces take their drawable texture's size. Kept: async
@@ -70,7 +70,7 @@ Measured:
    nodes (need an AppHost: the test host covers them) and export contents.
 1. Windows: pacing on a local display (VL_SKIA_FRAME_LOG); a DPI or refresh rate change between screens; touch on a
    touch screen. (Two windows in a console export, title-bar clicks, close button, typing, drag and resize: tested by
-   the author over RDP, 2026-11-27, tests/vvvv/Two_Windows.vl.)
+   hand over RDP, 2026-11-27, tests/vvvv/Two_Windows.vl.)
 2. macOS pacing: about one frame per 7 s still shown a vsync late with the phase locked (try other phase offsets,
    presentsWithTransaction, full screen, GPU completion); Max FPS 0 has 3 frames of latency (maximumDrawableCount 2);
    120 Hz ProMotion and Max FPS 50 on 60 Hz untested.
@@ -83,19 +83,20 @@ Measured:
 7. macOS text input through NSTextInputClient (dead keys, input methods).
 8. Later: touchscreen Macs (direct touch), raw trackpad touches (NSTouch) as touch notifications, Always On Top,
    title bar options, VL Commands.
-9. A NuGet package: pack the .vl document, lib, help and runtimes/*/libSDL3.so (there is no pack definition yet).
-10. VL.WebRenderer: its ImageRenderer becomes a hidden alias of Renderer (OffScreen Cross-Platform).
+9. A NuGet package: pack the .vl document, lib, help and runtimes/*/libSDL3.so (there is no pack definition yet);
+   not docs/ (plan, survey, spike), tests, samples or tools.
+10. VL.WebRenderer: its LayerToImage becomes a hidden alias of Renderer (OffScreen Cross-Platform).
 11. vvvv: a branch for exporting VL.Skia on macOS/Linux is under way (forum.vvvv.org/t/25316); when it lands, check what
     it covers and drop the WinForms stand-in.
 12. Cross-platform video is a separate package (FFmpeg for playback, AVFoundation for macOS cameras).
 13. [integration] VL.Avalonia in Renderer (Cross-Platform), GPU accelerated on all three systems. AvaloniaLayer is a
     normal Skia layer: it draws and gets input as in VL.Skia's Renderer. Windows should work as there (the same ANGLE
     render context). macOS and Linux: Avalonia draws straight into our GPU canvas (the immediate path of the
-    WebRenderer Avalonia spike, VL.Avalonia-spike branch wip/webrenderer-vector), since its compositor path expects
+    WebRenderer Avalonia spike), since its compositor path expects
     VL.Skia's GL context. Needs: VL.Avalonia multi-targeting net8.0/net10.0 (today net8.0-windows), HarfBuzzSharp
     natives for osx-arm64 and linux in exports, the DPI fix. Avalonia 11 matches SkiaSharp 2.88; Avalonia 12
     (SkiaSharp 3) would clash. One AvaloniaLayer per window. Upstream changes in January; a spike is about half a day
-    (Windows editor, then a Mac export). Not tried yet (the author, 2026-11-27).
+    (Windows editor, then a Mac export). Not tried yet (2026-11-27).
 
 ## History
 
