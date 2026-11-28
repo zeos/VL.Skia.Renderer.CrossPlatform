@@ -417,12 +417,12 @@ public unsafe class Win32WindowTests
         // Ctrl+T (the modifiers come from the keyboard state, so the notification is made here): the renderer's
         // shortcut toggles it and the layer does not get it
         var t = new KeyDownNotification(Keys.T, Keys.Control, window);
-        Assert.True(KeyboardShortcuts.Handle(window, t));
+        Assert.True(new KeyboardShortcuts().Handle(window, t, true));
         Assert.True(t.Handled);
         Assert.True(window.AlwaysOnTop);
-        Assert.True(KeyboardShortcuts.Handle(window, new KeyDownNotification(Keys.T, Keys.Control, window)));
+        Assert.True(new KeyboardShortcuts().Handle(window, new KeyDownNotification(Keys.T, Keys.Control, window), true));
         Assert.False(window.AlwaysOnTop);
-        Assert.False(KeyboardShortcuts.Handle(window, new KeyDownNotification(Keys.T, Keys.None, window))); // T alone: the layer's
+        Assert.False(new KeyboardShortcuts().Handle(window, new KeyDownNotification(Keys.T, Keys.None, window), true)); // T alone: the layer's
         Assert.False(window.AlwaysOnTop);
     }
 

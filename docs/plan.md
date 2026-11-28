@@ -82,7 +82,7 @@ Measured:
 6. Help patch HowTo_OffScreen.vl.
 7. macOS text input through NSTextInputClient (dead keys, input methods).
 8. Later: touchscreen Macs (direct touch), raw trackpad touches (NSTouch) as touch notifications,
-   title bar options, VL Commands.
+   title bar options.
 9. A NuGet package: pack the .vl document, lib, help and runtimes/*/libSDL3.so (there is no pack definition yet);
    not docs/ (plan, survey, spike), tests, samples or tools.
 10. VL.WebRenderer: its LayerToImage becomes a hidden alias of Renderer (OffScreen Cross-Platform).
@@ -99,6 +99,9 @@ Measured:
     (Windows editor, then a Mac export). Not tried yet (2026-11-27).
 14. Always On Top (Create pin as VL.Skia's, Ctrl+T toggles it; Windows topmost, AppKit floating level, SDL): tested on
     Windows and Linux (WSL); to check by hand on the Mac (Cmd+T, and that the window stays above others).
+15. Commands (optional pin as VL.Skia's): the patch's commands first, then (Enable Keyboard Shortcuts) the renderer's own
+    shortcuts and the editor's commands; Ctrl+1 / the editor's one-up key shows the patch. Not taken over: VL.Skia's
+    Ctrl+2 screenshot and F2 perf meter. To check by hand in the editor (Ctrl+1, a command on a key).
 
 ## History
 

@@ -33,7 +33,8 @@ Pins that differ from VL.Skia:
 | | Background FPS (optional) | Frame rate of the app while none of its windows is in front. -1: as in front |
 | | Log To Console (optional) | Log messages also go to stdout, for exported apps |
 | | Always On Top (Create, optional) | The window starts above other windows. Ctrl+T toggles it (Wayland: not supported) |
-| | Enable Keyboard Shortcuts | F11 or Alt+Enter toggle full screen, Ctrl+T Always On Top (macOS: Cmd+T). On macOS Ctrl+Cmd+F (View menu) works also with this off |
+| | Commands (optional) | VL Commands bound to keys, executed before the layer gets the key, as with VL.Skia's Renderer |
+| | Enable Keyboard Shortcuts | F11 or Alt+Enter full screen, Ctrl+T Always On Top (macOS: Cmd+T), Ctrl+1 shows the patch (editor), and the editor's commands. On macOS Ctrl+Cmd+F (View menu) works also with this off |
 | Renderer (OffScreen Cross-Platform) | Readback (optional) | Off (default); Sync: a CPU copy of this frame, waits for the GPU; Async: the newest finished frame, no waiting |
 | | Raster Image (out) | The CPU copy, only with Readback on |
 | | Backend (out) | What the image is drawn with: the GPU, or CPU |
@@ -72,7 +73,7 @@ Export as a **Console application** (vvvv's Window application is WinForms, Wind
 - macOS: text input is per key; dead keys and input methods (accents, CJK) do not compose.
 - Linux: VSync without the phase lock to the display.
 - Renderer (OffScreen Cross-Platform): mouse positions are not mapped onto a scaled or moved Result.
-- Not yet: custom title bar, VL Commands, bounds saved with the document.
+- Not yet: custom title bar, bounds saved with the document; VL.Skia's Ctrl+2 (screenshot) and F2 (perf meter).
 - VL.Skia nodes that use WinForms types need a stand-in System.Windows.Forms.dll in macOS and Linux exports;
   `tools/export/FromSource.targets` adds it.
 

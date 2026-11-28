@@ -1,27 +1,69 @@
+using VL.Core.Commands;
+using VL.Lang.PublicAPI;
 using VL.Lib.IO;
 using VL.Lib.IO.Notifications;
 
 namespace VL.Skia.CrossPlatform;
 
 /// <summary>
-/// The renderer's own shortcuts (Enable Keyboard Shortcuts), as VL.Skia's Renderer has them: F11 or Alt+Enter toggle
-/// full screen, Ctrl+T toggles Always On Top (on macOS Cmd+T, as Command counts as Control). Handled shortcuts do not
-/// reach the layer.
+/// The keys a renderer window handles before the layer, as VL.Skia's Renderer: first the patch's Commands, then (with
+/// Enable Keyboard Shortcuts) the renderer's own shortcuts and the editor's commands (<see cref="SessionNodes.DevCommands"/>,
+/// none in an export). A key bound to a command never reaches the layer, also its key up. Main thread.
+/// <para>Own shortcuts: F11 or Alt+Enter full screen, Ctrl+T Always On Top (macOS: Cmd+T, as Command counts as
+/// Control), Ctrl+1 or the editor's "one up" key: show the patch of the node (editor only).</para>
 /// </summary>
-internal static class KeyboardShortcuts
+internal sealed class KeyboardShortcuts
 {
-    /// <summary>Handles <paramref name="n"/> if it is one of the shortcuts; true then.</summary>
-    public static bool Handle(SkiaWindow window, INotification n)
+    /// <summary>The Commands pin.</summary>
+    public ICommandList? Commands { get; set; }
+
+    /// <summary>Shows the patch the renderer node is in (editor only); null: no such shortcut.</summary>
+    public Action? ShowPatch { get; set; }
+
+    /// <summary>Handles <paramref name="n"/> if a command or shortcut is bound to its key; true then (and Handled).</summary>
+    public bool Handle(SkiaWindow window, INotification n, bool enableShortcuts)
     {
-        if (n is not KeyDownNotification k)
+        if (n is not KeyCodeNotification k)
             return false;
-        if ((k.KeyCode == Keys.F11 && k.ModifierKeys == Keys.None) || (k.KeyCode == Keys.Enter && k.ModifierKeys == Keys.Alt))
-            window.FullScreen = !window.FullScreen;
-        else if (k.KeyCode == Keys.T && k.ModifierKeys == Keys.Control)
-            window.AlwaysOnTop = !window.AlwaysOnTop;
-        else
+        var handled = TryExecute(Commands, k)
+            || (enableShortcuts && (Own(window, k) || TryExecute(SessionNodes.DevCommands, k)));
+        if (handled)
+            n.Handled = true;
+        return handled;
+    }
+
+    /// <summary>As VL.Core.Commands' CommandList.TryExecute: a bound key is taken (down and up), its command runs on
+    /// key down when enabled.</summary>
+    static bool TryExecute(ICommandList? list, KeyCodeNotification k)
+    {
+        if (list == null || !list.TryGetCommand(k.KeyData, out var command))
             return false;
-        n.Handled = true;
+        if (k.IsKeyDown && command.IsEnabled)
+            command.Execute();
         return true;
+    }
+
+    bool Own(SkiaWindow window, KeyCodeNotification k)
+    {
+        var key = k.KeyData;
+        if (key == Keys.F11 || key == (Keys.Enter | Keys.Alt))
+        {
+            if (k.IsKeyDown)
+                window.FullScreen = !window.FullScreen;
+            return true;
+        }
+        if (key == (Keys.T | Keys.Control))
+        {
+            if (k.IsKeyDown)
+                window.AlwaysOnTop = !window.AlwaysOnTop;
+            return true;
+        }
+        if (ShowPatch != null && (key == (Keys.D1 | Keys.Control) || (SessionNodes.OneUp != Keys.None && key == SessionNodes.OneUp)))
+        {
+            if (k.IsKeyDown)
+                ShowPatch();
+            return true;
+        }
+        return false;
     }
 }

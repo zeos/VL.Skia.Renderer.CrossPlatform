@@ -30,6 +30,9 @@ internal sealed class WindowsRenderer : IDisposable, Win32Window.IFrameDrawer
     ILayer? _spaced;
     CallerInfo? _lastCallerInfo;
     bool _enableKeyboardShortcuts = true, _wasOpen = true, _wasFullScreen;
+
+    /// <summary>Commands and shortcuts handled before the layer (set by the node).</summary>
+    internal KeyboardShortcuts Shortcuts { get; } = new();
     RendererInfo _info = RendererInfo.None;
     (ILayer? Input, Color4 Color, bool Clear, CommonSpace Space) _frame; // what Draw draws, during Render
 
@@ -189,7 +192,7 @@ internal sealed class WindowsRenderer : IDisposable, Win32Window.IFrameDrawer
         using var _ = _appHost.MakeCurrentIfNone();
         try
         {
-            if (_enableKeyboardShortcuts && KeyboardShortcuts.Handle(_window, n))
+            if (Shortcuts.Handle(_window, n, _enableKeyboardShortcuts))
                 return;
             var layer = _spaced;
             if (layer == null || !_window.IsOpen)

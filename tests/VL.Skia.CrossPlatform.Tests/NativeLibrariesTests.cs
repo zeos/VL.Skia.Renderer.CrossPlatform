@@ -28,7 +28,7 @@ public class NativeLibrariesTests
     [Fact]
     public void OnWindowsGlesIsTheAngleVLSkiaLoadedNeverASecondCopy()
     {
-        if (!OperatingSystem.IsWindows())
+        if (!OperatingSystem.IsWindowsVersionAtLeast(6, 1))
             return;
         var assembly = typeof(NativeLibraries).Assembly;
         var loaded = GetModuleHandleW("libGLESv2.dll");

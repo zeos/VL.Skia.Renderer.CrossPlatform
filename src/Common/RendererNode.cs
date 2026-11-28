@@ -2,7 +2,9 @@ using System.ComponentModel;
 using SkiaSharp;
 using Stride.Core.Mathematics;
 using VL.Core;
+using VL.Core.Commands;
 using VL.Core.Import;
+using VL.Lang.PublicAPI;
 using VL.Lib.IO;
 using Microsoft.Extensions.Logging;
 using VL.Model;
@@ -50,6 +52,12 @@ public sealed class RendererNode : IDisposable
                 _keepAlive = _appHost.KeepAlive(); // a console export ends when nothing keeps it alive
             if (alwaysOnTop && Window is { } window)
                 window.AlwaysOnTop = true;
+            if (Shortcuts is { } shortcuts && !_appHost.IsExported)
+            {
+                // Ctrl+1 / the editor's "one up" key: the patch of this node, as VL.Skia's Renderer
+                var node = nodeContext.Path;
+                shortcuts.ShowPatch = () => SessionNodes.ShowPatchOfNode(node, false);
+            }
         }
         catch (Exception e)
         {
@@ -87,6 +95,8 @@ public sealed class RendererNode : IDisposable
     /// refresh rate, Skia version. A new object only when something changed; ToString gives a readable summary.</summary>
     public RendererInfo Info => _mac?.Info ?? _windows?.Info ?? _linux?.Info ?? RendererInfo.None;
 
+    KeyboardShortcuts? Shortcuts => _mac?.Shortcuts ?? _linux?.Shortcuts ?? _windows?.Shortcuts;
+
     /// <summary>The client area in DIP, from the top left of the primary screen.</summary>
     public RectangleF ClientBounds => _mac?.ClientBounds ?? _windows?.ClientBounds ?? _linux?.ClientBounds ?? default;
 
@@ -97,7 +107,9 @@ public sealed class RendererNode : IDisposable
     /// <param name="space">The space the layer is drawn in, as in VL.Skia's Renderer.</param>
     /// <param name="showCursor">Show the mouse cursor over the window.</param>
     /// <param name="vSync">Present in sync with the display.</param>
-    /// <param name="enableKeyboardShortcuts">F11 or Alt+Enter toggle full screen (Ctrl+Cmd+F always does), Ctrl+T (macOS: Cmd+T) Always On Top.</param>
+    /// <param name="commands">Commands bound to keys, executed before the layer gets the key (as VL.Skia's Renderer).</param>
+    /// <param name="enableKeyboardShortcuts">F11 or Alt+Enter toggle full screen (Ctrl+Cmd+F always does), Ctrl+T (macOS: Cmd+T)
+    /// Always On Top, Ctrl+1 shows the patch (editor), and the editor's commands.</param>
     /// <param name="enabled">Render. When off the window keeps its last image and still delivers input.</param>
     /// <param name="backgroundFps">Frame rate of the whole app while it is in the background: the app inactive, or the
     /// window minimized or covered. -1: the same as in the foreground (MainLoop).</param>
@@ -112,6 +124,7 @@ public sealed class RendererNode : IDisposable
         CommonSpace space,
         [DefaultValue(true)] bool showCursor,
         [DefaultValue(true)] bool vSync,
+        [Pin(Visibility = PinVisibility.Optional)] ICommandList? commands,
         [DefaultValue(true)] bool enableKeyboardShortcuts,
         [DefaultValue(true)] bool enabled,
         [Pin(Name = "Background FPS", Visibility = PinVisibility.Optional)][DefaultValue(-1f)] float backgroundFps,
@@ -122,6 +135,8 @@ public sealed class RendererNode : IDisposable
         renderTime = 0;
         isOpen = false;
         _logger.Enabled = logToConsole; // this renderer's messages only: another renderer's pin does not change them
+        if (Shortcuts is { } shortcuts)
+            shortcuts.Commands = commands;
         if (_mac != null)
             _mac.Update(input, title, color, clear, space, showCursor, vSync, enableKeyboardShortcuts, enabled, backgroundFps, out isOpen, out renderTime);
         else if (_linux != null)

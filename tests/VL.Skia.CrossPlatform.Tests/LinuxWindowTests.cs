@@ -293,9 +293,9 @@ public class LinuxWindowTests
         Assert.False(window.AlwaysOnTop);
         window.AlwaysOnTop = true;
         Assert.True(window.AlwaysOnTop);
-        Assert.True(KeyboardShortcuts.Handle(window, new KeyDownNotification(Keys.T, Keys.Control, window)));
+        Assert.True(new KeyboardShortcuts().Handle(window, new KeyDownNotification(Keys.T, Keys.Control, window), true));
         Assert.False(window.AlwaysOnTop);
-        Assert.True(KeyboardShortcuts.Handle(window, new KeyDownNotification(Keys.F11, Keys.None, window)));
+        Assert.True(new KeyboardShortcuts().Handle(window, new KeyDownNotification(Keys.F11, Keys.None, window), true));
         Assert.True(window.FullScreen);
         window.FullScreen = false;
     }

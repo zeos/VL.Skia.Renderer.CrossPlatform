@@ -33,6 +33,9 @@ internal sealed class MacRenderer : IDisposable
     bool _enabled = true;
     CallerInfo? _lastCallerInfo;
     bool _enableKeyboardShortcuts = true;
+
+    /// <summary>Commands and shortcuts handled before the layer (set by the node).</summary>
+    internal KeyboardShortcuts Shortcuts { get; } = new();
     bool _disposed;
     RendererInfo _info = RendererInfo.None;
     bool _wasOpen, _wasFullScreen;
@@ -209,7 +212,7 @@ internal sealed class MacRenderer : IDisposable
         using var _ = _appHost.MakeCurrentIfNone();
         try
         {
-            if (_enableKeyboardShortcuts && KeyboardShortcuts.Handle(_window, n))
+            if (Shortcuts.Handle(_window, n, _enableKeyboardShortcuts))
                 return;
             var layer = _layer;
             if (layer == null || !_window.IsOpen)
