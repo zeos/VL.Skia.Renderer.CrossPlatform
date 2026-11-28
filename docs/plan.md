@@ -98,14 +98,16 @@ Measured:
     (SkiaSharp 3) would clash. One AvaloniaLayer per window. Upstream changes in January; a spike is about half a day
     (Windows editor, then a Mac export). Not tried yet (2026-11-27).
 14. Always On Top (Create pin, a Channel<bool> as VL.Skia's; Ctrl+T, our addition, toggles it and writes it back; Windows topmost, AppKit floating level, SDL): tested on
-    Windows and Linux (WSL); to check by hand on the Mac (Cmd+T, and that the window stays above others).
+    Windows and Linux (WSL), Ctrl+T checked by hand in the vvvv editor (2026-11-28); to check by hand on the Mac (Cmd+T,
+    and that the window stays above others).
 15. Commands (optional pin as VL.Skia's): the patch's commands first, then (Enable Keyboard Shortcuts) the renderer's own
     shortcuts and the editor's commands; Ctrl+1 / the editor's one-up key shows the patch. Not taken over: VL.Skia's
     Ctrl+2 screenshot and F2 perf meter. To check by hand in the editor (Ctrl+1, a command on a key).
 16. Save Bounds, Bound to Document, Dialog If Document Changed (Create pins as VL.Skia's, editor only): bounds go into
     the document a second after a move or resize (IDevSession.CurrentSolution.SetPinValue, DontCompile, not in full
     screen); closing the window closes the document (CloseDocumentOfNode), stays open if that is cancelled; on Windows
-    and Linux (the editor is Windows). To check by hand in vvvv.
+    and Linux (the editor is Windows). Checked in the vvvv editor (0439, 2026-11-28): bounds saved, closing
+    closes the document; the dialog with Cancel and Ctrl+1 not yet.
 
 ## History
 
