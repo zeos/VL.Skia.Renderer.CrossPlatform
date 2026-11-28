@@ -18,6 +18,7 @@ tests/VL.Skia.CrossPlatform.Tests/   xunit tests (dotnet test)
 tests/vvvv/                ImGui_Input.vl (input test patch), Two_Windows.vl (+ .targets): two windows in a console export
 samples/TestHost/          the node under VL's console export host, with a C# test layer
 native/sdl3/build.sh       builds libSDL3.so for linux-x64 and linux-arm64 into runtimes/
+build/                     VL.Skia.CrossPlatform.targets: what NuGet imports into every export (licenses, stand-in, SDL check)
 tools/export/              FromSource.targets: exports of patches here build the node from src
 tools/winforms-standin/    stand-in System.Windows.Forms.dll for macOS/Linux exports (a VL.Skia issue)
 tools/MainThreadProbe/     VL's console host with a probe: which thread the mainloop runs on
@@ -126,6 +127,18 @@ build the node from `src` instead of looking for a package, and adds the WinForm
 
 The same with `--rid win-x64`, `linux-x64` or `linux-arm64`. For the Mac, `python tools/zip-mac.py <app folder> <zip>
 <AppName>` keeps the executable bits.
+
+## NuGet package
+
+    dotnet pack src -c Release -o artifacts\pack
+
+makes `artifacts\pack\VL.Skia.CrossPlatform.<version>.nupkg` (version in the csproj). Contents: the .vl document, README,
+LICENSE, THIRD-PARTY-NOTICES at the root, `lib/net10.0` (dll and xml docs), `help/`, `runtimes/linux-*/native/libSDL3.so`,
+`build/` and `buildTransitive/VL.Skia.CrossPlatform.targets`, `winforms-standin/System.Windows.Forms.dll`. Not docs,
+tests, samples, tools or native sources. Dependencies: SkiaSharp.NativeAssets.macOS and .Linux 2.88.8 only (vvvv brings
+VL.Skia, as for vvvv's own packs). The build targets put the licenses into every export, the stand-in into macOS and
+Linux exports, and stop a Linux export for a RID without libSDL3.so; `FromSource.targets` imports the same file. Not
+published anywhere yet.
 
 ## Linux in WSL2
 

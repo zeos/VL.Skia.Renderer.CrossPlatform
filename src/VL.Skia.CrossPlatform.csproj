@@ -14,6 +14,22 @@
     <OutputPath>..\lib\</OutputPath>
     <AppendTargetFrameworkToOutputPath>true</AppendTargetFrameworkToOutputPath>
     <VLVersion>2026.8.0-0392-g3c6e4e5632</VLVersion>
+
+    <!-- Package (dotnet pack src -c Release -o artifacts/pack): the layout of a vvvv pack, .vl document and help at
+         the root, lib/net10.0, libSDL3.so under runtimes/linux-*/native (docs/development.md) -->
+    <PackageId>VL.Skia.CrossPlatform</PackageId>
+    <Version>0.1.0-alpha</Version>
+    <Authors>zeos</Authors>
+    <Description>GPU-accelerated Skia windows and off-screen rendering for vvvv gamma on Windows, macOS and Linux, in the editor and in exported apps: Renderer (Cross-Platform) and Renderer (OffScreen Cross-Platform), in place of VL.Skia's Renderer and Renderer (OffScreen).</Description>
+    <PackageTags>VL, skia, renderer, cross-platform, macos, linux, metal, opengl</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/zeos/VL.Skia.CrossPlatform</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/zeos/VL.Skia.CrossPlatform</RepositoryUrl>
+    <IncludeSymbols>false</IncludeSymbols>
+    <!-- NU5100: winforms-standin/System.Windows.Forms.dll is not under lib on purpose; only macOS and Linux exports
+         reference it (build/VL.Skia.CrossPlatform.targets) -->
+    <NoWarn>$(NoWarn);NU5100</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="VL.Core.Skia" Version="$(VLVersion)" PrivateAssets="all" ExcludeAssets="runtime" />
@@ -25,6 +41,23 @@
     <PackageReference Include="SkiaSharp.NativeAssets.macOS" Version="2.88.8" />
     <!-- libSkiaSharp.so for Linux exports (vvvv ships no Linux native) -->
     <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="2.88.8" />
+  </ItemGroup>
+  <!-- Package contents besides lib/net10.0 (not docs, tests, samples, tools, native sources) -->
+  <ItemGroup>
+    <None Include="..\VL.Skia.CrossPlatform.vl" Pack="true" PackagePath="\" />
+    <None Include="..\help\**" Pack="true" PackagePath="help\%(RecursiveDir)%(Filename)%(Extension)" />
+    <None Include="..\runtimes\linux-*\native\libSDL3.so" Pack="true" PackagePath="runtimes\%(RecursiveDir)%(Filename)%(Extension)" />
+    <None Include="..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\LICENSE" Pack="true" PackagePath="\" />
+    <None Include="..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="\" />
+    <!-- Imported by NuGet into every export of a patch that uses the package: licenses, the stand-in, the SDL check -->
+    <None Include="..\build\VL.Skia.CrossPlatform.targets" Pack="true" PackagePath="build\;buildTransitive\" />
+  </ItemGroup>
+  <!-- Temporary: the stand-in System.Windows.Forms.dll that build/VL.Skia.CrossPlatform.targets puts into macOS and Linux
+       exports (built with the project) -->
+  <ItemGroup>
+    <ProjectReference Include="..\tools\winforms-standin\System.Windows.Forms.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Include="..\artifacts\winforms-standin\System.Windows.Forms.dll" Pack="true" PackagePath="winforms-standin\" Visible="false" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="VL.Skia.CrossPlatform.Tests" />

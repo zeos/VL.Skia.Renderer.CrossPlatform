@@ -1,0 +1,38 @@
+<Project>
+  <!-- NuGet imports this into every project that references VL.Skia.CrossPlatform, so also into the project that vvvv's
+       export (the editor's Export dialog or vvvvc) builds for a patch. Exports from this repo get it through
+       tools/export/FromSource.targets. Nothing to set up per patch. -->
+  <PropertyGroup>
+    <_VLSkiaCPBuildTargets>true</_VLSkiaCPBuildTargets>
+    <_VLSkiaCPPackageRoot Condition="'$(_VLSkiaCPPackageRoot)' == ''">$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)..'))</_VLSkiaCPPackageRoot>
+    <_VLSkiaCPNonWindows Condition="'$(RuntimeIdentifier)' != '' And !$(RuntimeIdentifier.StartsWith('win'))">true</_VLSkiaCPNonWindows>
+    <!-- macOS and Linux exports: no WinForms -->
+    <UseWindowsForms Condition="'$(_VLSkiaCPNonWindows)' == 'true'">false</UseWindowsForms>
+  </PropertyGroup>
+
+  <!-- Every export gets the package's MIT license and the license of the bundled SDL 3 -->
+  <ItemGroup Condition="'$(RuntimeIdentifier)' != '' And '$(OutputType)' != 'Library'">
+    <None Include="$(_VLSkiaCPPackageRoot)LICENSE" Condition="Exists('$(_VLSkiaCPPackageRoot)LICENSE')"
+          Link="VL.Skia.CrossPlatform-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(_VLSkiaCPPackageRoot)THIRD-PARTY-NOTICES.md" Condition="Exists('$(_VLSkiaCPPackageRoot)THIRD-PARTY-NOTICES.md')"
+          Link="VL.Skia.CrossPlatform-THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Linux: libSDL3.so is built for linux-x64 and linux-arm64 only (NuGet copies runtimes/<rid>/native into the app) -->
+  <Target Name="_VLSkiaCPCheckSdl" BeforeTargets="Build"
+          Condition="'$(OutputType)' != 'Library' And $([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('linux-'))
+                     And !Exists('$(_VLSkiaCPPackageRoot)runtimes\$(RuntimeIdentifier)\native\libSDL3.so')">
+    <Error Text="VL.Skia.CrossPlatform has no libSDL3.so for $(RuntimeIdentifier) (only linux-x64 and linux-arm64): export for linux-x64 or linux-arm64" />
+  </Target>
+
+  <!-- Temporary workaround for a VL.Skia issue (tools/winforms-standin): macOS and Linux exports get a stand-in
+       System.Windows.Forms.dll, or VL.Skia nodes that touch VL.Skia's adaptive helper struct cannot load there. As a
+       reference it is copied into the app and listed in <App>.deps.json, where the runtime finds it.
+       Off with <VLSkiaCrossPlatformWinFormsStandIn>false</VLSkiaCrossPlatformWinFormsStandIn> in <Patch>.props. -->
+  <PropertyGroup Condition="'$(VLSkiaCrossPlatformWinFormsStandIn)' == ''">
+    <VLSkiaCrossPlatformWinFormsStandIn>$(_VLSkiaCPPackageRoot)winforms-standin\System.Windows.Forms.dll</VLSkiaCrossPlatformWinFormsStandIn>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(VLSkiaCrossPlatformWinFormsStandIn)' != 'false' And '$(_VLSkiaCPNonWindows)' == 'true' And '$(OutputType)' != 'Library'">
+    <Reference Include="System.Windows.Forms" HintPath="$(VLSkiaCrossPlatformWinFormsStandIn)" Private="true" />
+  </ItemGroup>
+</Project>
