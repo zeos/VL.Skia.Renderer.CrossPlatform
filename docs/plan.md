@@ -54,7 +54,7 @@ Next session (after the pause of 2026-11-28):
 - Mac: pull, run the tests and the test host; Cmd+T / Always On Top; the Mac code changed since 74da99f only in
   comments and unused selectors, a build and test run confirms it.
 - Windows pacing at a local monitor: artifacts\export\win-x64-pacing\run-pacing.bat, then read frames.csv.
-- NuGet package (item 9): install it in vvvv from a local feed (artifacts/pack) and export from it on the Mac.
+- NuGet package (item 9): run a macOS export made from the installed package on the Mac.
 - README hero image: docs/images/hero.png in the placeholder.
 
 0. Mac audit of 2026-11-27: fixed and tested on the M1 (1af03c2, bdfba46): two windows (the pump waits while a
@@ -95,8 +95,11 @@ Next session (after the pause of 2026-11-28):
    title bar options.
 9. A NuGet package: pack definition done (2026-11-28, docs/development.md, NuGet package), built locally into
    artifacts/pack and checked with a test project restoring it from there: publish for linux-x64 gets libSDL3.so,
-   osx-arm64 and linux the stand-in, every RID the licenses, linux-musl-x64 stops with an error. Not yet: installing it
-   in vvvv, an export from the installed package, an icon, publishing.
+   osx-arm64 and linux the stand-in, every RID the licenses, linux-musl-x64 stops with an error. Installed in vvvv 0439
+   (0.1.0-alpha.2 in the global NuGet folder, 2026-11-28): the help patch opens from the package without errors, the
+   dll loads from the package, the renderer window opens; vvvvc exports of a patch using it: win-x64 (runs, window
+   opens), osx-arm64 (stand-in, libSkiaSharp.dylib, licenses), linux-x64 (libSDL3.so, libSkiaSharp.so, stand-in,
+   licenses). Not yet: running those macOS and Linux exports, an icon, publishing.
 10. VL.WebRenderer: its LayerToImage becomes a hidden alias of Renderer (OffScreen Cross-Platform).
 11. vvvv: a branch for exporting VL.Skia on macOS/Linux is under way (forum.vvvv.org/t/25316); when it lands, check what
     it covers and drop the WinForms stand-in.

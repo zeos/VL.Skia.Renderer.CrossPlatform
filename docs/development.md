@@ -140,6 +140,17 @@ VL.Skia, as for vvvv's own packs). The build targets put the licenses into every
 Linux exports, and stop a Linux export for a RID without libSDL3.so; `FromSource.targets` imports the same file. Not
 published anywhere yet.
 
+Help patches reference the package as vvvv's own packs do, `<NugetDependency Location="VL.Skia.CrossPlatform"
+Version="0.0.0" />`: vvvv resolves that to the package the help patch is in. Without a version vvvv 0439 reports "No
+version was provided" and finds none of the nodes. A user's patch gets the installed version (vvvv writes it when the
+package is added). vvvv 0439 installs packages into the global NuGet folder (`%USERPROFILE%\.nuget\packages`) and
+precompiles them into `datauild\VL.Skia.CrossPlatform`.
+
+To try a package before publishing: put it into the global folder by restoring any project that references it with
+`artifacts\pack` as a source, open `%USERPROFILE%\.nuget\packagesl.skia.crossplatform\<version>\help\HowTo_Skia3D.vl`
+in vvvv, and export a copy of it with the version set (vvvvc needs absolute paths for the patch and the output folder,
+a relative patch path fails with UriFormatException). Delete that version folder afterwards.
+
 ## Linux in WSL2
 
 Keep a clone on the Linux file system, sync from Windows and run there (git and pushes stay on Windows):

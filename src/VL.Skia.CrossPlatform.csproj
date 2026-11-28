@@ -18,7 +18,7 @@
     <!-- Package (dotnet pack src -c Release -o artifacts/pack): the layout of a vvvv pack, .vl document and help at
          the root, lib/net10.0, libSDL3.so under runtimes/linux-*/native (docs/development.md) -->
     <PackageId>VL.Skia.CrossPlatform</PackageId>
-    <Version>0.1.0-alpha</Version>
+    <Version>0.1.0-alpha.2</Version>
     <Authors>zeos</Authors>
     <Description>GPU-accelerated Skia windows and off-screen rendering for vvvv gamma on Windows, macOS and Linux, in the editor and in exported apps: Renderer (Cross-Platform) and Renderer (OffScreen Cross-Platform), in place of VL.Skia's Renderer and Renderer (OffScreen).</Description>
     <PackageTags>VL, skia, renderer, cross-platform, macos, linux, metal, opengl</PackageTags>
