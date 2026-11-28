@@ -29,7 +29,9 @@ public sealed class RendererNode : IDisposable
 
     /// <param name="nodeContext"></param>
     /// <param name="bounds">Initial client bounds in DIP from the top left of the primary screen. Empty: 600x400, centered.</param>
-    public RendererNode(NodeContext nodeContext, RectangleF bounds = default)
+    /// <param name="alwaysOnTop">The window starts above all other windows. Ctrl+T (macOS: Cmd+T) toggles it.</param>
+    public RendererNode(NodeContext nodeContext, RectangleF bounds = default,
+        [Pin(Name = "Always On Top", Visibility = PinVisibility.Optional)] bool alwaysOnTop = false)
     {
         _appHost = nodeContext.AppHost;
         _logger = ConsoleMirrorLogger.Create<RendererNode>(_appHost);
@@ -46,6 +48,8 @@ public sealed class RendererNode : IDisposable
                 _windows = new WindowsRenderer(_appHost, _logger, bounds); // Windows 10 1703 or later, VL.Skia's render context (ANGLE)
             if (_mac != null || _linux != null || _windows != null)
                 _keepAlive = _appHost.KeepAlive(); // a console export ends when nothing keeps it alive
+            if (alwaysOnTop && Window is { } window)
+                window.AlwaysOnTop = true;
         }
         catch (Exception e)
         {
@@ -93,7 +97,7 @@ public sealed class RendererNode : IDisposable
     /// <param name="space">The space the layer is drawn in, as in VL.Skia's Renderer.</param>
     /// <param name="showCursor">Show the mouse cursor over the window.</param>
     /// <param name="vSync">Present in sync with the display.</param>
-    /// <param name="enableKeyboardShortcuts">F11 or Alt+Enter toggle full screen (Ctrl+Cmd+F always does).</param>
+    /// <param name="enableKeyboardShortcuts">F11 or Alt+Enter toggle full screen (Ctrl+Cmd+F always does), Ctrl+T (macOS: Cmd+T) Always On Top.</param>
     /// <param name="enabled">Render. When off the window keeps its last image and still delivers input.</param>
     /// <param name="backgroundFps">Frame rate of the whole app while it is in the background: the app inactive, or the
     /// window minimized or covered. -1: the same as in the foreground (MainLoop).</param>

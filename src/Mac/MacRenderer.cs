@@ -209,12 +209,8 @@ internal sealed class MacRenderer : IDisposable
         using var _ = _appHost.MakeCurrentIfNone();
         try
         {
-            if (_enableKeyboardShortcuts && n is KeyDownNotification k && IsFullScreenShortcut(k))
-            {
-                _window.FullScreen = !_window.FullScreen;
-                n.Handled = true;
+            if (_enableKeyboardShortcuts && KeyboardShortcuts.Handle(_window, n))
                 return;
-            }
             var layer = _layer;
             if (layer == null || !_window.IsOpen)
                 return;
@@ -227,9 +223,6 @@ internal sealed class MacRenderer : IDisposable
             RuntimeGraph.ReportException(e, _appHost);
         }
     }
-
-    static bool IsFullScreenShortcut(KeyDownNotification k)
-        => (k.KeyCode == Keys.F11 && k.ModifierKeys == Keys.None) || (k.KeyCode == Keys.Enter && k.ModifierKeys == Keys.Alt);
 
     static SKColor ToSKColor(Color4 c)
         => new(ToByte(c.R), ToByte(c.G), ToByte(c.B), ToByte(c.A));

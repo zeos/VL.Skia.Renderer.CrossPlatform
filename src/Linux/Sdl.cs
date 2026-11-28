@@ -15,7 +15,7 @@ internal static unsafe class Sdl
 
     public const uint INIT_VIDEO = 0x20;
 
-    public const ulong WINDOW_OPENGL = 0x2, WINDOW_HIDDEN = 0x8, WINDOW_RESIZABLE = 0x20,
+    public const ulong WINDOW_ALWAYS_ON_TOP = 0x10000, WINDOW_OPENGL = 0x2, WINDOW_HIDDEN = 0x8, WINDOW_RESIZABLE = 0x20,
         WINDOW_HIGH_PIXEL_DENSITY = 0x2000;
 
     // SDL_GLAttr
@@ -80,6 +80,7 @@ internal static unsafe class Sdl
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool SDL_RaiseWindow(IntPtr window);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool SDL_SetWindowFullscreen(IntPtr window, [MarshalAs(UnmanagedType.U1)] bool fullscreen);
     [DllImport(Lib)] public static extern ulong SDL_GetWindowFlags(IntPtr window);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool SDL_SetWindowAlwaysOnTop(IntPtr window, [MarshalAs(UnmanagedType.U1)] bool onTop);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool SDL_GetWindowSize(IntPtr window, int* w, int* h);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool SDL_GetWindowSizeInPixels(IntPtr window, int* w, int* h);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool SDL_GetWindowPosition(IntPtr window, int* x, int* y);

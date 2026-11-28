@@ -285,6 +285,22 @@ public class LinuxWindowTests
     }
 
     [Fact]
+    public void AlwaysOnTopAndItsShortcut()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        using var window = new LinuxWindow(s_app, new RectangleF(0, 0, 100, 100), "test");
+        Assert.False(window.AlwaysOnTop);
+        window.AlwaysOnTop = true;
+        Assert.True(window.AlwaysOnTop);
+        Assert.True(KeyboardShortcuts.Handle(window, new KeyDownNotification(Keys.T, Keys.Control, window)));
+        Assert.False(window.AlwaysOnTop);
+        Assert.True(KeyboardShortcuts.Handle(window, new KeyDownNotification(Keys.F11, Keys.None, window)));
+        Assert.True(window.FullScreen);
+        window.FullScreen = false;
+    }
+
+    [Fact]
     public void ForegroundFollowsFocusOcclusionAndMinimize()
     {
         if (!OperatingSystem.IsLinux())

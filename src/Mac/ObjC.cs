@@ -177,6 +177,8 @@ internal static class Sel
     public static readonly IntPtr ContentRectForFrameRect = R("contentRectForFrameRect:");
     public static readonly IntPtr FrameRectForContentRect = R("frameRectForContentRect:");
     public static readonly IntPtr StyleMask = R("styleMask");
+    public static readonly IntPtr Level = R("level");
+    public static readonly IntPtr SetLevel = R("setLevel:");
     public static readonly IntPtr MouseLocationOutsideOfEventStream = R("mouseLocationOutsideOfEventStream");
     public static readonly IntPtr Window = R("window");
     public static readonly IntPtr Screen = R("screen");

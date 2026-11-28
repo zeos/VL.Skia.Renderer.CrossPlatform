@@ -37,6 +37,8 @@ internal static unsafe class Win32
         WS_CLIPCHILDREN = 0x02000000, WS_CLIPSIBLINGS = 0x04000000;
     public const uint WS_EX_APPWINDOW = 0x00040000;
     public const int GWL_STYLE = -16, GWL_EXSTYLE = -20;
+    public const uint WS_EX_TOPMOST = 0x00000008;
+    public static readonly IntPtr HWND_TOPMOST = -1, HWND_NOTOPMOST = -2;
     public const uint CS_OWNDC = 0x0020;
 
     public const int SW_HIDE = 0, SW_SHOWNORMAL = 1, SW_SHOW = 5, SW_RESTORE = 9;
@@ -119,7 +121,7 @@ internal static unsafe class Win32
     [DllImport(User32)] public static extern int GetWindowRect(IntPtr hwnd, RECT* rect);
     [DllImport(User32)] public static extern int ClientToScreen(IntPtr hwnd, POINT* point);
     [DllImport(User32)] public static extern int ScreenToClient(IntPtr hwnd, POINT* point);
-    [DllImport(User32)] public static extern int SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport(User32, SetLastError = true)] public static extern int SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport(User32)] public static extern int AdjustWindowRectExForDpi(RECT* rect, uint style, int menu, uint exStyle, uint dpi);
     [DllImport(User32)] public static extern uint GetDpiForWindow(IntPtr hwnd);
     [DllImport(User32)] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);

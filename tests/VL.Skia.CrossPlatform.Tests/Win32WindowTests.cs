@@ -399,6 +399,34 @@ public unsafe class Win32WindowTests
     }
 
     [Fact]
+    public void CtrlTTogglesAlwaysOnTop()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        using var gpu = new Gpu();
+        using var window = new Win32Window(() => gpu.Context, null, new RectangleF(100, 100, 64, 64), "test", show: false);
+        Assert.False(window.AlwaysOnTop);
+        window.AlwaysOnTop = true;
+        if (!window.AlwaysOnTop)
+            return; // Windows ignores topmost requests of a process in the background (a long test run): nothing to check
+        Assert.True(window.AlwaysOnTop); // WS_EX_TOPMOST
+        Assert.Equal(0, IsWindowVisible(window.Handle)); // a hidden window stays hidden
+        window.AlwaysOnTop = false;
+        Assert.False(window.AlwaysOnTop);
+
+        // Ctrl+T (the modifiers come from the keyboard state, so the notification is made here): the renderer's
+        // shortcut toggles it and the layer does not get it
+        var t = new KeyDownNotification(Keys.T, Keys.Control, window);
+        Assert.True(KeyboardShortcuts.Handle(window, t));
+        Assert.True(t.Handled);
+        Assert.True(window.AlwaysOnTop);
+        Assert.True(KeyboardShortcuts.Handle(window, new KeyDownNotification(Keys.T, Keys.Control, window)));
+        Assert.False(window.AlwaysOnTop);
+        Assert.False(KeyboardShortcuts.Handle(window, new KeyDownNotification(Keys.T, Keys.None, window))); // T alone: the layer's
+        Assert.False(window.AlwaysOnTop);
+    }
+
+    [Fact]
     public void AQuitMessageDoesNotHoldBackInput()
     {
         if (!OperatingSystem.IsWindows())

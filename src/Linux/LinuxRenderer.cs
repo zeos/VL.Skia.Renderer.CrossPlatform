@@ -164,13 +164,8 @@ internal sealed class LinuxRenderer : IDisposable
         using var _ = _appHost.MakeCurrentIfNone();
         try
         {
-            if (_enableKeyboardShortcuts && n is KeyDownNotification k
-                && ((k.KeyCode == Keys.F11 && k.ModifierKeys == Keys.None) || (k.KeyCode == Keys.Enter && k.ModifierKeys == Keys.Alt)))
-            {
-                _window.FullScreen = !_window.FullScreen;
-                n.Handled = true;
+            if (_enableKeyboardShortcuts && KeyboardShortcuts.Handle(_window, n))
                 return;
-            }
             var layer = _spaced;
             if (layer == null || !_window.IsOpen)
                 return;

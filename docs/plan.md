@@ -81,7 +81,7 @@ Measured:
    where Result is drawn; optionally drop events outside).
 6. Help patch HowTo_OffScreen.vl.
 7. macOS text input through NSTextInputClient (dead keys, input methods).
-8. Later: touchscreen Macs (direct touch), raw trackpad touches (NSTouch) as touch notifications, Always On Top,
+8. Later: touchscreen Macs (direct touch), raw trackpad touches (NSTouch) as touch notifications,
    title bar options, VL Commands.
 9. A NuGet package: pack the .vl document, lib, help and runtimes/*/libSDL3.so (there is no pack definition yet);
    not docs/ (plan, survey, spike), tests, samples or tools.
@@ -97,6 +97,8 @@ Measured:
     natives for osx-arm64 and linux in exports, the DPI fix. Avalonia 11 matches SkiaSharp 2.88; Avalonia 12
     (SkiaSharp 3) would clash. One AvaloniaLayer per window. Upstream changes in January; a spike is about half a day
     (Windows editor, then a Mac export). Not tried yet (2026-11-27).
+14. Always On Top (Create pin as VL.Skia's, Ctrl+T toggles it; Windows topmost, AppKit floating level, SDL): tested on
+    Windows and Linux (WSL); to check by hand on the Mac (Cmd+T, and that the window stays above others).
 
 ## History
 

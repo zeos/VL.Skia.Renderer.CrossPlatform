@@ -252,6 +252,18 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
     public override Keyboard Keyboard => _input.Keyboard;
     public override IObservable<INotification> Notifications => _notifications;
 
+    const long NormalWindowLevel = 0, FloatingWindowLevel = 3;
+
+    public override bool AlwaysOnTop
+    {
+        get => L(_window, Sel.Level) >= FloatingWindowLevel;
+        set
+        {
+            if (value != AlwaysOnTop)
+                V(_window, Sel.SetLevel, value ? FloatingWindowLevel : NormalWindowLevel);
+        }
+    }
+
     public override bool FullScreen
     {
         get => (U(_window, Sel.StyleMask) & FullScreenMask) != 0;

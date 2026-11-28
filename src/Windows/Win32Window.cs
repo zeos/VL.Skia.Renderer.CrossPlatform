@@ -192,6 +192,17 @@ internal sealed unsafe class Win32Window : SkiaWindow
     /// <summary>Whether the window can be seen (open, not minimized).</summary>
     public bool IsVisible => CanDraw;
 
+    public override bool AlwaysOnTop
+    {
+        get => !_disposed && ((uint)GetWindowLongPtrW(_hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
+        set
+        {
+            if (value == AlwaysOnTop || _disposed)
+                return;
+            SetWindowPos(_hwnd, value ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+    }
+
     public override bool FullScreen
     {
         get => _fullScreen;

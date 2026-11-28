@@ -110,6 +110,16 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
     /// <summary>Whether the window can be seen: drawn and not covered by other windows (as far as the compositor says).</summary>
     public bool IsVisible => CanDraw && !_occluded;
 
+    public override bool AlwaysOnTop
+    {
+        get => !_disposed && (Sdl.SDL_GetWindowFlags(_window) & Sdl.WINDOW_ALWAYS_ON_TOP) != 0;
+        set
+        {
+            if (value != AlwaysOnTop && !_disposed)
+                Sdl.SDL_SetWindowAlwaysOnTop(_window, value); // X11: _NET_WM_STATE_ABOVE; Wayland has no such request
+        }
+    }
+
     public override bool FullScreen
     {
         get => _fullScreen;

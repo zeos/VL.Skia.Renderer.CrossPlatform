@@ -34,6 +34,9 @@ public abstract class SkiaWindow : IDisposable
     /// <summary>Full screen on or off.</summary>
     public abstract bool FullScreen { get; set; }
 
+    /// <summary>Above all other windows (that are not on top themselves). Ctrl+T toggles it.</summary>
+    public abstract bool AlwaysOnTop { get; set; }
+
     /// <summary>The mouse, in pixels of the client area.</summary>
     public abstract Mouse Mouse { get; }
 
