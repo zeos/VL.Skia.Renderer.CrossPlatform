@@ -47,6 +47,17 @@ Measured:
 
 ## Open
 
+Next session (after the pause of 2026-11-28):
+
+- Ctrl+S in the renderer window: check whether VL.Skia's Renderer saves the document with it (editor commands), then match.
+- By hand in the editor: Bound to Document with Dialog If Document Changed and Cancel (the window stays open); Ctrl+1
+  shows the patch.
+- Mac: pull, run the tests and the test host; Cmd+T / Always On Top; the Mac code changed since 74da99f only in
+  comments and unused selectors, a build and test run confirms it.
+- Windows pacing at a local monitor: artifacts\export\win-x64-pacing\run-pacing.bat, then read frames.csv.
+- NuGet pack definition (item 9): a local test build only, nothing published.
+- README hero image: docs/images/hero.png in the placeholder.
+
 0. Mac audit of 2026-11-27: fixed and tested on the M1 (1af03c2, bdfba46): two windows (the pump waits while a
    deferred mouse-down is pending), Cmd+H (a hidden app's windows stay open; Hide, Hide Others, Show All in the app
    menu), autorelease pools (Metal context creation, Client Bounds, Refresh Rate, Show/Close), MetalTarget retires
