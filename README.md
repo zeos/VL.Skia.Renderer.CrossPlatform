@@ -6,7 +6,8 @@ macOS and Linux, in the editor and in exported apps. Two nodes in category Graph
 - **Renderer (Cross-Platform)**: shows a Layer in a native window.
 - **Renderer (OffScreen Cross-Platform)**: draws a Layer into an image on the GPU.
 
-Patches that use them export as console apps for `win-x64`, `osx-arm64`, `linux-x64` and `linux-arm64`.
+Patches that use them export as console apps for `win-x64`, `osx-arm64`, `linux-x64` and `linux-arm64` (linux-arm64
+not tested on hardware yet).
 
 ## Supported systems
 
@@ -40,8 +41,10 @@ All windows and off-screen renderers of an app share one GPU context, so images 
 
 Behaviour:
 
-- Mouse, wheel, keyboard, text and touch go into the layer as notifications, as with VL.Skia's Renderer, so cameras,
-  Skia3D and ImGui work as usual. Keys are VL Keys. On macOS Command counts as Control, so Ctrl shortcuts of Windows
+- Mouse, wheel, keyboard, text and touch go into the layer as notifications, as with VL.Skia's Renderer, so cameras
+  and Skia3D work as usual. ImGui works on Windows; on macOS and Linux VL.ImGui ships no native cimgui, so an export
+  needs libcimgui next to the app (a natives package is in preparation); ImGui on Linux is not tested yet. Keys are VL
+  Keys. On macOS Command counts as Control, so Ctrl shortcuts of Windows
   patches work with Cmd. Trackpad scrolling is precise; trackpad pinch and rotate arrive as gesture notifications.
 - Every touch contact gets its TouchUp, also when the system cancels it or the window loses focus, hides or closes.
   As with VL.Skia's Renderer, the first finger also moves and clicks the mouse (Windows, Linux).
@@ -86,8 +89,8 @@ only), framework-dependent, so the target needs the .NET 10 runtime:
 - **Windows** (`win-x64`): ANGLE comes with VL.Core.Skia.
 - **macOS** (`osx-arm64`): run the app from its folder. When copying from Windows, keep the executable bit
   (for example a zip made on the Mac side, or `chmod +x` after copying).
-- **Linux** (`linux-x64`, `linux-arm64`): the export gets libSkiaSharp.so and the package's libSDL3.so (glibc 2.27 or
-  newer). Run `./AppName`, after `chmod +x` when copied from Windows.
+- **Linux** (`linux-x64`, `linux-arm64`): the export gets libSkiaSharp.so and the package's libSDL3.so (glibc 2.28 or
+  newer: Debian 10, Ubuntu 20.04, Raspberry Pi OS bullseye and later). Run `./AppName`, after `chmod +x` when copied from Windows.
 
 VL.Skia nodes that touch WinForms types fail on macOS and Linux unless the export carries a stand-in
 System.Windows.Forms.dll; `tools/export/FromSource.targets` adds it (see [docs/development.md](docs/development.md)).
