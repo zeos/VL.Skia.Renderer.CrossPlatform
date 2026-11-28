@@ -144,7 +144,7 @@ Help patches reference the package as vvvv's own packs do, `<NugetDependency Loc
 Version="0.0.0" />`: vvvv resolves that to the package the help patch is in. Without a version vvvv 0439 reports "No
 version was provided" and finds none of the nodes. A user's patch gets the installed version (vvvv writes it when the
 package is added). vvvv 0439 installs packages into the global NuGet folder (`%USERPROFILE%\.nuget\packages`) and
-precompiles them into `datauild\VL.Skia.CrossPlatform`.
+precompiles them into `data\build\VL.Skia.CrossPlatform`.
 
 To try a package before publishing: put it into the global folder by restoring any project that references it with
 `artifacts\pack` as a source, open `%USERPROFILE%\.nuget\packages\vl.skia.crossplatform\<version>\help\HowTo_Skia3D.vl`
