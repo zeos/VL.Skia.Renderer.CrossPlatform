@@ -12,6 +12,10 @@ namespace VL.Skia.CrossPlatform;
 /// none in an export). A key bound to a command never reaches the layer, also its key up. Main thread.
 /// <para>Own shortcuts: F11 or Alt+Enter full screen, Ctrl+T Always On Top (macOS: Cmd+T, as Command counts as
 /// Control), Ctrl+1 or the editor's "one up" key: show the patch of the node (editor only).</para>
+/// <para>The editor's commands are the shortcuts of its quad menu (the editor's ICommandList searches only that menu):
+/// Ctrl+Alt+S Save All, Ctrl+N, Ctrl+O, the editor's windows, Quit. Ctrl+S (Save) is in the active document's menu,
+/// not in the quad menu, so neither VL.Skia's Renderer nor this one saves with it; it goes to the layer
+/// (VL.Skia 2026.8.0-0399 and -0439: SkiaRendererNode, CommandService.TryGetCommand, NavigationMenuProvider).</para>
 /// </summary>
 internal sealed class KeyboardShortcuts
 {
@@ -20,6 +24,9 @@ internal sealed class KeyboardShortcuts
 
     /// <summary>The Always On Top pin: Ctrl+T writes into it (and the window follows it).</summary>
     public IChannel<bool>? AlwaysOnTop { get; set; }
+
+    /// <summary>The editor's commands, after the patch's and the renderer's own; null in an export.</summary>
+    public Func<ICommandList?> EditorCommands { get; set; } = () => SessionNodes.DevCommands;
 
     /// <summary>Shows the patch the renderer node is in (editor only); null: no such shortcut.</summary>
     public Action? ShowPatch { get; set; }
@@ -30,7 +37,7 @@ internal sealed class KeyboardShortcuts
         if (n is not KeyCodeNotification k)
             return false;
         var handled = TryExecute(Commands, k)
-            || (enableShortcuts && (Own(window, k) || TryExecute(SessionNodes.DevCommands, k)));
+            || (enableShortcuts && (Own(window, k) || TryExecute(EditorCommands(), k)));
         if (handled)
             n.Handled = true;
         return handled;

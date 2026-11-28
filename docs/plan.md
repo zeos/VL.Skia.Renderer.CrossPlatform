@@ -49,7 +49,6 @@ Measured:
 
 Next session (after the pause of 2026-11-28):
 
-- Ctrl+S in the renderer window: check whether VL.Skia's Renderer saves the document with it (editor commands), then match.
 - By hand in the editor: Bound to Document with Dialog If Document Changed and Cancel (the window stays open); Ctrl+1
   shows the patch.
 - Mac: pull, run the tests and the test host; Cmd+T / Always On Top; the Mac code changed since 74da99f only in
@@ -114,6 +113,9 @@ Next session (after the pause of 2026-11-28):
 15. Commands (optional pin as VL.Skia's): the patch's commands first, then (Enable Keyboard Shortcuts) the renderer's own
     shortcuts and the editor's commands; Ctrl+1 / the editor's one-up key shows the patch. Not taken over: VL.Skia's
     Ctrl+2 screenshot and F2 perf meter. To check by hand in the editor (Ctrl+1, a command on a key).
+    Ctrl+S does not save, as in VL.Skia's Renderer (checked in its compiled code, 0399 and 0439, 2026-11-28): the
+    editor's command list holds only the quad menu's shortcuts (Ctrl+Alt+S Save All, Ctrl+N, Ctrl+O, windows, Quit);
+    Save (Ctrl+S) is in the active document's menu, which only the editor's own windows handle. Ctrl+Alt+S saves all.
 16. Save Bounds, Bound to Document, Dialog If Document Changed (Create pins as VL.Skia's, editor only): bounds go into
     the document a second after a move or resize (IDevSession.CurrentSolution.SetPinValue, DontCompile, not in full
     screen); closing the window closes the document (CloseDocumentOfNode), stays open if that is cancelled; on Windows

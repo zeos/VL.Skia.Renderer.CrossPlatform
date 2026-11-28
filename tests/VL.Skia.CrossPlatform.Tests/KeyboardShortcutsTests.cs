@@ -128,4 +128,43 @@ public class KeyboardShortcutsTests
         Assert.False(shortcuts.Handle(window, Down(Keys.D1, Keys.Control, window), false));
         Assert.Equal(1, shown);
     }
+
+    [Fact]
+    public void EditorCommandsAreTheQuadMenusAsInVLSkia()
+    {
+        // The editor's command list as vvvv's: the quad menu's shortcuts (Save All is Ctrl+Alt+S), not the active
+        // document's Save (Ctrl+S), so Ctrl+S goes to the layer as in VL.Skia's Renderer
+        var window = new FakeWindow();
+        var saveAll = new Command(true);
+        var editor = new Commands(new() { [Keys.S | Keys.Control | Keys.Alt] = saveAll });
+        var shortcuts = new KeyboardShortcuts { EditorCommands = () => editor };
+        var ctrlS = Down(Keys.S, Keys.Control, window);
+        Assert.False(shortcuts.Handle(window, ctrlS, true));
+        Assert.False(ctrlS.Handled);
+        Assert.True(shortcuts.Handle(window, Down(Keys.S, Keys.Control | Keys.Alt, window), true));
+        Assert.True(shortcuts.Handle(window, Up(Keys.S, Keys.Control | Keys.Alt, window), true));
+        Assert.Equal(1, saveAll.Runs);
+        Assert.False(shortcuts.Handle(window, Down(Keys.S, Keys.Control | Keys.Alt, window), false)); // shortcuts off
+        Assert.Equal(1, saveAll.Runs);
+
+        // The patch's commands and the renderer's own come first
+        var patch = new Command(true);
+        shortcuts.Commands = new Commands(new() { [Keys.S | Keys.Control | Keys.Alt] = patch });
+        var onTop = new Command(true);
+        editor = new Commands(new() { [Keys.T | Keys.Control] = onTop, [Keys.S | Keys.Control | Keys.Alt] = saveAll });
+        Assert.True(shortcuts.Handle(window, Down(Keys.S, Keys.Control | Keys.Alt, window), true));
+        Assert.True(shortcuts.Handle(window, Down(Keys.T, Keys.Control, window), true));
+        Assert.Equal(1, patch.Runs);
+        Assert.Equal(1, saveAll.Runs);
+        Assert.Equal(0, onTop.Runs);
+        Assert.True(window.AlwaysOnTop);
+    }
+
+    [Fact]
+    public void NoEditorNoEditorCommands()
+    {
+        var window = new FakeWindow();
+        var shortcuts = new KeyboardShortcuts { EditorCommands = () => null }; // an export
+        Assert.False(shortcuts.Handle(window, Down(Keys.S, Keys.Control | Keys.Alt, window), true));
+    }
 }
