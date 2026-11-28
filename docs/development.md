@@ -147,7 +147,7 @@ package is added). vvvv 0439 installs packages into the global NuGet folder (`%U
 precompiles them into `datauild\VL.Skia.CrossPlatform`.
 
 To try a package before publishing: put it into the global folder by restoring any project that references it with
-`artifacts\pack` as a source, open `%USERPROFILE%\.nuget\packagesl.skia.crossplatform\<version>\help\HowTo_Skia3D.vl`
+`artifacts\pack` as a source, open `%USERPROFILE%\.nuget\packages\vl.skia.crossplatform\<version>\help\HowTo_Skia3D.vl`
 in vvvv, and export a copy of it with the version set (vvvvc needs absolute paths for the patch and the output folder,
 a relative patch path fails with UriFormatException). Delete that version folder afterwards.
 
