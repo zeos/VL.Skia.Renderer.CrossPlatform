@@ -29,6 +29,7 @@ internal sealed class LinuxRenderer : IDisposable
     bool _enableKeyboardShortcuts = true, _wasOpen = true, _wasFullScreen;
     RendererInfo _info = RendererInfo.None;
     readonly RendererPacing _pacing;
+    readonly FrameErrorLog _frameErrors;
 
     public LinuxRenderer(AppHost appHost, ILogger logger, RectangleF bounds)
     {
@@ -37,6 +38,7 @@ internal sealed class LinuxRenderer : IDisposable
         _window = new LinuxWindow(appHost, bounds, "Skia");
         _subscription = _window.Notifications.Subscribe(OnNotification);
         _pacing = new RendererPacing(appHost.Services.GetService(typeof(IFrameClock)) as IFrameClock, logger);
+        _frameErrors = new FrameErrorLog(logger, "The window");
     }
 
     public LinuxWindow Window => _window;
@@ -98,6 +100,7 @@ internal sealed class LinuxRenderer : IDisposable
             return;
         }
         var surface = _window.BeginFrame();
+        _frameErrors.Report(_window.FrameError);
         if (surface == null)
             return;
         _stopwatch.StartRender();

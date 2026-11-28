@@ -325,14 +325,27 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
         }
     }
 
-    /// <summary>Makes the GL context current on this window and returns the surface of its back buffer.</summary>
+    /// <summary>Why the last frame could not start (null: it did). Set by <see cref="BeginFrame"/>.</summary>
+    public Exception? FrameError { get; private set; }
+
+    /// <summary>Makes the GL context current on this window and returns the surface of its back buffer; null when the
+    /// window cannot draw or the context cannot be made current (<see cref="FrameError"/>, tried again next frame).</summary>
     public SKSurface? BeginFrame()
     {
         if (!CanDraw)
             return null;
         var gpu = Gpu;
         Log?.BeginDrawable(false);
-        gpu.MakeCurrent(_window);
+        try
+        {
+            gpu.MakeCurrent(_window);
+        }
+        catch (InvalidOperationException e)
+        {
+            FrameError = e;
+            return null;
+        }
+        FrameError = null;
         var interval = VSync && LinuxApplication.IsVSyncWindow(this) ? 1 : 0;
         // EGL keeps the interval per drawable; SDL's Wayland backend keeps one for the process: set it each frame there
         if (interval != _swapInterval || LinuxApplication.IsWayland)

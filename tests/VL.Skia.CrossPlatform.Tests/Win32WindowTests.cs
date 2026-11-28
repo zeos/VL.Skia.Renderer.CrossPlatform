@@ -452,6 +452,40 @@ public unsafe class Win32WindowTests
         Assert.NotEqual(0, AreDpiAwarenessContextsEqual(outside, GetThreadDpiAwarenessContext()));
     }
 
+    [Fact]
+    public void AFrameThatCannotStartThrowsNothingAndKeepsTheThreadsDpiAwareness()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        using var gpu = new Gpu();
+        var broken = new Gpu();
+        broken.Dispose(); // a context whose device went: making it current fails
+        RenderContext? context = null; // null: getting the context throws (device removed while VL.Skia makes a new one)
+        using var window = new Win32Window(() => context ?? throw new InvalidOperationException("device removed"), null,
+            new RectangleF(100, 100, 64, 64), "test", show: false);
+        window.VSync = false;
+        var outside = GetThreadDpiAwarenessContext();
+        var drawn = 0;
+        var drawer = new Drawer(_ => drawn++);
+        for (int i = 0; i < 3; i++)
+        {
+            Assert.False(window.Render(drawer));
+            Assert.Equal("device removed", window.FrameError?.Message);
+            Assert.NotEqual(0, AreDpiAwarenessContextsEqual(outside, GetThreadDpiAwarenessContext()));
+        }
+        context = broken.Context;
+        Assert.False(window.Render(drawer));
+        Assert.NotNull(window.FrameError);
+        Assert.NotEqual(0, AreDpiAwarenessContextsEqual(outside, GetThreadDpiAwarenessContext()));
+        Assert.Equal(0, drawn);
+
+        context = gpu.Context; // a working context again: the next frame draws
+        Assert.True(window.Render(drawer));
+        Assert.Null(window.FrameError);
+        Assert.Equal(1, drawn);
+        Assert.NotEqual(0, AreDpiAwarenessContextsEqual(outside, GetThreadDpiAwarenessContext()));
+    }
+
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetThreadDpiAwarenessContext();
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int AreDpiAwarenessContextsEqual(IntPtr a, IntPtr b);
 

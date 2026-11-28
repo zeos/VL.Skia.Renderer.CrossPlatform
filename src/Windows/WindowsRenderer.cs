@@ -26,6 +26,7 @@ internal sealed class WindowsRenderer : IDisposable, Win32Window.IFrameDrawer
     readonly RenderStopwatch _stopwatch = new();
     readonly IDisposable _subscription;
     readonly RendererPacing _pacing;
+    readonly FrameErrorLog _frameErrors;
     ILayer? _spaced;
     CallerInfo? _lastCallerInfo;
     bool _enableKeyboardShortcuts = true, _wasOpen = true, _wasFullScreen;
@@ -42,6 +43,7 @@ internal sealed class WindowsRenderer : IDisposable, Win32Window.IFrameDrawer
         {
             _subscription = _window.Notifications.Subscribe(OnNotification);
             _pacing = new RendererPacing(appHost.Services.GetService(typeof(IFrameClock)) as IFrameClock, logger);
+            _frameErrors = new FrameErrorLog(logger, "The window");
         }
         catch
         {
@@ -124,6 +126,7 @@ internal sealed class WindowsRenderer : IDisposable, Win32Window.IFrameDrawer
         _stopwatch.StartRender();
         var drawn = _window.Render(this);
         _frame = default;
+        _frameErrors.Report(_window.FrameError);
         if (!drawn)
             return;
         _stopwatch.EndRender();

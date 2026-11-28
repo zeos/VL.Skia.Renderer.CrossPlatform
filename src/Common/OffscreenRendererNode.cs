@@ -38,6 +38,7 @@ public sealed class OffscreenRendererNode : IDisposable
 {
     readonly AppHost _appHost;
     readonly ILogger _logger;
+    readonly FrameErrorLog _frameErrors;
     readonly OffscreenTarget _target;
     readonly SetSpaceUpstream2 _spaceLayer = new();
     readonly CallerInfoCache _callerInfos = new();
@@ -55,6 +56,7 @@ public sealed class OffscreenRendererNode : IDisposable
         _appHost = nodeContext.AppHost;
         _logger = ConsoleMirrorLogger.Create<OffscreenRendererNode>(_appHost);
         _target = CreateTarget(_appHost, _logger);
+        _frameErrors = new FrameErrorLog(_logger, "Renderer (OffScreen Cross-Platform)");
     }
 
     static OffscreenTarget CreateTarget(AppHost app, ILogger logger)
@@ -154,11 +156,31 @@ public sealed class OffscreenRendererNode : IDisposable
         var size = new Int2(Math.Clamp(width, 1, 16384), Math.Clamp(height, 1, 16384));
         if (_target is Windows.AngleTarget angle)
         {
-            using var current = angle.MakeCurrent();
-            return Render(input, size, color, clear, space, readback, out rasterImage, out renderTime);
+            Egl.EglContext.Scope current;
+            try
+            {
+                current = angle.MakeCurrent();
+            }
+            catch (Exception e)
+            {
+                return NoContext(e, out rasterImage);
+            }
+            _frameErrors.Report(null);
+            using (current)
+                return Render(input, size, color, clear, space, readback, out rasterImage, out renderTime);
         }
         if (_target is Linux.LinuxGlTarget gl)
-            gl.MakeCurrent();
+        {
+            try
+            {
+                gl.MakeCurrent();
+            }
+            catch (Exception e)
+            {
+                return NoContext(e, out rasterImage);
+            }
+            _frameErrors.Report(null);
+        }
         var pool = OperatingSystem.IsMacOS() ? objc_autoreleasePoolPush() : IntPtr.Zero;
         try
         {
@@ -169,6 +191,15 @@ public sealed class OffscreenRendererNode : IDisposable
             if (pool != IntPtr.Zero)
                 objc_autoreleasePoolPop(pool);
         }
+    }
+
+    /// <summary>The GPU context cannot be made current (device removed, driver reset): no images this frame (those of
+    /// the ring may be gone with it), logged once, tried again next frame.</summary>
+    SKImage? NoContext(Exception error, out SKImage? rasterImage)
+    {
+        _frameErrors.Report(error);
+        rasterImage = _raster = null;
+        return _result = null;
     }
 
     SKImage? Render(ILayer? input, Int2 size, Color4 color, bool clear, CommonSpace space, OffScreenReadback readback,

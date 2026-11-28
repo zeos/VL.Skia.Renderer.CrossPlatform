@@ -527,23 +527,55 @@ internal sealed unsafe class Win32Window : SkiaWindow
 
     /// <summary>Draws a frame: makes the render context current on this window's surface, lets
     /// <paramref name="drawer"/> draw into the back buffer, sends Skia's drawing to the GPU, presents, and makes the
-    /// previous context current again. False when the window cannot draw (closed, minimized).</summary>
+    /// previous context current again. False when the window cannot draw (closed, minimized) or the frame could not
+    /// start (no render context, no window surface, not current: <see cref="FrameError"/>; tried again next frame).</summary>
     public bool Render(IFrameDrawer drawer)
     {
         if (!CanDraw || _inFrame)
             return false;
-        var context = _getContext();
-        if (!ReferenceEquals(context, _context))
-        {
-            DropSurface(lost: _context == null || _context.IsLost || _context.IsDisposed);
-            _context = context;
-        }
-        Log?.BeginDrawable(false);
         // Per-monitor aware while ANGLE sizes its swap chain from the client area (an unaware thread gets scaled
-        // sizes); not while the patch draws
+        // sizes); not while the patch draws. Restored however the frame ends.
         var dpi = DpiScope.PerMonitorV2();
-        var eglSurface = _eglSurface ??= context.EglContext.CreatePlatformWindowSurface(_hwnd, directComposition: false);
-        using var scope = context.MakeCurrent(forRendering: true, eglSurface);
+        try
+        {
+            RenderContext context;
+            EglSurface eglSurface;
+            EglContext.Scope scope;
+            try
+            {
+                context = _getContext();
+                if (!ReferenceEquals(context, _context))
+                {
+                    DropSurface(lost: _context == null || _context.IsLost || _context.IsDisposed);
+                    _context = context;
+                }
+                Log?.BeginDrawable(false);
+                eglSurface = _eglSurface ??= context.EglContext.CreatePlatformWindowSurface(_hwnd, directComposition: false);
+                scope = context.MakeCurrent(forRendering: true, eglSurface);
+            }
+            catch (Exception e)
+            {
+                // Device removed, driver reset, no window surface: as a device loss, the surface goes and the next
+                // frame starts over; nothing is thrown out of the node every frame
+                FrameError = e;
+                DropSurface(lost: _context == null || _context.IsLost || _context.IsDisposed);
+                return false;
+            }
+            FrameError = null;
+            using (scope)
+                return Draw(drawer, context, eglSurface, ref dpi);
+        }
+        finally
+        {
+            dpi.Dispose();
+        }
+    }
+
+    /// <summary>Why the last frame could not start (null: it did). Set by <see cref="Render"/>.</summary>
+    public Exception? FrameError { get; private set; }
+
+    bool Draw(IFrameDrawer drawer, RenderContext context, EglSurface eglSurface, ref DpiScope dpi)
+    {
         _inFrame = true;
         try
         {
@@ -594,7 +626,6 @@ internal sealed unsafe class Win32Window : SkiaWindow
         }
         finally
         {
-            dpi.Dispose();
             _inFrame = false;
             if (_dropPending)
             {
