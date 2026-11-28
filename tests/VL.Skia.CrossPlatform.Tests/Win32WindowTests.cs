@@ -559,6 +559,27 @@ public unsafe class Win32WindowTests
     }
 
     [Fact]
+    public void CloseRequestedCanKeepTheWindowOpen()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        using var gpu = new Gpu();
+        using var window = new Win32Window(() => gpu.Context, null, new RectangleF(100, 100, 64, 64), "test", show: false);
+        var asked = 0;
+        var keep = true;
+        window.CloseRequested = () => { asked++; return keep; }; // Bound to Document: the document's answer
+        Post(window, WM_CLOSE, 0, 0);
+        WindowsApplication.Pump();
+        Assert.Equal(1, asked);
+        Assert.True(window.IsOpen);
+        keep = false;
+        Post(window, WM_CLOSE, 0, 0);
+        WindowsApplication.Pump();
+        Assert.Equal(2, asked);
+        Assert.False(window.IsOpen);
+    }
+
+    [Fact]
     public void ClosingHides()
     {
         if (!OperatingSystem.IsWindows())

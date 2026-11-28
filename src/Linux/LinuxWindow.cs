@@ -237,7 +237,8 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
                 Focus(false);
                 break;
             case Sdl.EVENT_WINDOW_CLOSE_REQUESTED:
-                Close();
+                if (CloseRequested?.Invoke() != true)
+                    Close();
                 break;
             case Sdl.EVENT_WINDOW_MOUSE_LEAVE:
                 if (_input.PressedButtons == MouseButtons.None)

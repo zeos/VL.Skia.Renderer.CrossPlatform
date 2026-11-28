@@ -52,5 +52,9 @@ public abstract class SkiaWindow : IDisposable
     /// <summary>Closes (hides) the window.</summary>
     public abstract void Close();
 
+    /// <summary>Called when the user closes the window (close button, Alt+F4); true keeps it open. Windows and
+    /// Linux (the editor runs on Windows).</summary>
+    public Func<bool>? CloseRequested { get; set; }
+
     public abstract void Dispose();
 }

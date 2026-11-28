@@ -301,6 +301,24 @@ public class LinuxWindowTests
     }
 
     [Fact]
+    public void CloseRequestedCanKeepTheWindowOpen()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        using var window = new LinuxWindow(s_app, new RectangleF(0, 0, 100, 100), "test");
+        var id = window.Id;
+        var keep = true;
+        window.CloseRequested = () => keep;
+        Push(Sdl.EVENT_WINDOW_CLOSE_REQUESTED, e => Set(e, Sdl.WindowId, id));
+        LinuxApplication.Pump();
+        Assert.True(window.IsOpen);
+        keep = false;
+        Push(Sdl.EVENT_WINDOW_CLOSE_REQUESTED, e => Set(e, Sdl.WindowId, id));
+        LinuxApplication.Pump();
+        Assert.False(window.IsOpen);
+    }
+
+    [Fact]
     public void ForegroundFollowsFocusOcclusionAndMinimize()
     {
         if (!OperatingSystem.IsLinux())

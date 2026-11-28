@@ -102,6 +102,10 @@ Measured:
 15. Commands (optional pin as VL.Skia's): the patch's commands first, then (Enable Keyboard Shortcuts) the renderer's own
     shortcuts and the editor's commands; Ctrl+1 / the editor's one-up key shows the patch. Not taken over: VL.Skia's
     Ctrl+2 screenshot and F2 perf meter. To check by hand in the editor (Ctrl+1, a command on a key).
+16. Save Bounds, Bound to Document, Dialog If Document Changed (Create pins as VL.Skia's, editor only): bounds go into
+    the document a second after a move or resize (IDevSession.CurrentSolution.SetPinValue, DontCompile, not in full
+    screen); closing the window closes the document (CloseDocumentOfNode), stays open if that is cancelled; on Windows
+    and Linux (the editor is Windows). To check by hand in vvvv.
 
 ## History
 

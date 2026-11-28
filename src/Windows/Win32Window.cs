@@ -406,7 +406,8 @@ internal sealed unsafe class Win32Window : SkiaWindow
         switch (msg)
         {
             case WM_CLOSE:
-                Close();
+                if (CloseRequested?.Invoke() != true)
+                    Close();
                 return true;
             case WM_GETDLGCODE:
                 // All keys and characters are ours: the vvvv editor's WinForms loop hands keyboard messages of windows

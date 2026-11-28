@@ -28,11 +28,19 @@ public sealed class RendererNode : IDisposable
     readonly Linux.LinuxRenderer? _linux;
     readonly WindowsRenderer? _windows;
     IDisposable? _keepAlive;
+    readonly BoundsSaver? _boundsSaver;
 
     /// <param name="nodeContext"></param>
     /// <param name="bounds">Initial client bounds in DIP from the top left of the primary screen. Empty: 600x400, centered.</param>
+    /// <param name="saveBounds">Editor: the window's bounds go into the Bounds pin of the document when the window was
+    /// moved or resized (as VL.Skia's Renderer). Nothing in an export.</param>
+    /// <param name="boundToDocument">Editor: closing the window closes the document of the patch. Nothing in an export.</param>
+    /// <param name="dialogIfDocumentChanged">With Bound to Document: ask to save a changed document before closing it.</param>
     /// <param name="alwaysOnTop">The window starts above all other windows. Ctrl+T (macOS: Cmd+T) toggles it.</param>
     public RendererNode(NodeContext nodeContext, RectangleF bounds = default,
+        [Pin(Name = "Save Bounds", Visibility = PinVisibility.Optional)][DefaultValue(true)] bool saveBounds = true,
+        [Pin(Name = "Bound to Document", Visibility = PinVisibility.Optional)] bool boundToDocument = false,
+        [Pin(Name = "Dialog If Document Changed", Visibility = PinVisibility.Optional)] bool dialogIfDocumentChanged = false,
         [Pin(Name = "Always On Top", Visibility = PinVisibility.Optional)] bool alwaysOnTop = false)
     {
         _appHost = nodeContext.AppHost;
@@ -52,6 +60,20 @@ public sealed class RendererNode : IDisposable
                 _keepAlive = _appHost.KeepAlive(); // a console export ends when nothing keeps it alive
             if (alwaysOnTop && Window is { } window)
                 window.AlwaysOnTop = true;
+            if (!_appHost.IsExported && IDevSession.Current is { } session && Window is { } w)
+            {
+                // The editor only, as VL.Skia's Renderer: bounds into the document, closing closes the document
+                var stack = nodeContext.Path.Stack;
+                if (saveBounds)
+                    _boundsSaver = new BoundsSaver(b => session.CurrentSolution.SetPinValue(stack, "Bounds", b).Confirm(SolutionUpdateKind.DontCompile));
+                if (boundToDocument)
+                    w.CloseRequested = () =>
+                    {
+                        var before = SessionNodes.CurrentSolution;
+                        // the same solution back: nothing was closed (the dialog was cancelled), the window stays open
+                        return SessionNodes.CloseDocumentOfNode(stack.LastOrDefault(), dialogIfDocumentChanged) == before;
+                    };
+            }
             if (Shortcuts is { } shortcuts && !_appHost.IsExported)
             {
                 // Ctrl+1 / the editor's "one up" key: the patch of this node, as VL.Skia's Renderer
@@ -145,6 +167,8 @@ public sealed class RendererNode : IDisposable
             _windows.Update(input, title, color, clear, space, showCursor, vSync, enableKeyboardShortcuts, enabled, backgroundFps, out isOpen, out renderTime);
         else
             return;
+        if (_boundsSaver != null && isOpen && Window is { } window)
+            _boundsSaver.Update(window.ClientBounds, window.FullScreen, FrameLog.Now());
         UpdateKeepAlive(isOpen);
     }
 
