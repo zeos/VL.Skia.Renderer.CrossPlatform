@@ -59,7 +59,7 @@ sealed class TwoWindowTest : IDisposable
     {
         // The second window shows its test layer with the off-screen image in the corner
         var image = _offscreen.Update(new ClearOnly(Probe), 64, 64, new Color4(0, 0, 0, 1), true, CommonSpace.PixelTopLeft,
-            null, null, true, OffScreenReadback.Off, out _, out _);
+            null, null, true, OffScreenReadback.Off, default, default, out _, out _);
         _imageLayer.Image = image;
         _imageLayer.Input = _secondLayer;
         _second.Update(_imageLayer, "Second window", new Color4(0.1f, 0.05f, 0.05f, 1), true, CommonSpace.Normalized,

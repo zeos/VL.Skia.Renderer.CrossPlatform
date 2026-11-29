@@ -54,9 +54,11 @@ Shortcuts in its window (with Enable Keyboard Shortcuts on; Cmd instead of Ctrl 
 - **F11** or **Alt+Enter** full screen, **Ctrl+T** always on top, **Ctrl+1** shows the patch (editor).
 
 **Renderer (OffScreen Cross-Platform)** draws your layer into an image.
-Main pins: Input, Width, Height, Mouse, Keyboard, Readback; outputs Result, Raster Image.
+Main pins: Input, Width, Height, Mouse, Keyboard, Readback; outputs Result, Raster Image. Draw Result moved or scaled
+in a window and give that rectangle to Result Bounds (an optional pin): the mouse then lands in the right place in
+the image.
 
-The help patches show the rest. Start with `Demo_CrossPlatform` and `HowTo_Skia3D`.
+The help patches show the rest. Start with `Demo_CrossPlatform`, `HowTo_OffScreen` and `HowTo_Skia3D`.
 
 ## Install
 
@@ -141,8 +143,6 @@ Workarounds the package relies on:
 - Remeasure Windows frame timings.
 - Test moving windows between screens with different DPI.
 - Test on real touch screens.
-- Off-screen: map mouse positions onto a scaled or moved Result.
-- Add a HowTo_OffScreen help patch.
 - Extend Into Title Bar, as in vvvv's Skia Renderer.
 - Bounds-changed notifications, as vvvv's Skia Renderer has them.
 - macOS: raw trackpad touches and touchscreen Macs as touch input.

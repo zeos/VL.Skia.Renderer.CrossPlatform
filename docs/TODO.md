@@ -30,7 +30,8 @@ The short list for users is the TODO in the [README](../README.md); this is the 
 - [x] Layer into an image on the GPU (Metal, GL ES, ANGLE), CPU fallback
 - [x] Mouse and Keyboard forwarded to the layer
 - [x] Readback Off, Sync, Async (Raster Image)
-- [ ] Mouse positions mapped onto a scaled or moved Result
+- [x] Mouse positions mapped onto a scaled or moved Result (optional pins Result Bounds and Result Bounds Space; VL.Skia's
+      Renderer (OffScreen) passes them unchanged, as ours does without Result Bounds). Help: HowTo_OffScreen
 
 ## Input
 
@@ -70,7 +71,7 @@ The short list for users is the TODO in the [README](../README.md); this is the 
 - [ ] Remeasure Windows frame timings
 - [ ] Test moving windows between screens with different DPI
 - [ ] Test on real touch screens
-- [ ] Add a HowTo_OffScreen help patch
+- [x] Add a HowTo_OffScreen help patch
 
 ## Depends on the vvvv team
 

@@ -48,7 +48,7 @@ sealed class OffscreenTest : IDisposable
     {
         var before = GC.GetAllocatedBytesForCurrentThread() - _scene.Allocated;
         _result = _node.Update(_scene, _size.X, _size.Y, new Color4(0, 0, 0, 1), true, CommonSpace.PixelTopLeft, null, null, true,
-            _readback, out _raster, out var renderTime);
+            _readback, default, default, out _raster, out var renderTime);
         if (frame is (>= 40 and < 100) or (>= 110 and < 150))
         {
             _allocated += GC.GetAllocatedBytesForCurrentThread() - _scene.Allocated - before;
@@ -119,7 +119,7 @@ sealed class OffscreenTest : IDisposable
             watch.Restart();
             for (int i = 0; i < 10; i++)
                 _node.Update(_scene, _size.X, _size.Y, new Color4(0, 0, 0, 1), true, CommonSpace.PixelTopLeft, null, null, true,
-                    OffScreenReadback.Off, out _, out _);
+                    OffScreenReadback.Off, default, default, out _, out _);
             context.Submit(synchronous: true);
             _throughput.Add(watch.Elapsed.TotalMilliseconds / 10);
         }

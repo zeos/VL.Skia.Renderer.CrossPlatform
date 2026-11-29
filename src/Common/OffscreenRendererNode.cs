@@ -42,6 +42,7 @@ public sealed class OffscreenRendererNode : IDisposable
     readonly SetSpaceUpstream2 _spaceLayer = new();
     readonly CallerInfoCache _callerInfos = new();
     readonly RenderStopwatch _stopwatch = new();
+    readonly ResultMapping _mapping = new();
     IMouse? _mouse;
     IKeyboard? _keyboard;
     IDisposable? _mouseSubscription, _keyboardSubscription;
@@ -71,10 +72,15 @@ public sealed class OffscreenRendererNode : IDisposable
     /// <param name="color">Clear color.</param>
     /// <param name="clear">Clear with Color before drawing the layer.</param>
     /// <param name="space">The space the layer is drawn in, as in Renderer (Cross-Platform).</param>
-    /// <param name="mouse">Mouse whose notifications go into the layer (positions in pixels of this image).</param>
+    /// <param name="mouse">Mouse whose notifications go into the layer (positions in pixels of this image, see Result Bounds).</param>
     /// <param name="keyboard">Keyboard whose notifications go into the layer.</param>
     /// <param name="enabled">Draw. When off, Result keeps the last image.</param>
     /// <param name="readback">Raster Image: off, this frame (waits for the GPU) or the newest finished one (no waiting).</param>
+    /// <param name="resultBounds">Where you draw Result in the window the Mouse comes from, in Result Bounds Space: mouse,
+    /// touch and gesture positions are then mapped from that rectangle into this image (Result drawn moved or
+    /// scaled). Empty (default): positions go in unchanged, as with VL.Skia's Renderer (OffScreen). Rotation and 3D
+    /// placement are not mapped.</param>
+    /// <param name="resultBoundsSpace">The space of Result Bounds, usually the Space of the window that draws Result.</param>
     /// <param name="rasterImage">A CPU copy of the image (Readback), null when off.</param>
     /// <param name="renderTime">Time to draw the layer in µs (CPU).</param>
     /// <returns>The image, on the GPU (a texture of the app's Metal, EGL/GL or ANGLE context) or on the CPU. Valid until two frames later:
@@ -90,6 +96,8 @@ public sealed class OffscreenRendererNode : IDisposable
         IKeyboard? keyboard,
         [DefaultValue(true)] bool enabled,
         [Pin(Visibility = PinVisibility.Optional)] OffScreenReadback readback,
+        [Pin(Visibility = PinVisibility.Optional)] RectangleF resultBounds,
+        [Pin(Visibility = PinVisibility.Optional)] CommonSpace resultBoundsSpace,
         [Pin(Name = "Raster Image")] out SKImage? rasterImage,
         out float renderTime)
     {
@@ -102,6 +110,8 @@ public sealed class OffscreenRendererNode : IDisposable
         _spaceLayer.Update(input, out var spaced, space);
         _spaced = input != null ? spaced : null;
         _space = space;
+        _mapping.Bounds = resultBounds;
+        _mapping.Space = resultBoundsSpace;
         if (!enabled)
         {
             if (_target.Current < 0)
@@ -215,7 +225,10 @@ public sealed class OffscreenRendererNode : IDisposable
         try
         {
             ref readonly var entry = ref _callerInfos.Get(surface, _target.Size, 1, _space, _target.Context!, _spaceLayer);
-            n.Handled = layer.Notify(n, entry.Base);
+            _mapping.ImageSize = new Vector2(_target.Size.X, _target.Size.Y);
+            var mapped = _mapping.Map(n);
+            if (layer.Notify(mapped, entry.Base) || mapped.Handled)
+                n.Handled = true;
         }
         catch (Exception e)
         {

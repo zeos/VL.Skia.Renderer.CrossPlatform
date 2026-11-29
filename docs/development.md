@@ -19,7 +19,7 @@ without a version, which no feed can restore (NU1101).
 
 ```
 VL.Skia.Renderer.CrossPlatform.vl   the package document (references lib/net10.0/VL.Skia.Renderer.CrossPlatform.dll)
-help/                      HowTo_Skia3D.vl, Demo_CrossPlatform.vl (+ .targets for exports from source)
+help/                      Demo_CrossPlatform.vl, HowTo_OffScreen.vl, HowTo_Skia3D.vl (+ .targets for exports from source)
 src/                       VL.Skia.Renderer.CrossPlatform.csproj -> lib/net10.0/VL.Skia.Renderer.CrossPlatform.dll
   Common/                  platform independent: the two nodes, SkiaWindow, RendererInfo, RendererPacing
                            (Background FPS, timer catch-up, phase lock), FrameLog, Input/ (key mapping, input
