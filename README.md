@@ -31,7 +31,8 @@ full size.</sub></p>
   instead of Ctrl on a Mac).
 - Smooth, display-locked frames on Windows and macOS.
 - Off-screen rendering into an image any window can draw, with optional readback to the CPU.
-- Windows: vvvv's GPU video nodes (VL.Video into Skia) draw straight into the window, on the same Direct3D 11 device.
+- Windows: vvvv's GPU video nodes (VL.Video into Skia) and shared Direct3D 11 textures (FromSharedHandle, e.g. from
+  Stride) draw straight into the window, on the same Direct3D 11 device.
 - ImGui on all three systems, with crisp fonts through VL.ImGui.CrossPlatform.
 
 ## Nodes
@@ -145,7 +146,6 @@ Workarounds the package relies on:
 - Extend Into Title Bar, as in vvvv's Skia Renderer.
 - Bounds-changed notifications, as vvvv's Skia Renderer has them.
 - macOS: raw trackpad touches and touchscreen Macs as touch input.
-- Windows: test FromSharedHandle (D3D11 shared textures from another app).
 - Package icon.
 - macOS: ship exports as a proper app (.app in a .dmg or .pkg), code-signed and notarized, instead of a zip that
   Gatekeeper quarantines.

@@ -85,7 +85,8 @@ renderer draws with, so their images reach Renderer (Cross-Platform) without a c
 
 - [x] GPU video nodes (VideoSourceToSKImage and others) in Renderer (Cross-Platform): tests/vvvv/Video_Windows.vl
       (tested 2026-11-29 in the editor)
-- [ ] FromSharedHandle (D3D11 shared textures from another app) in Renderer (Cross-Platform)
+- [x] FromSharedHandle (D3D11 shared textures, e.g. from Stride) in Renderer (Cross-Platform):
+      tests/vvvv/SharedTexture_Windows.vl (tested 2026-11-29 in the editor)
 - ⚪ macOS and Linux: these nodes are D3D11 only
 
 ## Shipping
