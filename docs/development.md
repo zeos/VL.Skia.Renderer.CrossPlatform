@@ -180,7 +180,11 @@ frame (src/Common/ImGuiFontHook.cs), without a package dependency: the type is l
 assemblies (vvvv loads packages into load contexts of its own, and the package may load after the first frame), again
 only after an assembly of that name was loaded and at most once a second, and bound once to an `Action<ILayer>` (only
 `public static void Check(ILayer)` with this ILayer). Nothing happens while VL.ImGui.CrossPlatform is not loaded. A call
-that throws is logged once and the hook stays off. No allocation per frame. `VL_SKIA_IMGUI_FONTS=0` turns it off.
+that throws is logged once and the hook stays off. When an assembly of that name is loaded but nothing binds (type
+or method missing, another signature, or an ILayer from another load context) one warning says what was found, e.g.
+"VL.ImGui.CrossPlatform 1.90.0.1 found, but ImGuiFontSwap.Check(ILayer) has a different signature (found: Void
+Check(System.Object, System.Private.CoreLib 10.0.0.0, load context Default); expected: void Check(VL.Skia.ILayer,
+VL.Skia ..., load context ...)); ImGui font swap off". No allocation per frame. `VL_SKIA_IMGUI_FONTS=0` turns it off.
 Tests: ImGuiFontHookTests, against a stand-in assembly made at test time with the same name and signature.
 
 ## How it works

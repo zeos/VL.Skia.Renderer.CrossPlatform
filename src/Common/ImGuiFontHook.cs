@@ -25,6 +25,7 @@ internal static class ImGuiFontHook
     static volatile bool s_assembliesChanged = true; // set by AssemblyLoad, from any thread
     static long s_nextLookup;
     static bool s_failed;
+    static bool s_mismatchLogged;
 
     /// <summary>Least time between two lookups, in Stopwatch ticks (tests set it to 0).</summary>
     internal static long LookupInterval = Stopwatch.Frequency;
@@ -70,44 +71,88 @@ internal static class ImGuiFontHook
             return null;
         s_nextLookup = now + LookupInterval;
         s_assembliesChanged = false;
-        foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+        return LookupIn(AppDomain.CurrentDomain.GetAssemblies(), logger);
+    }
+
+    /// <summary>Binds the swap of the first of <paramref name="assemblies"/> named VL.ImGui.CrossPlatform that has it;
+    /// when one has that name but none binds, logs why once.</summary>
+    internal static Action<ILayer>? LookupIn(Assembly[] assemblies, ILogger? logger)
+    {
+        string? mismatch = null;
+        foreach (var assembly in assemblies)
         {
             if (assembly.GetName().Name != AssemblyName)
                 continue;
-            var check = Bind(assembly);
+            var check = Bind(assembly, out var reason);
             if (check != null)
             {
                 s_check = check;
                 logger?.LogInformation("ImGui font swap of {Assembly} {Version} in use", AssemblyName, assembly.GetName().Version);
                 return check;
             }
+            mismatch ??= $"{AssemblyName} {assembly.GetName().Version} found, but {reason}";
+        }
+        if (mismatch != null && !s_mismatchLogged)
+        {
+            s_mismatchLogged = true;
+            logger?.LogWarning("{Mismatch}; ImGui font swap off", mismatch);
         }
         return null;
     }
 
-    /// <summary>The public static Check(ILayer) of the assembly's swap type, or null (missing, another signature, or
-    /// an ILayer from another load context).</summary>
-    internal static Action<ILayer>? Bind(Assembly assembly)
+    /// <summary>The public static Check(ILayer) of the assembly's swap type, or null with the reason (type or method
+    /// missing, another signature, or an ILayer from another load context).</summary>
+    internal static Action<ILayer>? Bind(Assembly assembly, out string reason)
     {
         try
         {
-            var method = assembly.GetType(TypeName, throwOnError: false)
-                ?.GetMethod(MethodName, BindingFlags.Public | BindingFlags.Static, [typeof(ILayer)]);
-            if (method == null || method.ReturnType != typeof(void) || method.GetParameters()[0].ParameterType != typeof(ILayer))
+            var type = assembly.GetType(TypeName, throwOnError: false);
+            if (type == null)
+            {
+                reason = $"it has no type {TypeName}";
                 return null;
-            return (Action<ILayer>?)Delegate.CreateDelegate(typeof(Action<ILayer>), method, throwOnBindFailure: false);
+            }
+            var candidates = type.GetMethods(BindingFlags.Public | BindingFlags.Static).Where(m => m.Name == MethodName).ToArray();
+            foreach (var method in candidates)
+            {
+                var parameters = method.GetParameters();
+                if (parameters.Length == 1 && parameters[0].ParameterType == typeof(ILayer) && method.ReturnType == typeof(void)
+                    && Delegate.CreateDelegate(typeof(Action<ILayer>), method, throwOnBindFailure: false) is Action<ILayer> check)
+                {
+                    reason = "";
+                    return check;
+                }
+            }
+            if (candidates.Length == 0)
+            {
+                reason = $"{TypeName} has no public static {MethodName}";
+                return null;
+            }
+            reason = $"ImGuiFontSwap.{MethodName}(ILayer) has a different signature (found: {string.Join("; ", candidates.Select(Describe))}; expected: void {MethodName}({Describe(typeof(ILayer))}))";
+            return null;
         }
-        catch (Exception)
+        catch (Exception e)
         {
+            reason = $"{TypeName} could not be read ({e.Message})";
             return null;
         }
     }
+
+    internal static Action<ILayer>? Bind(Assembly assembly) => Bind(assembly, out _);
+
+    static string Describe(MethodInfo method)
+        => $"{method.ReturnType.Name} {method.Name}({string.Join(", ", method.GetParameters().Select(p => Describe(p.ParameterType)))})";
+
+    static string Describe(Type type)
+        => $"{type.FullName}, {type.Assembly.GetName().Name} {type.Assembly.GetName().Version}, load context " +
+           $"{System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(type.Assembly)?.Name ?? "none"}";
 
     /// <summary>Tests: forget what was found and look again on the next call.</summary>
     internal static void ResetForTests()
     {
         s_check = null;
         s_failed = false;
+        s_mismatchLogged = false;
         s_nextLookup = 0;
         s_assembliesChanged = true;
     }

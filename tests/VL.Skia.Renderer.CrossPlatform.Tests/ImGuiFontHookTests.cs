@@ -162,6 +162,52 @@ public sealed class ImGuiFontHookTests : IDisposable
         Assert.False(ImGuiFontHook.IsBound);
     }
 
+    sealed class MessageLogger : ILogger
+    {
+        public readonly List<string> Warnings = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Warning) Warnings.Add(formatter(state, exception));
+        }
+    }
+
+    [Fact]
+    public void A_different_signature_is_logged_once_with_what_was_found()
+    {
+        var wrong = MakeAssembly(typeof(object)); // Check(object)
+        var logger = new MessageLogger();
+        Assert.Null(ImGuiFontHook.LookupIn([wrong], logger));
+        Assert.Null(ImGuiFontHook.LookupIn([wrong], logger)); // looked again (another assembly loaded): no second warning
+        var warning = Assert.Single(logger.Warnings);
+        Assert.Contains("VL.ImGui.CrossPlatform", warning);
+        Assert.Contains("different signature", warning);
+        Assert.Contains("System.Object, System.Private.CoreLib", warning);
+        Assert.Contains("VL.Skia.ILayer", warning);
+        Assert.Contains("load context", warning);
+        Assert.EndsWith("ImGui font swap off", warning);
+        Assert.False(ImGuiFontHook.IsBound);
+    }
+
+    [Fact]
+    public void A_missing_type_is_logged()
+    {
+        var empty = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName(ImGuiFontHook.AssemblyName), AssemblyBuilderAccess.Run);
+        empty.DefineDynamicModule(ImGuiFontHook.AssemblyName);
+        var logger = new MessageLogger();
+        Assert.Null(ImGuiFontHook.LookupIn([empty], logger));
+        Assert.Contains("has no type VL.ImGui.CrossPlatform.ImGuiFontSwap", Assert.Single(logger.Warnings));
+    }
+
+    [Fact]
+    public void A_matching_assembly_wins_over_one_that_does_not_match()
+    {
+        var logger = new MessageLogger();
+        Assert.NotNull(ImGuiFontHook.LookupIn([MakeAssembly(typeof(object)), s_fake.Value], logger));
+        Assert.Empty(logger.Warnings);
+    }
+
     [Fact]
     public void Binds_only_the_exact_signature()
     {
