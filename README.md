@@ -151,8 +151,8 @@ Workarounds the package relies on:
 Depends on the vvvv team:
 
 - Per-window ImGui scale in VL.ImGui (it uses one scale for all windows); we'll propose it.
-- Drop the WinForms stand-in once VL.Skia no longer references WinForms (its RenderWindow (Upcoming Experimental)
-  node uses FormClosingEventArgs). vvvv is working on exporting VL.Skia for macOS and Linux
+- Drop the WinForms stand-in once VL.Skia (in vvvv's VL.StandardLibs) no longer references WinForms
+  (its RenderWindow (Upcoming Experimental) node uses FormClosingEventArgs). vvvv is working on exporting VL.Skia for macOS and Linux
   ([forum thread](https://forum.vvvv.org/t/25316)).
 
 The detailed checklist against vvvv's Skia Renderer: [docs/TODO.md](docs/TODO.md).
