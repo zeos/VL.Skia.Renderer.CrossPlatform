@@ -75,6 +75,8 @@ Export as a **Console application** (vvvv's Window application is WinForms, Wind
 - Linux: VSync without the phase lock to the display.
 - Renderer (OffScreen Cross-Platform): mouse positions are not mapped onto a scaled or moved Result.
 - Not yet: custom title bar; VL.Skia's Ctrl+2 (screenshot) and F2 (perf meter).
+- ImGui on macOS and Linux takes the primary display's scale (as VL.Skia on Windows): on a display with another
+  scale it is drawn too large or too small.
 - VL.Skia nodes that use WinForms types need a stand-in System.Windows.Forms.dll in macOS and Linux exports;
   `tools/export/FromSource.targets` adds it.
 

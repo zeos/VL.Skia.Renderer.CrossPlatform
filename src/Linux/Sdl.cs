@@ -87,6 +87,8 @@ internal static unsafe class Sdl
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool SDL_SetWindowPosition(IntPtr window, int x, int y);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool SDL_SetWindowSize(IntPtr window, int w, int h);
     [DllImport(Lib)] public static extern uint SDL_GetDisplayForWindow(IntPtr window);
+    [DllImport(Lib)] public static extern uint SDL_GetPrimaryDisplay();
+    [DllImport(Lib)] public static extern float SDL_GetDisplayContentScale(uint display);
     [DllImport(Lib)] public static extern byte* SDL_GetCurrentDisplayMode(uint display);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool SDL_StartTextInput(IntPtr window);
 

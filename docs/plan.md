@@ -128,6 +128,10 @@ Next session (after the pause of 2026-11-28):
     screen); closing the window closes the document (CloseDocumentOfNode), stays open if that is cancelled; on Windows
     and Linux (the editor is Windows). Checked in the vvvv editor (0439, 2026-11-28): bounds saved, closing
     closes the document; the dialog with Cancel and Ctrl+1 not yet.
+17. ImGui scale on macOS and Linux: done in the package (DIP factor set at start to the primary display's scale,
+    2026-11-29, docs/development.md). Upstream, for January (no issue or PR filed yet): VL.ImGui.Skia's ToSkiaLayer
+    should take font atlas scale, ScaleAllSizes and ImGuiConversion from `caller.Scaling` per caller, and DisplaySize
+    as ViewportBounds / Scaling, instead of `DIPHelpers.DIPFactor()`; then the package's workaround goes.
 
 ## History
 

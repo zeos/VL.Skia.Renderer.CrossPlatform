@@ -95,6 +95,20 @@ wheel, type text. An option this system's test patch does not have ends the host
 | `VL_SKIA_WARMUP=0` | macOS: no shader warm-up when the first window opens |
 | `VL_SKIA_OFFSCREEN_CPU=1` | Renderer (OffScreen Cross-Platform) draws on the CPU |
 | `VL_SKIA_GL=es` | Linux: no fallback to desktop OpenGL |
+| `VL_SKIA_DIP_SCALE=0` | macOS, Linux: leave VL's DIP factor at 1 (see ImGui scale below) |
+
+## ImGui scale on macOS and Linux
+
+VL.ImGui's Skia layer takes its font and UI scale and the size of its units from VL's DIP factor
+(`VL.UI.Core.DIPHelpers.DIPFactor()`), not from the CallerInfo's Scaling. VL computes the factor once per process: on
+Windows from the primary display's DPI, elsewhere 1. With Scaling 2 (Retina, Wayland at 200%) ImGui then lays out on
+twice the window and draws twice as large. The package's `Initialization` (an AssemblyInitializer, before any node
+exists) sets the factor on macOS and Linux to the scale the windows report: macOS the primary screen's backing scale
+factor, Linux on Wayland the primary display's content scale, X11 and KMS/DRM 1 (no change). It writes VL's private
+static field `FDIPFactor` by reflection, only while VL has not computed it, and VL.ImGui's `ImGuiConversion` when that
+is loaded already. A missing field (another vvvv version) is logged and ignored. Windows is never touched. A window on
+a display whose scale differs from the primary's gets ImGui at the primary's scale, as with VL.Skia on Windows. The
+proper fix is upstream: VL.ImGui.Skia using `caller.Scaling` (plan item 17).
 
 ## How it works
 
