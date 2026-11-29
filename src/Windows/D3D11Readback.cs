@@ -107,6 +107,7 @@ internal sealed unsafe class D3D11Readback
                 Thread.Sleep(1);
         foreach (var slot in _slots)
         {
+            slot.Abandon(); // a read still in flight no longer writes into the caller's memory
             ReleaseMainSide(slot, glAlive);
             slot.Retired = true;
             ReadWorker.Enqueue(slot); // frees the readback thread's side there
@@ -233,13 +234,14 @@ internal sealed unsafe class D3D11Readback
                 return false;
             try
             {
-                PixelCopy.CopyRows((byte*)mapped.Data, (nint)mapped.RowPitch, (byte*)Destination, RowBytes, Width, Height, swapRedBlue: false);
+                // Not into the caller's memory once the surface was disposed (Dispose waits only so long)
+                return WriteDestination(((IntPtr)mapped.Data, (nint)mapped.RowPitch), static (slot, m) =>
+                    PixelCopy.CopyRows((byte*)m.Item1, m.Item2, (byte*)slot.Destination, slot.RowBytes, slot.Width, slot.Height, swapRedBlue: false));
             }
             finally
             {
                 D3D11.Unmap(s_context, _staging);
             }
-            return true;
         }
 
         public override void FreeWorkerSide()

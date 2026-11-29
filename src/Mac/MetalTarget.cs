@@ -178,9 +178,10 @@ internal sealed class MetalTarget : OffscreenTarget
                 V(command, Sel.Release);
                 if (status != StatusCompleted)
                     return false;
-                PixelCopy.CopyRows((byte*)P(Buffer, Sel.Contents), (nint)Width * 4, (byte*)Destination, RowBytes, Width, Height,
-                    swapRedBlue: ColorType != SKColorType.Bgra8888);
-                return true;
+                // Not into the caller's memory once the surface was disposed (DisposeReads waits only so long)
+                return WriteDestination((IntPtr)P(Buffer, Sel.Contents), static (slot, contents) =>
+                    PixelCopy.CopyRows((byte*)contents, (nint)slot.Width * 4, (byte*)slot.Destination, slot.RowBytes, slot.Width, slot.Height,
+                        swapRedBlue: slot.ColorType != SKColorType.Bgra8888));
             }
             finally
             {
@@ -198,6 +199,7 @@ internal sealed class MetalTarget : OffscreenTarget
                 Thread.Sleep(1);
         foreach (var read in _reads)
         {
+            read.Abandon(); // a read still in flight no longer writes into the caller's memory
             if (read.State == WorkerReadSlot.Queued)
                 continue; // still in use: leaked rather than freed under the GPU
             if (read.Buffer != IntPtr.Zero)

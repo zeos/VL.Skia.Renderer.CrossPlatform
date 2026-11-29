@@ -67,6 +67,43 @@ internal abstract class WorkerReadSlot
     public int State => Volatile.Read(ref _state);
     public void SetState(int state) => Volatile.Write(ref _state, state);
 
+    readonly object _destinationLock = new();
+    bool _abandoned;
+
+    /// <summary>
+    /// Readback thread: copies into <see cref="Destination"/> unless the slot was abandoned. The copy runs under a lock
+    /// that <see cref="Abandon"/> takes too, so once Abandon returned nothing writes into the caller's memory any more.
+    /// False: abandoned, nothing copied.
+    /// </summary>
+    public bool WriteDestination<TState>(TState state, Action<WorkerReadSlot, TState> copy)
+    {
+        lock (_destinationLock)
+        {
+            if (_abandoned)
+                return false;
+            copy(this, state);
+            return true;
+        }
+    }
+
+    /// <summary>Main thread, on dispose: no copy into <see cref="Destination"/> runs after this returns (one in
+    /// progress is waited for; it takes milliseconds). The slot is not used again.</summary>
+    public void Abandon()
+    {
+        lock (_destinationLock)
+            _abandoned = true;
+    }
+
+    /// <summary>Whether <see cref="Abandon"/> was called (tests).</summary>
+    internal bool IsAbandoned
+    {
+        get
+        {
+            lock (_destinationLock)
+                return _abandoned;
+        }
+    }
+
     /// <summary>Readback thread: waits for the GPU copy and copies into <see cref="Destination"/>. False: no pixels.</summary>
     public abstract bool Complete();
 
