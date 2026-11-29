@@ -106,8 +106,9 @@ Workarounds the package relies on:
   screen.
 - **Cmd+Q.** To quit a Mac export that something else keeps alive, the package resets VL's keep-alive count by
   reflection.
-- **ImGui fonts.** When VL.ImGui.CrossPlatform is loaded, the renderers call its font swap by name; neither package
-  depends on the other.
+- **ImGui fonts.** On macOS and Linux, VL.ImGui can't find system fonts (it looks them up the Windows way) and falls
+  back to a tiny pixel font. VL.ImGui.CrossPlatform fixes that with a real system font. If it is in your patch, our
+  renderers ask it to swap the font in; if not, nothing happens. You can use either package without the other.
 - **Windows typing.** vvvv's message loop swallows typed characters, so the window hooks them back in.
 
 ## TODO
