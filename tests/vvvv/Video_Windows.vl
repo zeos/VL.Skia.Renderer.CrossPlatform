@@ -51,6 +51,15 @@
           </Pad>
           <Pad Id="EVDmfgO4OZpOM0uBKa8CLs" Comment="Duration" Bounds="336,552,55,15" ShowValueBox="true" isIOBox="true" />
           <Pad Id="HohvOjGJHOPLOlcCO7s7fF" Comment="Current Time" Bounds="208,552,35,15" ShowValueBox="true" isIOBox="true" />
+          <Pad Id="dHwOuEgxVxQLS8wGa78Fk8" Bounds="290,118,140,19" ShowValueBox="true" isIOBox="true" Value="&lt;-- choose a video file">
+            <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
+              <Choice Kind="TypeFlag" Name="String" />
+            </p:TypeAnnotation>
+            <p:ValueBoxSettings>
+              <p:fontsize p:Type="Int32">9</p:fontsize>
+              <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
+            </p:ValueBoxSettings>
+          </Pad>
           <Pad Id="IIqoJaJFhu7LrDpNcoSoQx" Comment="Filename" Bounds="144,119,140,15" ShowValueBox="true" isIOBox="true" Value="">
             <p:TypeAnnotation LastCategoryFullName="IO" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="Path" />
