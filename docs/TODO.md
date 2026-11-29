@@ -76,7 +76,7 @@ The short list for users is the TODO in the [README](../README.md); this is the 
 
 ## Depends on the vvvv team
 
-- [ ] Per-window ImGui scale in VL.ImGui (it uses one scale for all windows); we'll propose it
+- [ ] Per-window ImGui scale: VL.ImGui scales by one global factor, so on macOS and Linux ImGui uses the main screen's scale
 - [ ] Drop the WinForms stand-in once VL.Skia (in vvvv's VL.StandardLibs) no longer references WinForms
       (its RenderWindow (Upcoming Experimental) node uses FormClosingEventArgs)
 

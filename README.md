@@ -111,7 +111,6 @@ flowchart LR
 - Linux: VSync works, but frame timing is not yet tuned to the display as on Windows and macOS, so now and then a
   frame can come a refresh late.
 - macOS: accents and input methods (dead keys, CJK) don't compose.
-- ImGui uses the main screen's scale on macOS and Linux.
 - Wayland: no always on top, and the system places the window.
 - No Extend Into Title Bar (vvvv's Skia Renderer has it).
 
@@ -152,7 +151,7 @@ Workarounds the package relies on:
 
 Depends on the vvvv team:
 
-- Per-window ImGui scale in VL.ImGui (it uses one scale for all windows); we'll propose it.
+- Per-window ImGui scale: VL.ImGui scales by one global factor, so on macOS and Linux ImGui uses the main screen's scale.
 - Drop the WinForms stand-in once VL.Skia (in vvvv's VL.StandardLibs) no longer references WinForms
   (its RenderWindow (Upcoming Experimental) node uses FormClosingEventArgs). vvvv is working on exporting VL.Skia for macOS and Linux
   ([forum thread](https://forum.vvvv.org/t/25316)).
