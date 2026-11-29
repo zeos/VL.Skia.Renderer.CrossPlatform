@@ -18,6 +18,7 @@ namespace VL.Skia.CrossPlatform.Windows;
 /// </summary>
 internal sealed class WindowsRenderer : IDisposable, Win32Window.IFrameDrawer
 {
+    string? _defaultTitle, _titleRenderer; // the descriptive window title (Title pin left at its default) and the GPU it names
     readonly AppHost _appHost;
     readonly ILogger _logger;
     readonly Win32Window _window;
@@ -89,7 +90,9 @@ internal sealed class WindowsRenderer : IDisposable, Win32Window.IFrameDrawer
         _spaceLayer.Update(input, out var spaced, space);
         _spaced = input != null ? spaced : null;
         _enableKeyboardShortcuts = enableKeyboardShortcuts;
-        _window.Title = title ?? "";
+        if (!ReferenceEquals(_titleRenderer, _window.Renderer))
+            (_titleRenderer, _defaultTitle) = (_window.Renderer, WindowTitle.ForWindows(_window.Renderer)); // the GPU is known after the first frame
+        _window.Title = WindowTitle.Choose(title, _defaultTitle!);
         _window.VSync = vSync;
         _window.ShowCursor = showCursor;
         _window.Update();

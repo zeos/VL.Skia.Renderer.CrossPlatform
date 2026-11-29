@@ -17,6 +17,7 @@ namespace VL.Skia.CrossPlatform.Linux;
 /// </summary>
 internal sealed class LinuxRenderer : IDisposable
 {
+    string? _defaultTitle; // the descriptive window title (Title pin left at its default)
     readonly AppHost _appHost;
     readonly ILogger _logger;
     readonly LinuxWindow _window;
@@ -74,7 +75,7 @@ internal sealed class LinuxRenderer : IDisposable
         _spaceLayer.Update(input, out var spaced, space);
         _spaced = input != null ? spaced : null;
         _enableKeyboardShortcuts = enableKeyboardShortcuts;
-        _window.Title = title ?? "";
+        _window.Title = WindowTitle.Choose(title, _defaultTitle ??= WindowTitle.ForLinux(_window.Gpu.Api, _window.Gpu.Renderer, LinuxApplication.VideoDriver));
         _window.VSync = vSync;
         _window.ShowCursor = showCursor;
         _window.Update();

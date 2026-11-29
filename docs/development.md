@@ -98,6 +98,16 @@ wheel, type text. An option this system's test patch does not have ends the host
 | `VL_SKIA_DIP_SCALE=0` | macOS, Linux: leave VL's DIP factor at 1 (see ImGui scale below) |
 | `VL_SKIA_READBACK_GL=1` | Windows: off-screen readback through GL on the main thread instead of the readback thread (for comparison) |
 
+## Window title
+
+A Title pin left at VL.Skia's default "Skia" (or empty) shows "Skia.CrossPlatform (OS / accelerator / windowing)"
+(src/Common/WindowTitle.cs): macOS "Metal / AppKit"; Windows "ANGLE D3D11 / Win32" ("ANGLE D3D11 software (WARP)" on
+the Basic Render Driver); Linux the GL API ("OpenGL ES" or "OpenGL", "software (llvmpipe)" on Mesa's software
+rasterizers) and SDL's video driver in use ("X11", also under XWayland, "Wayland", "KMS/DRM" where no title shows).
+Made once per window (Windows: again once ANGLE's renderer string is known after the first frame), not per frame.
+TestHost: `--title Skia` shows it. Seen 2026-11-29: Windows "Skia.CrossPlatform (Windows / ANGLE D3D11 / Win32)", WSLg
+"Skia.CrossPlatform (Linux / OpenGL ES / X11)" and "... / Wayland)"; macOS not run yet.
+
 ## Off-screen API for libraries
 
 `OffscreenSurface` (public, src/Common/OffscreenSurface.cs) is what Renderer (OffScreen Cross-Platform) is built on, for

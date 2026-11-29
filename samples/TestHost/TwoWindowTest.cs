@@ -63,7 +63,7 @@ sealed class TwoWindowTest : IDisposable
         _imageLayer.Image = image;
         _imageLayer.Input = _secondLayer;
         _second.Update(_imageLayer, "Second window", new Color4(0.1f, 0.05f, 0.05f, 1), true, CommonSpace.Normalized,
-            true, true, true, true, -1f, true, out var secondOpen, out var secondRenderTime);
+            true, true, null, true, true, -1f, true, out var secondOpen, out var secondRenderTime);
         if (firstRenderTime > 0)
             _firstFrames++;
         if (secondRenderTime > 0)

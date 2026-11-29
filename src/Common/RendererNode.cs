@@ -135,7 +135,7 @@ public sealed class RendererNode : IDisposable
     public RectangleF ClientBounds => _mac?.ClientBounds ?? _windows?.ClientBounds ?? _linux?.ClientBounds ?? default;
 
     /// <param name="input">The layer to show.</param>
-    /// <param name="title">Window title.</param>
+    /// <param name="title">Window title. Left at "Skia" (or empty): "Skia.CrossPlatform (OS / accelerator / windowing)".</param>
     /// <param name="color">Clear color.</param>
     /// <param name="clear">Clear with Color before drawing the layer.</param>
     /// <param name="space">The space the layer is drawn in, as in VL.Skia's Renderer.</param>

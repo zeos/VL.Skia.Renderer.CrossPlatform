@@ -30,7 +30,8 @@ Pins that differ from VL.Skia:
 
 | Node | Pin | |
 |---|---|---|
-| Renderer (Cross-Platform) | Window (out) | The window: Title, Client Bounds, Full Screen, Show, Close, Scaling, Size In Pixels |
+| Renderer (Cross-Platform) | Title | Left at "Skia" (VL.Skia's default) or empty: "Skia.CrossPlatform (OS / accelerator / windowing)", e.g. "Skia.CrossPlatform (macOS / Metal / AppKit)", "(Linux / OpenGL ES / Wayland)", "(Windows / ANGLE D3D11 / Win32)"; a software GPU says so. Any other title as typed |
+| | Window (out) | The window: Title, Client Bounds, Full Screen, Show, Close, Scaling, Size In Pixels |
 | | Is Open (out) | False once the user closed the window. An export ends when its last window closes |
 | | Info (out) | OS, GPU, sizes, scale, VSync, refresh rate, Skia version |
 | | Background FPS (optional) | Frame rate of the app while none of its windows is in front. -1: as in front |

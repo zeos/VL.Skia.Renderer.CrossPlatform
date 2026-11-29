@@ -11,6 +11,7 @@ using VL.Skia.CrossPlatform.Mac;
 // Options:
 //   --maxfps N          MainLoop's Max FPS (0: as fast as possible); default 60
 //   --seconds N         close the window after N seconds (the app should then end by itself)
+//   --title TEXT        the Title pin ("Skia": the descriptive default title)
 //   --screenshot PATH   capture the window to PATH after 2 seconds (macOS: screencapture -l; else the drawable read back)
 //   --selftest          (macOS) post synthetic AppKit input events and check the notifications the layer gets
 //   --lifecycle         (macOS) resize, full screen on/off, close button: the app must end by itself
@@ -44,11 +45,11 @@ using (var host = new ConsoleAppHost(c => new Patch(c, options), s => { ((Patch)
 Out.Log($"host ended: exit code {Patch.ExitCode}");
 return Patch.ExitCode;
 
-sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool SelfTest, bool Lifecycle, bool Empty, CommonSpace Space, RectangleF Bounds, string? Modal, string? Offscreen, double Deactivate, bool TwoWindows = false)
+sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool SelfTest, bool Lifecycle, bool Empty, CommonSpace Space, RectangleF Bounds, string? Modal, string? Offscreen, double Deactivate, bool TwoWindows = false, string Title = "Renderer (Cross-Platform) test")
 {
     public static Options Parse(string[] args)
     {
-        double maxFps = 60, seconds = 0, deactivate = 0; string? shot = null; bool self = false, life = false, empty = false, two = false; string? modal = null, offscreen = null;
+        double maxFps = 60, seconds = 0, deactivate = 0; string? shot = null; bool self = false, life = false, empty = false, two = false; string? modal = null, offscreen = null; var title = "Renderer (Cross-Platform) test";
         var space = CommonSpace.Normalized; var bounds = default(RectangleF);
         for (int i = 0; i < args.Length; i++)
         {
@@ -64,6 +65,7 @@ sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool Se
                 case "--deactivate": deactivate = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--offscreen": offscreen = i + 1 < args.Length && !args[i + 1].StartsWith("--") ? args[++i] : ""; break;
                 case "--lifecycle": life = true; break;
+                case "--title": title = args[++i]; break; // "Skia" or "": the descriptive default title
                 case "--space": space = Enum.Parse<CommonSpace>(args[++i]); break;
                 case "--bounds":
                     var v = args[++i].Split(',').Select(s => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
@@ -71,7 +73,7 @@ sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool Se
                     break;
             }
         }
-        return new(maxFps, seconds, shot, self, life, empty, space, bounds, modal, offscreen, deactivate, two);
+        return new(maxFps, seconds, shot, self, life, empty, space, bounds, modal, offscreen, deactivate, two, title);
     }
 
     /// <summary>The options given that this system's test patch does not have (null: none), instead of ignoring them.</summary>
@@ -153,8 +155,8 @@ sealed class Patch : IDisposable
     {
         var before = GC.GetAllocatedBytesForCurrentThread();
         _offscreen?.Update(_frames);
-        _renderer.Update(_offscreen?.Composite(_layer) ?? (ILayer)_layer, "Renderer (Cross-Platform) test", new Color4(0.08f, 0.09f, 0.12f, 1), true, _options.Space,
-            true, true, true, true, -1f, true, out var isOpen, out var renderTime);
+        _renderer.Update(_offscreen?.Composite(_layer) ?? (ILayer)_layer, _options.Title, new Color4(0.08f, 0.09f, 0.12f, 1), true, _options.Space,
+            true, true, null, true, true, -1f, true, out var isOpen, out var renderTime);
         _twoWindows?.Update(_frames, renderTime);
         if (_frames >= 120)
             _allocInRenderer += GC.GetAllocatedBytesForCurrentThread() - before;
@@ -290,8 +292,8 @@ sealed class WindowPatch : IDisposable
     void Update()
     {
         var before = GC.GetAllocatedBytesForCurrentThread();
-        _renderer.Update(_layer, "Renderer (Cross-Platform) test", new Color4(0.08f, 0.09f, 0.12f, 1), true, _options.Space,
-            true, true, true, true, -1f, true, out var isOpen, out var renderTime);
+        _renderer.Update(_layer, _options.Title, new Color4(0.08f, 0.09f, 0.12f, 1), true, _options.Space,
+            true, true, null, true, true, -1f, true, out var isOpen, out var renderTime);
         if (_frames >= 120)
             _alloc += GC.GetAllocatedBytesForCurrentThread() - before;
         _frames++;

@@ -17,6 +17,7 @@ namespace VL.Skia.CrossPlatform.Mac;
 /// </summary>
 internal sealed class MacRenderer : IDisposable
 {
+    static string? s_defaultTitle; // the descriptive window title (Title pin left at its default)
     readonly AppHost _appHost;
     readonly ILogger _logger;
     readonly MacWindow _window;
@@ -82,7 +83,7 @@ internal sealed class MacRenderer : IDisposable
         {
             MacApplication.Pump();
             _window.Update();
-            _window.Title = title ?? "";
+            _window.Title = WindowTitle.Choose(title, s_defaultTitle ??= WindowTitle.ForMac());
             _window.VSync = vSync;
             _window.ShowCursor = showCursor;
 
