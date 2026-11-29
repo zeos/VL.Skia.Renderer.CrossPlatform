@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Document xmlns:p="property" xmlns:r="reflection" Id="eeSxgXLgtb8YYajydbQZZn" LanguageVersion="2026.8.0-0439-gd54c105c77" Version="0.128">
-  <NugetDependency Id="i9xJljtP9cl871i2RGDSy8" Location="VL.Skia.Renderer.CrossPlatform" />
+  <NugetDependency Id="i9xJljtP9cl871i2RGDSy8" Location="VL.Skia.Renderer.CrossPlatform" Version="0.0.0" />
   <Patch Id="pslVuq0rUtx0rDjcIwboiN">
     <Canvas Id="p28p7bedugRN6P3aemHdqM" DefaultCategory="Main" BordersChecked="false" CanvasType="FullCategory" />
     <!--
