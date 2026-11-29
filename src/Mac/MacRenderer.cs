@@ -88,7 +88,9 @@ internal sealed class MacRenderer : IDisposable
         var updateStart = FrameLog.CACurrentMediaTime();
         try
         {
+            log?.BeginStep();
             MacApplication.Pump();
+            log?.EndPump();
             _window.Update();
             _window.Title = WindowTitle.Choose(title, s_defaultTitle ??= WindowTitle.ForMac());
             _window.VSync = vSync;
@@ -118,8 +120,10 @@ internal sealed class MacRenderer : IDisposable
                     _logger.LogInformation("Full screen {State}", fullScreen ? "on" : "off");
                 }
                 // Background FPS (the first renderer of a frame may hold the mainloop back), timer catch-up, phase lock
+                log?.BeginStep();
                 var phaseError = _pacing.Update(MacApplication.IsActive && _window.CanDraw, backgroundFps, vSync, _window.CanDraw,
                     _info.RefreshRate, updateStart, _window.LastVsync);
+                log?.EndPacing();
                 if (RendererPacing.CatchUp)
                     log?.SetPhase(phaseError);
             }

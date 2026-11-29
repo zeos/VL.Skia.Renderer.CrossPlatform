@@ -39,6 +39,8 @@ internal sealed class FrameLog
         public short Width, Height;   // drawable size in pixels
         public bool LiveResize;       // during AppKit's live resize
         public byte Paced;            // 0 may wait for a drawable, 1 timer-paced (never waits), 2 skipped: frames still pending
+        public float Pump;            // ms in the event pump
+        public float Pacing;          // ms in the pacing step (Background FPS wait, timer catch-up, phase lock)
     }
 
     static readonly string? s_path = Environment.GetEnvironmentVariable("VL_SKIA_FRAME_LOG");
@@ -54,7 +56,7 @@ internal sealed class FrameLog
     readonly string _file;
     readonly EventHandler _onExit;
     int _count;
-    double _drawableStart, _phaseStart, _flushStart;
+    double _drawableStart, _phaseStart, _flushStart, _stepStart;
     int _written; // 1 once the CSV is written (main thread, or the exit handler's thread)
     double _refreshRate;
 
@@ -91,6 +93,27 @@ internal sealed class FrameLog
         Current.Gc1 = GC.CollectionCount(1);
         Current.Gc2 = GC.CollectionCount(2);
         ReadPresentedTimes();
+    }
+
+    /// <summary>Before the event pump or the pacing step.</summary>
+    public void BeginStep()
+    {
+        if (_count < Capacity)
+            _stepStart = Now();
+    }
+
+    /// <summary>The event pump finished (after <see cref="BeginStep"/>).</summary>
+    public void EndPump()
+    {
+        if (_count < Capacity)
+            Current.Pump = Ms(Now() - _stepStart);
+    }
+
+    /// <summary>The pacing step finished (after <see cref="BeginStep"/>).</summary>
+    public void EndPacing()
+    {
+        if (_count < Capacity)
+            Current.Pacing = Ms(Now() - _stepStart);
     }
 
     public void BeginDrawable(bool paced)
@@ -227,7 +250,7 @@ internal sealed class FrameLog
         var c = CultureInfo.InvariantCulture;
         var sb = new StringBuilder();
         sb.AppendLine($"# refresh {refreshRate.ToString(c)} Hz; times in ms; start and presented relative to the first frame");
-        sb.AppendLine("frame,start,interval,update,drawable,render,present,paced,presented,presentedInterval,latency,gc0,gc1,gc2,phase,layer,flush,width,height,liveResize");
+        sb.AppendLine("frame,start,interval,update,drawable,render,present,paced,presented,presentedInterval,latency,gc0,gc1,gc2,phase,layer,flush,width,height,liveResize,pump,pacing");
         double t0 = count > 0 ? _records[0].Start : 0, lastPresented = 0;
         for (int i = 0; i < count; i++)
         {
@@ -251,7 +274,8 @@ internal sealed class FrameLog
               .Append(',').Append(presented).Append(',').Append(presentedInterval).Append(',').Append(latency)
               .Append(',').Append(r.Gc0).Append(',').Append(r.Gc1).Append(',').Append(r.Gc2).Append(',').Append(r.Phase.ToString("F3", c))
               .Append(',').Append(r.Layer.ToString("F3", c)).Append(',').Append(r.Flush.ToString("F3", c))
-              .Append(',').Append(r.Width).Append(',').Append(r.Height).Append(',').Append(r.LiveResize ? 1 : 0).Append('\n');
+              .Append(',').Append(r.Width).Append(',').Append(r.Height).Append(',').Append(r.LiveResize ? 1 : 0)
+              .Append(',').Append(r.Pump.ToString("F3", c)).Append(',').Append(r.Pacing.ToString("F3", c)).Append('\n');
         }
         try
         {

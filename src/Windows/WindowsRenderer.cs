@@ -93,7 +93,9 @@ internal sealed class WindowsRenderer : IDisposable, Win32Window.IFrameDrawer
         renderTime = 0;
         Capture.Tick(_logger); // a Ctrl+2 request no frame takes (closed, minimized, not enabled) is dropped, logged
         var updateStart = FrameLog.Now();
+        _window.Log?.BeginStep();
         WindowsApplication.Pump();
+        _window.Log?.EndPump();
         _spaceLayer.Update(input, out var spaced, space);
         _spaced = input != null ? spaced : null;
         _enableKeyboardShortcuts = enableKeyboardShortcuts;
@@ -127,8 +129,10 @@ internal sealed class WindowsRenderer : IDisposable, Win32Window.IFrameDrawer
         var lastVsync = Win32.DwmTiming.TryGet(out var vblank, out var period, out var dwmRate)
             && Math.Abs(dwmRate - _window.RefreshRate) < 1
             ? vblank + Math.Floor((updateStart - vblank) / period) * period : 0;
+        _window.Log?.BeginStep();
         var phase = _pacing.Update(WindowsApplication.IsActive && _window.IsVisible, backgroundFps, vSync, _window.CanDraw,
             _info.RefreshRate, updateStart, lastVsync);
+        _window.Log?.EndPacing();
         _window.Log?.SetPhase(phase);
         if (!enabled)
         {

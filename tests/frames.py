@@ -21,6 +21,10 @@ for path in sys.argv[1:]:
           [(i + 1, round(x, 1)) for i, x in enumerate(iv) if x > 20])
     stalls = [(r['frame'], round(num(r, 'start') / 1000, 1), r['update'], r['render']) for r in steady if num(r, 'render') > 10 or num(r, 'update') > 12]
     print('  long frames after start-up (frame, s, update, render):', stalls)
+    if 'pump' in rows[0]:  # where a frame over 5 ms spent its time (logs since 2026-11-29)
+        print('  frames over 5 ms (frame, s, update, pump, pacing, drawable, layer, flush, present):',
+              [(r['frame'], round(num(r, 'start') / 1000, 1), r['update'], r['pump'], r['pacing'], r['drawable'], r['layer'], r['flush'], r['present'])
+               for r in steady if num(r, 'update') > 5])
     pi = [(r['frame'], num(r, 'presentedInterval')) for r in steady if num(r, 'presentedInterval') is not None]
     print('  shown twice (a vsync late):', [f for f, x in pi if 20 < x < 40], ' gaps >40 ms:', [(f, x) for f, x in pi if x >= 40])
     print('  skipped:', sum(r['paced'] == '2' for r in rows), ' drawable waits >1 ms:', sum(num(r, 'drawable') > 1 for r in rows[1:]))

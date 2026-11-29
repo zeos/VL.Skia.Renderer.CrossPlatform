@@ -87,7 +87,9 @@ internal sealed class LinuxRenderer : IDisposable
     {
         renderTime = 0;
         Capture.Tick(_logger); // a Ctrl+2 request no frame takes (closed, minimized, not enabled) is dropped, logged
+        _window.Log?.BeginStep();
         LinuxApplication.Pump();
+        _window.Log?.EndPump();
         _spaceLayer.Update(input, out var spaced, space);
         _spaced = input != null ? spaced : null;
         _enableKeyboardShortcuts = enableKeyboardShortcuts;
@@ -113,7 +115,9 @@ internal sealed class LinuxRenderer : IDisposable
             _logger.LogInformation("Full screen {State}", _wasFullScreen ? "on" : "off");
         }
         // Background FPS while no window of the app is in the foreground; timer catch-up with VSync
+        _window.Log?.BeginStep();
         _pacing.Update(LinuxApplication.IsActive && _window.IsVisible, backgroundFps, vSync, _window.CanDraw, _info.RefreshRate);
+        _window.Log?.EndPacing();
         if (!enabled)
         {
             _stopwatch.Reset();

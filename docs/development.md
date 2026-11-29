@@ -112,7 +112,7 @@ wheel, type text. An option this system's test patch does not have ends the host
 
 | Variable | |
 |---|---|
-| `VL_SKIA_FRAME_LOG=path.csv` | per-frame timing of each window (interval, update, drawable, render, present, display time, GCs), written when the window closes or after `VL_SKIA_FRAME_LOG_SECONDS`. `python tests/frames.py path.csv` summarizes it |
+| `VL_SKIA_FRAME_LOG=path.csv` | per-frame timing of each window (interval, update, drawable, render, present, display time, GCs, and since 2026-11-29 the event pump and the pacing step), written when the window closes or after `VL_SKIA_FRAME_LOG_SECONDS`. `python tests/frames.py path.csv` summarizes it |
 | `VL_SKIA_DEBUG_EVENTS=1` (Windows also: a file path) | macOS: every AppKit event the pump sees. Windows: keyboard, focus and activation messages as the loop takes them and as the window gets them |
 | `VL_SKIA_CATCHUP=0` | no timer catch-up |
 | `VL_SKIA_PHASE=off` or ms | no phase lock, or the phase in ms after the vsync (default half a period) |
