@@ -77,7 +77,7 @@ public sealed class OffscreenRendererNode : IDisposable
     /// <param name="readback">Raster Image: off, this frame (waits for the GPU) or the newest finished one (no waiting).</param>
     /// <param name="rasterImage">A CPU copy of the image (Readback), null when off.</param>
     /// <param name="renderTime">Time to draw the layer in µs (CPU).</param>
-    /// <returns>The image, on the GPU (a texture of the app's Metal or ANGLE context) or on the CPU. Valid until two frames later:
+    /// <returns>The image, on the GPU (a texture of the app's Metal, EGL/GL or ANGLE context) or on the CPU. Valid until two frames later:
     /// the renderer draws into a ring of two.</returns>
     public SKImage? Update(
         ILayer? input,

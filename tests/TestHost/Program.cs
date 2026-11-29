@@ -11,7 +11,7 @@ using VL.Skia.Renderer.CrossPlatform.Mac;
 // Options:
 //   --maxfps N          MainLoop's Max FPS (0: as fast as possible); default 60
 //   --seconds N         close the window after N seconds (the app should then end by itself)
-//   --quit              hold the app alive as a server would, then Quit at frame 60 (AppQuit): the app must end
+//   --quit              (Windows, Linux) hold the app alive as a server would, then Quit at frame 60 (AppQuit): the app must end
 //   --title TEXT        the Title pin ("Skia": the descriptive default title)
 //   --screenshot PATH   capture the window to PATH after 2 seconds (macOS: screencapture -l; else the drawable read back)
 //   --selftest          (macOS) post synthetic AppKit input events and check the notifications the layer gets
@@ -21,6 +21,7 @@ using VL.Skia.Renderer.CrossPlatform.Mac;
 //   --offscreen [PNG]   Renderer (OffScreen Cross-Platform): Result in the window, readback checks, GPU time 1080p/4K
 //                       (Windows, Linux: without a window, only the off-screen renderer)
 //   --twowindows        (macOS) a second window: shared GRContext, input per window, pacing, handover
+//   --deactivate N      (macOS) the app becomes inactive after N seconds; pacing must not change
 //   --empty             draw nothing and log the managed allocations per frame of the renderer itself
 //   --space NAME        Normalized (default), DIP, DIPTopLeft, PixelTopLeft
 //   --bounds X,Y,W,H    initial client bounds in DIP
@@ -29,6 +30,7 @@ using VL.Skia.Renderer.CrossPlatform.Mac;
 //   --slowexit N        (Windows, Linux) the patch takes N seconds to dispose, as an app with a slow shutdown
 //   --keepalive N       (Windows, Linux) something holds the app alive (as VL.WebRenderer's server) until N seconds
 //                       after the window closed
+// An option this system's test patch does not have ends the host with exit code 2.
 var options = Options.Parse(args);
 Out.Log($"start: pid {Environment.ProcessId}, args [{string.Join(' ', args)}]");
 if (options.NotOnThisSystem() is { } unsupported)
@@ -99,6 +101,14 @@ sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool Se
             if (Deactivate > 0) names.Add("--deactivate");
             if (TwoWindows) names.Add("--twowindows");
         }
+        else
+        {
+            if (Quit) names.Add("--quit");
+            if (ToggleFullScreen > 0) names.Add("--togglefullscreen");
+            if (SlowExit > 0) names.Add("--slowexit");
+            if (KeepAlive > 0) names.Add("--keepalive");
+        }
+        if (CloseEvent > 0 && !OperatingSystem.IsLinux()) names.Add("--closeevent");
         if (Modal == "menu" && !OperatingSystem.IsWindows()) names.Add("--modal menu");
         if (Modal is not (null or "resize" or "move" or "simulated" or "menu")) names.Add($"--modal {Modal}");
         return names.Count > 0 ? string.Join(", ", names) : null;

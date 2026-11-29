@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Temporary workaround for a VL.Skia issue, see StandIn.cs (the same as in VL.WebRenderer).
-       build/FromSource.targets puts the dll into macOS and Linux exports. -->
+       build/VL.Skia.Renderer.CrossPlatform.targets puts the dll into macOS and Linux exports (from the package, or from
+       artifacts/ through build/FromSource.targets). -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>System.Windows.Forms</AssemblyName>

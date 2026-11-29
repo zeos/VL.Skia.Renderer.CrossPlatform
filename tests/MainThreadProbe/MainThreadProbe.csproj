@@ -9,7 +9,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
-    <!-- The vvvv gamma build on this PC (8.0-0392), the same one the author's macOS exports use -->
+    <!-- vvvv gamma 8.0-0392, the build the macOS exports were tested with -->
     <PackageReference Include="VL.App.Console" Version="2026.8.0-0392-g3c6e4e5632" />
   </ItemGroup>
 </Project>

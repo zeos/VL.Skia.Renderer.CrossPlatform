@@ -179,7 +179,8 @@ public sealed class RendererNode : IDisposable
     /// <param name="vSync">Present in sync with the display.</param>
     /// <param name="commands">Commands bound to keys, executed before the layer gets the key (as VL.Skia's Renderer).</param>
     /// <param name="enableKeyboardShortcuts">F11 or Alt+Enter toggle full screen (Ctrl+Cmd+F always does), Ctrl+T (macOS: Cmd+T)
-    /// Always On Top, Ctrl+1 shows the patch (editor), and the editor's commands.</param>
+    /// Always On Top, Ctrl+2 (macOS: Cmd+2) a screenshot, F2 the performance meter, Ctrl+1 shows the patch (editor), and the
+    /// editor's commands.</param>
     /// <param name="enabled">Render. When off the window keeps its last image and still delivers input.</param>
     /// <param name="backgroundFps">Frame rate of the whole app while it is in the background: the app inactive, or the
     /// window minimized or covered. -1: the same as in the foreground (MainLoop).</param>

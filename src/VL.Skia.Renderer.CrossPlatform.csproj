@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Native GPU Skia windows for vvvv gamma on macOS and Linux. vvvv provides VL.Core, VL.Core.Skia and SkiaSharp
-       at runtime: they are compile-only references here, as in vvvv's own packs. -->
+  <!-- Native GPU Skia windows for vvvv gamma on macOS and Linux. vvvv provides VL.Core, VL.Core.Skia, SkiaSharp
+       and Microsoft.VisualStudio.Threading.Only at runtime: they are compile-only references here, as in vvvv's own packs. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -42,7 +42,7 @@
     <!-- libSkiaSharp.so for Linux exports (vvvv ships no Linux native) -->
     <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="2.88.8" />
   </ItemGroup>
-  <!-- Package contents besides lib/net10.0 (not docs, tests, tools, native sources) -->
+  <!-- Package contents besides lib/net10.0 (not docs, tests, native sources) -->
   <ItemGroup>
     <None Include="..\VL.Skia.Renderer.CrossPlatform.vl" Pack="true" PackagePath="\" />
     <None Include="..\help\**" Pack="true" PackagePath="help\%(RecursiveDir)%(Filename)%(Extension)" />

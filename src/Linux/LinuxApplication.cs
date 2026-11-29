@@ -21,7 +21,7 @@ internal static unsafe class LinuxApplication
     /// <summary>Whether SDL runs on Wayland.</summary>
     public static bool IsWayland { get; private set; }
 
-    /// <summary>Starts SDL's video subsystem once. EGL on every driver (also X11, not GLX), the GL context is OpenGL ES 3.</summary>
+    /// <summary>Starts SDL's video subsystem once. EGL on every driver (also X11, not GLX), the GL context is OpenGL ES 3, or desktop OpenGL 3.3 where a driver has no GLES (LinuxGpu).</summary>
     public static void EnsureStarted()
     {
         if (s_started)

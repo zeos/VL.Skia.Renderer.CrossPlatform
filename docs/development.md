@@ -10,7 +10,10 @@ Until the package is on NuGet, use it as a source package:
 3. Start vvvv with the parent folder as a package repository: `vvvv.exe --package-repositories "C:\vvvv-packages"`.
    The help patches are then in the Help Browser (F1).
 
-Exports of patches in this repository build the node from `src` (see "Exports from this repository" below).
+Exports of patches in this repository build the node from `src` (see "Exports from this repository" below). To export
+a patch of your own this way, put a `<PatchName>.targets` next to it that imports this repository's
+`build/FromSource.targets` (as `help/HowTo_Skia3D.targets` does); without it vvvv references the source package
+without a version, which no feed can restore (NU1101).
 
 ## Layout
 
@@ -40,7 +43,8 @@ tests/zip-mac.py           zips an export for the Mac with the executable bits k
 docs/                      development.md (this file), TODO.md (the VL.Skia parity checklist), images/ (README pictures)
 ```
 
-VL.Core, VL.Core.Skia and SkiaSharp 2.88.8 are compile-only references (vvvv provides them).
+VL.Core, VL.Core.Skia, SkiaSharp 2.88.8 and Microsoft.VisualStudio.Threading.Only are compile-only references (vvvv
+and the export provide them).
 SkiaSharp.NativeAssets.macOS and .Linux are real dependencies, so macOS and Linux exports get libSkiaSharp.
 
 ## Behaviour in detail
@@ -72,7 +76,8 @@ they use SDL's offscreen driver (`SDL_VIDEO_DRIVER=offscreen` for the test host 
 
 Edit the help patch in vvvv (Windows): close vvvv (it locks the DLL), then run `start.bat` (or
 `start.bat nobuild other.vl`). It builds `src`, makes `%LOCALAPPDATA%\VL.Skia.Renderer.CrossPlatform\package-repository` (a
-junction to this repo) and starts the latest vvvv gamma with the patch and that package repository.
+junction to this repo) and starts the latest vvvv gamma (or the vvvv.exe, or folder, in the `VVVV` environment
+variable) with the patch and that package repository.
 
 ### Test host
 
@@ -93,13 +98,20 @@ wheel, type text. An option this system's test patch does not have ends the host
 | `--modal simulated` | macOS: a deferred mouse-down runs a tracking loop like a live resize; frames must keep running |
 | `--twowindows` | macOS: a second window: shared GRContext, input per window (the mouse-up stays behind a deferred mouse-down), pacing handed over |
 | `--deactivate N` | macOS: the app becomes inactive after N s; pacing must not change |
+| `--modal resize\|move` | macOS: a synthetic drag on the window's corner or title bar; frames must keep running in AppKit's loop |
+| `--title TEXT` | the Title pin ("Skia": the descriptive default title) |
+| `--quit` | Windows, Linux: holds the app alive as a server would, then Quit at frame 60; the app must end |
+| `--togglefullscreen N` | Windows, Linux: full screen on and off every N s |
+| `--closeevent N` | Linux: after N s SDL gets a close request, as from the close button |
+| `--slowexit N` | Windows, Linux: the patch takes N s to dispose |
+| `--keepalive N` | Windows, Linux: something holds the app alive until N s after the window closed |
 
 ## Switches
 
 | Variable | |
 |---|---|
 | `VL_SKIA_FRAME_LOG=path.csv` | per-frame timing of each window (interval, update, drawable, render, present, display time, GCs), written when the window closes or after `VL_SKIA_FRAME_LOG_SECONDS`. `python tests/frames.py path.csv` summarizes it |
-| `VL_SKIA_DEBUG_EVENTS=1` or a path | macOS: every AppKit event the pump sees. Windows: keyboard, focus and activation messages as the loop takes them and as the window gets them |
+| `VL_SKIA_DEBUG_EVENTS=1` (Windows also: a file path) | macOS: every AppKit event the pump sees. Windows: keyboard, focus and activation messages as the loop takes them and as the window gets them |
 | `VL_SKIA_CATCHUP=0` | no timer catch-up |
 | `VL_SKIA_PHASE=off` or ms | no phase lock, or the phase in ms after the vsync (default half a period) |
 | `VL_SKIA_MAX_PENDING=N` | macOS: frames waiting for the display before one is skipped (default 2) |
@@ -185,7 +197,7 @@ pixel density 2, content scale 1)" or "DIP factor stays 1 for VL.ImGui (SDL x11:
 static field `FDIPFactor` by reflection, only while VL has not computed it, and VL.ImGui's `ImGuiConversion` when that
 is loaded already. A missing field (another vvvv version) is logged and ignored. Windows is never touched. A window on
 a display whose scale differs from the primary's gets ImGui at the primary's scale, as with VL.Skia on Windows. The
-proper fix is upstream: VL.ImGui.Skia using `caller.Scaling` (plan item 17).
+proper fix is upstream: VL.ImGui.Skia using `caller.Scaling` (see Decisions and findings, Upstream).
 
 ## ImGui font on macOS and Linux
 
@@ -229,7 +241,7 @@ Tests: ImGuiFontHookTests, against a stand-in assembly made at test time with th
 
 - **No GLFW.** AppKit through the ObjC runtime on macOS, SDL 3 on Linux (touch, KMS/DRM), Win32 on Windows, also in
   the editor (no VL.Skia renderer-window fallback).
-- **One GPU context per app.** Metal on macOS, EGL + GL ES 3 on Linux, and on Windows VL.Core.Skia's own render
+- **One GPU context per app.** Metal on macOS, EGL + GL ES 3 on Linux (desktop OpenGL 3.3 where a driver has no GLES), and on Windows VL.Core.Skia's own render
   context (ANGLE on Direct3D 11, the one VL.Skia uses: Result goes between renderers without a copy).
 - **Stock SkiaSharp 2.88.8** as vvvv ships it. The net6.0 SkiaSharp has no public Metal API, but libSkiaSharp has the
   native functions: `gr_direct_context_make_metal` and `gr_backendrendertarget_new_metal` are called directly and
@@ -262,7 +274,9 @@ Tests: ImGuiFontHookTests, against a stand-in assembly made at test time with th
   RTX 0.3–0.5 ms. WSLg 59.9 fps.
 
 Open checks by hand: Dialog If Document Changed with Cancel (the window stays open) in the editor; Cmd+T / Always On
-Top on the Mac; the macOS Metal readback thread of OffscreenSurface. The user-facing open list is the README's TODO,
+Top on the Mac; the macOS Metal readback thread of OffscreenSurface; macOS reads the screen's scale (NSScreen) before
+NSApplication starts (DipScale), check that it is right on a Retina Mac; Ctrl+2 through ANGLE (Windows) and Metal
+(macOS), which the automated tests do not cover (they open no windows). The user-facing open list is the README's TODO,
 the detailed one [TODO.md](TODO.md).
 
 ## Exports from this repository
@@ -283,7 +297,7 @@ The same with `--rid win-x64`, `linux-x64` or `linux-arm64`. For the Mac, `pytho
 makes `artifacts\pack\VL.Skia.Renderer.CrossPlatform.<version>.nupkg` (version in the csproj). Contents: the .vl document, README,
 LICENSE, THIRD-PARTY-NOTICES at the root, `lib/net10.0` (dll and xml docs), `help/`, `runtimes/linux-*/native/libSDL3.so`,
 `build/` and `buildTransitive/VL.Skia.Renderer.CrossPlatform.targets`, `winforms-standin/System.Windows.Forms.dll`. Not docs,
-tests, tools or native sources. Dependencies: SkiaSharp.NativeAssets.macOS and .Linux 2.88.8 only (vvvv brings
+tests or native sources. Dependencies: SkiaSharp.NativeAssets.macOS and .Linux 2.88.8 only (vvvv brings
 VL.Skia, as for vvvv's own packs). The build targets put the licenses into every export, the stand-in into macOS and
 Linux exports, and stop a Linux export for a RID without libSDL3.so; `FromSource.targets` imports the same file. Not
 published anywhere yet.
@@ -304,7 +318,7 @@ package is added). vvvv 0439 installs packages into the global NuGet folder (`%U
 precompiles them into `data\build\VL.Skia.Renderer.CrossPlatform`.
 
 To try a package before publishing: put it into the global folder by restoring any project that references it with
-`artifacts\pack` as a source, open `%USERPROFILE%\.nuget\packages\vl.skia.crossplatform\<version>\help\HowTo_Skia3D.vl`
+`artifacts\pack` as a source, open `%USERPROFILE%\.nuget\packages\vl.skia.renderer.crossplatform\<version>\help\HowTo_Skia3D.vl`
 in vvvv, and export a copy of it with the version set (vvvvc needs absolute paths for the patch and the output folder,
 a relative patch path fails with UriFormatException). Delete that version folder afterwards.
 

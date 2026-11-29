@@ -25,7 +25,7 @@ full size.</sub></p>
 ## Features
 
 - A fast, GPU-accelerated Skia window on Windows, macOS and Linux, in the editor and in exports.
-- Your layers, mouse, keyboard and touch work as with vvvv's Skia Renderer.
+- Your layers, mouse, keyboard and touch (Windows, Linux) work as with vvvv's Skia Renderer.
 - Sharp on high-DPI screens (Retina, Wayland scaling).
 - Full screen, always on top, Ctrl+2 screenshots, an F2 performance meter and the usual keyboard shortcuts (Cmd
   instead of Ctrl on a Mac).
@@ -35,7 +35,8 @@ full size.</sub></p>
 
 ## Nodes
 
-Both are in **Graphics.Skia** and replace vvvv's Skia Renderer and Renderer (OffScreen) one to one.
+Both are in **Graphics.Skia** and stand in for vvvv's Skia Renderer and Renderer (OffScreen), with the same main
+pins (see Limitations for what is missing).
 
 **Renderer (Cross-Platform)** draws your layer in a window.
 Main pins: Input, Bounds, Title, Color, Space; outputs Mouse, Keyboard, Window, Info.
@@ -66,8 +67,13 @@ Working from source? See [docs/development.md](docs/development.md#use-from-sour
 
 ## Exporting
 
-Export as a **Console application**. On macOS and Linux, copy the folder over, run `chmod +x AppName`, then start
-it. On Linux the app uses Wayland when it can, otherwise X11. In WSL2, set `GALLIUM_DRIVER=d3d12` to use the GPU.
+Pick the target system in the export dialog: `win-x64`, `osx-arm64`, `linux-x64` or `linux-arm64`. For macOS and
+Linux export a **Console application** (on Windows a Window application works too).
+
+- **macOS:** copy the folder over and run `chmod +x AppName`. A copied or downloaded app is quarantined by
+  Gatekeeper: run `xattr -dr com.apple.quarantine AppName` in its folder once, then start it.
+- **Linux:** copy the folder over, run `chmod +x AppName`, then start it. The app uses Wayland when it can, otherwise
+  X11, and KMS/DRM without a desktop. In WSL2, set `GALLIUM_DRIVER=d3d12` to use the GPU.
 
 ## Platforms
 
@@ -75,8 +81,8 @@ it. On Linux the app uses Wayland when it can, otherwise X11. In WSL2, set `GALL
 |---|---|---|
 | Windows x64 | ✅ | Direct3D 11 |
 | macOS arm64 | ✅ | Metal, Apple Silicon |
-| Linux x64 | ✅ | OpenGL ES; X11 and Wayland; tested under WSL2 |
-| Linux arm64 | | Same as x64, also without a desktop (KMS/DRM); see TODO |
+| Linux x64 | ✅ | OpenGL ES (desktop OpenGL as fallback); X11, Wayland, KMS/DRM; tested under WSL2 |
+| Linux arm64 | untested | Same build as x64; see TODO |
 
 Linux needs glibc 2.28 or newer (Debian 10, Ubuntu 20.04, Raspberry Pi OS bullseye and later).
 
@@ -109,7 +115,8 @@ Workarounds the package relies on:
 - **WinForms stand-in.** VL.Skia's experimental RenderWindow node uses WinForms' FormClosingEventArgs, and because
   of it many other VL.Skia nodes fail to load on macOS and Linux. The package adds a tiny stand-in
   System.Windows.Forms.dll with just that type to those exports; nothing in it runs. Turn it off with
-  `<VLSkiaRendererCrossPlatformWinFormsStandIn>false</VLSkiaRendererCrossPlatformWinFormsStandIn>`.
+  `<PropertyGroup><VLSkiaRendererCrossPlatformWinFormsStandIn>false</VLSkiaRendererCrossPlatformWinFormsStandIn></PropertyGroup>`
+  in a `<PatchName>.props` next to the patch.
 - **ImGui scale.** VL fixes its DIP factor at 1 outside Windows; the package sets it by reflection so ImGui fits the
   screen.
 - **Cmd+Q.** To quit a Mac export that something else keeps alive, the package resets VL's keep-alive count by
@@ -117,7 +124,8 @@ Workarounds the package relies on:
 - **ImGui fonts.** vvvv's ImGui looks fonts up the Windows way, so on macOS and Linux it finds none and falls back to
   a tiny pixel font that doesn't scale with the display. If you also add VL.ImGui.CrossPlatform, our renderers ask it
   to swap in a sharp system font at the display's scale. Without it, nothing changes. Neither package needs the other.
-- **Windows typing.** vvvv's message loop swallows typed characters, so the window hooks them back in.
+- **Windows typing in the editor.** WinForms' dialog handling in the vvvv editor swallows typed characters, so the
+  window hooks them back in.
 
 ## TODO
 
@@ -128,7 +136,7 @@ Workarounds the package relies on:
 - Linux: tune frame timing to the display, as on Windows and macOS.
 - macOS text input: dead keys and input methods.
 - Fix the occasional late frame on macOS (about one every 7 s at 60 Hz) and test 120 Hz.
-- Measure Windows frame timing on a local display (so far only measured over Remote Desktop).
+- Remeasure Windows frame timings.
 - Test moving windows between screens with different DPI.
 - Test on real touch screens.
 - Off-screen: map mouse positions onto a scaled or moved Result.
@@ -136,12 +144,16 @@ Workarounds the package relies on:
 - Extend Into Title Bar, as in vvvv's Skia Renderer.
 - Bounds-changed notifications, as vvvv's Skia Renderer has them.
 - macOS: raw trackpad touches and touchscreen Macs as touch input.
-- Per-window ImGui scale, in VL.ImGui itself.
-- Drop the WinForms stand-in once VL.Skia's document no longer references WinForms (its RenderWindow (Upcoming
-  Experimental) node uses FormClosingEventArgs).
 - Package icon.
 - macOS: ship exports as a proper app (.app in a .dmg or .pkg), code-signed and notarized, instead of a zip that
   Gatekeeper quarantines.
+
+Depends on the vvvv team:
+
+- Per-window ImGui scale in VL.ImGui (it uses one scale for all windows); we'll propose it.
+- Drop the WinForms stand-in once VL.Skia no longer references WinForms (its RenderWindow (Upcoming Experimental)
+  node uses FormClosingEventArgs). vvvv is working on exporting VL.Skia for macOS and Linux
+  ([forum thread](https://forum.vvvv.org/t/25316)).
 
 The detailed checklist against vvvv's Skia Renderer: [docs/TODO.md](docs/TODO.md).
 

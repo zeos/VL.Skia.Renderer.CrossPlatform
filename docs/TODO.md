@@ -37,14 +37,17 @@ The short list for users is the TODO in the [README](../README.md); this is the 
 - [x] Mouse and keyboard as VL notifications (macOS: Command counts as Control)
 - [x] Text input (Windows incl. IME results, Linux)
 - [ ] macOS text input: dead keys and input methods
-- [x] Touch on Windows (WM_POINTER) and Linux (SDL); every contact gets its TouchUp
+- [x] Touch on Windows (WM_POINTER) and Linux (SDL); every contact gets its TouchUp (tested with synthetic touches;
+      real touch screens see Testing)
 - [x] macOS trackpad: precise scrolling, pinch and rotate gestures
 - [ ] macOS raw trackpad touches and touchscreen Macs as touch notifications
 
 ## Display and timing
 
-- [x] VSync, high-DPI (Retina, Wayland scaling), moves between screens picked up
-- [x] Frame timing tuned to the display (phase lock) on Windows and macOS; Background FPS
+- [x] VSync, high-DPI (Retina, Wayland scaling), moves between screens picked up (screens of different DPI not
+      tested yet, see Testing)
+- [x] Frame timing tuned to the display (phase lock) on Windows and macOS; Background FPS (Windows timings to
+      remeasure, see Testing)
 - [ ] Frame timing tuned to the display on Linux (VSync works; no phase lock yet)
 - [ ] Fix the occasional late frame on macOS; test 120 Hz
 - [x] Frames keep running while a window is moved or resized (Windows, macOS)
@@ -54,13 +57,26 @@ The short list for users is the TODO in the [README](../README.md); this is the 
 
 ## GPU context and VL.Skia nodes
 
-- [x] Own GPU context per app: Metal (macOS), EGL + GL ES 3 (Linux), VL.Skia's ANGLE context (Windows)
+- [x] Own GPU context per app: Metal (macOS), EGL + GL ES 3 or desktop GL 3.3 (Linux), VL.Skia's ANGLE context (Windows)
 - [x] VL.Skia's drawing, layer, image and camera nodes, VL.Skia3d and VL.ImGui.Skia draw in both renderers
 - [x] ImGui at the display's scale on macOS and Linux (DIP factor set at start)
-- [ ] Per-window ImGui scale (upstream, in VL.ImGui)
 - [x] Images reach VL.Skia nodes as raster images where they need one (Readback), so VL.Skia's ANGLE-only read-back
       helper is not needed
-- [ ] Drop the WinForms stand-in once VL.Skia's RenderWindow (Upcoming Experimental) no longer uses FormClosingEventArgs
+
+## Testing
+
+- [ ] Test on a real Linux desktop (so far tested only under WSL2)
+- [ ] Test Linux arm64 on a Raspberry Pi 5, and KMS/DRM without a desktop
+- [ ] Remeasure Windows frame timings
+- [ ] Test moving windows between screens with different DPI
+- [ ] Test on real touch screens
+- [ ] Add a HowTo_OffScreen help patch
+
+## Depends on the vvvv team
+
+- [ ] Per-window ImGui scale in VL.ImGui (it uses one scale for all windows); we'll propose it
+- [ ] Drop the WinForms stand-in once VL.Skia no longer references WinForms (its RenderWindow (Upcoming Experimental)
+      node uses FormClosingEventArgs)
 
 ## Shipping
 
