@@ -47,6 +47,13 @@ internal sealed class FrameCapture
         if (_requestedAt == 0)
             return;
         _requestedAt = 0;
+        Save(surface, title, logger);
+    }
+
+    // Apart from AfterRender: the save's lambda captures the parameters, and C# allocates that closure when the method
+    // starts, so a frame without a request allocated 48 bytes
+    void Save(SKSurface surface, string title, ILogger logger)
+    {
         SKImage? raster;
         try
         {

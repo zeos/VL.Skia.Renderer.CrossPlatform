@@ -62,7 +62,8 @@ SkiaSharp.NativeAssets.macOS and .Linux are real dependencies, so macOS and Linu
   are to be remeasured; on Linux catch-up only. With Max FPS 0 the display paces the mainloop.
 - Frames keep running while a window is moved or resized (Windows, macOS).
 - A frame that cannot start (device removed, no window surface) is skipped, logged once and tried again next frame.
-- No managed allocations per frame.
+- No managed allocations per frame (TestHost `--empty`: 0 bytes per frame on macOS, 2026-11-29; before, the Ctrl+2
+  screenshot's closure cost 48 bytes per frame on every system).
 - Render Time: drawing the layer, sending it to the GPU and presenting, in µs.
 
 ## Build and test

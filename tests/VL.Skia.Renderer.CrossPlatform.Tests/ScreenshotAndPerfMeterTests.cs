@@ -227,4 +227,20 @@ public class ScreenshotAndPerfMeterTests
             meter.Draw(surface.Canvas, 2);
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
+
+    [Fact]
+    public void AFrameWithoutAScreenshotRequestAllocatesNothing()
+    {
+        using var surface = SKSurface.Create(new SKImageInfo(320, 200));
+        var capture = new FrameCapture();
+        var logger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+        capture.AfterRender(surface, "t", logger); // JIT
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 200; i++)
+        {
+            capture.Tick(logger);
+            capture.AfterRender(surface, "t", logger);
+        }
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
 }
