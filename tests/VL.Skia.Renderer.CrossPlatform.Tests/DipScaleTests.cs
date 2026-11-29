@@ -37,6 +37,17 @@ public class DipScaleTests
         Assert.Equal(-1f, Renamed.Value);
     }
 
+    [Theory]
+    [InlineData(1f, 2f, 2f)]          // WSLg: content scale 1, pixel density 2 (the windows' Scaling)
+    [InlineData(2f, 2f, 2f)]          // GNOME at 200%
+    [InlineData(1.5f, 2f, 2f)]        // fractional 150%: buffers at 2
+    [InlineData(2f, 1f, 2f)]          // content scale larger: kept
+    [InlineData(1f, 1f, 1f)]
+    [InlineData(0f, 0f, 1f)]          // SDL knows neither
+    [InlineData(float.NaN, 2f, 2f)]
+    public void WaylandScaleIsThePixelDensityOrTheContentScale(float content, float density, float expected) =>
+        Assert.Equal(expected, DipScale.WaylandScale(content, density));
+
     [Fact]
     public void VLsDIPHelpersHasTheField()
     {

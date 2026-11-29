@@ -56,7 +56,7 @@ internal static unsafe class Sdl
     public const int ButtonButton = 24, ButtonX = 28, ButtonY = 32;
     public const int WheelX = 24, WheelY = 28, WheelDirection = 32, WheelMouseX = 36, WheelMouseY = 40;
     public const int FingerId = 24, FingerX = 32, FingerY = 36, FingerWindowId = 52;
-    public const int DisplayModeRefreshRate = 20;
+    public const int DisplayModePixelDensity = 16, DisplayModeRefreshRate = 20;
 
     public static T Read<T>(in Event e, int offset) where T : unmanaged
     {

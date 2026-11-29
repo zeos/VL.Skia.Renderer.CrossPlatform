@@ -54,9 +54,10 @@ internal static class DipScale
         {
         }
         float scale;
+        string source;
         try
         {
-            scale = PrimaryDisplayScale();
+            (scale, source) = PrimaryDisplayScale();
         }
         catch (Exception e)
         {
@@ -64,7 +65,10 @@ internal static class DipScale
             return;
         }
         if (!(scale > 1f) || scale > 8f)
+        {
+            logger?.LogInformation("DIP factor stays 1 for VL.ImGui ({Source})", source);
             return; // 1 is VL's own value here
+        }
         if (!TrySet(typeof(VL.UI.Core.DIPHelpers), scale, out var reason))
         {
             logger?.LogWarning("DIP factor not set to {Scale} ({Reason}); ImGui draws at scale 1 on this display", scale, reason);
@@ -72,7 +76,7 @@ internal static class DipScale
         }
         Applied = scale;
         UpdateImGuiConversion(scale, logger);
-        logger?.LogInformation("DIP factor {Scale} (the primary display's scale) for VL.ImGui", scale);
+        logger?.LogInformation("DIP factor {Scale} for VL.ImGui ({Source})", scale, source);
     }
 
     /// <summary>
@@ -119,7 +123,7 @@ internal static class DipScale
         }
     }
 
-    static float PrimaryDisplayScale()
+    static unsafe (float Scale, string Source) PrimaryDisplayScale()
     {
         if (OperatingSystem.IsMacOS())
         {
@@ -129,8 +133,9 @@ internal static class DipScale
             {
                 var screens = P(Class("NSScreen"), Sel.Screens);
                 if (screens == IntPtr.Zero || U(screens, Sel.Count) == 0)
-                    return 1f;
-                return (float)D(P(screens, Sel.ObjectAtIndex, 0L), Sel.BackingScaleFactor);
+                    return (1f, "no screen");
+                var backing = (float)D(P(screens, Sel.ObjectAtIndex, 0L), Sel.BackingScaleFactor);
+                return (backing, $"the primary screen's backing scale factor {backing}");
             }
             finally
             {
@@ -139,13 +144,36 @@ internal static class DipScale
         }
         if (OperatingSystem.IsLinux())
         {
-            Linux.LinuxApplication.EnsureStarted(); // SDL with the renderers' own settings; throws without a display
+            // The same SDL as the windows: same driver decision (LinuxApplication), started once; throws without a display
+            Linux.LinuxApplication.EnsureStarted();
+            var driver = Linux.LinuxApplication.VideoDriver;
             if (!Linux.LinuxApplication.IsWayland)
-                return 1f; // X11 and KMS/DRM windows report a pixel density of 1
+                return (1f, $"SDL {driver}: windows have a pixel density of 1");
             var display = Linux.Sdl.SDL_GetPrimaryDisplay();
-            var scale = display != 0 ? Linux.Sdl.SDL_GetDisplayContentScale(display) : 0f;
-            return scale > 0 ? scale : 1f;
+            float content = 0, density = 0;
+            if (display != 0)
+            {
+                content = Linux.Sdl.SDL_GetDisplayContentScale(display);
+                var mode = Linux.Sdl.SDL_GetCurrentDisplayMode(display);
+                if (mode != null)
+                    density = *(float*)(mode + Linux.Sdl.DisplayModePixelDensity);
+            }
+            return (WaylandScale(content, density),
+                $"SDL wayland, primary display: pixel density {Format(density)}, content scale {Format(content)}");
         }
-        return 1f;
+        return (1f, "");
     }
+
+    /// <summary>
+    /// The DIP factor on Wayland: the primary display's pixel density, which is what the windows get as their Scaling
+    /// (SDL_WINDOW_HIGH_PIXEL_DENSITY), or its content scale when that is larger; 1 when SDL knows neither. WSLg reports
+    /// a pixel density of 2 and a content scale of 1, so the content scale alone left ImGui at 1 in windows of scale 2.
+    /// </summary>
+    internal static float WaylandScale(float contentScale, float pixelDensity)
+    {
+        var scale = MathF.Max(float.IsFinite(contentScale) ? contentScale : 0, float.IsFinite(pixelDensity) ? pixelDensity : 0);
+        return scale > 0 ? scale : 1f;
+    }
+
+    static string Format(float v) => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }

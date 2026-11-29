@@ -164,7 +164,11 @@ VL.ImGui's Skia layer takes its font and UI scale and the size of its units from
 Windows from the primary display's DPI, elsewhere 1. With Scaling 2 (Retina, Wayland at 200%) ImGui then lays out on
 twice the window and draws twice as large. The package's `Initialization` (an AssemblyInitializer, before any node
 exists) sets the factor on macOS and Linux to the scale the windows report: macOS the primary screen's backing scale
-factor, Linux on Wayland the primary display's content scale, X11 and KMS/DRM 1 (no change). It writes VL's private
+factor, Linux on Wayland the primary display's pixel density (what the windows get as Scaling) or its content
+scale if larger, X11 and KMS/DRM 1 (no change). SDL starts there with the windows' own driver decision. WSLg reports
+pixel density 2 and content scale 1 (2026-11-29): the content scale alone had left ImGui at 1 in windows of scale 2.
+The log names the value and where it came from, e.g. "DIP factor 2 for VL.ImGui (SDL wayland, primary display:
+pixel density 2, content scale 1)" or "DIP factor stays 1 for VL.ImGui (SDL x11: windows have a pixel density of 1)". It writes VL's private
 static field `FDIPFactor` by reflection, only while VL has not computed it, and VL.ImGui's `ImGuiConversion` when that
 is loaded already. A missing field (another vvvv version) is logged and ignored. Windows is never touched. A window on
 a display whose scale differs from the primary's gets ImGui at the primary's scale, as with VL.Skia on Windows. The
