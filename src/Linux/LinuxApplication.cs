@@ -43,7 +43,7 @@ internal static unsafe class LinuxApplication
         VideoDriver = Marshal.PtrToStringUTF8((IntPtr)Sdl.SDL_GetCurrentVideoDriver()) ?? "";
         IsWayland = VideoDriver == "wayland";
         var cursorSize = WslCursorSize(IsWayland, Directory.Exists("/mnt/wslg") || Environment.GetEnvironmentVariable("WSL_DISTRO_NAME") != null,
-            Environment.GetEnvironmentVariable("XCURSOR_SIZE"));
+            Environment.GetEnvironmentVariable("XCURSOR_SIZE"), IsWayland ? PrimaryPixelDensity() : 1);
         if (cursorSize != null)
         {
             // SDL reads XCURSOR_SIZE from its own copy of the environment when it loads the first cursor
@@ -72,10 +72,24 @@ internal static unsafe class LinuxApplication
     /// The cursor size to ask SDL for under WSLg on Wayland, null to leave it. SDL loads the Xcursor theme at size x
     /// window scale (48 px at 24 and scale 2) and asks the compositor through a viewport to show it at 24; WSLg sends
     /// the cursor buffer to Windows as it is, so the cursor came out twice as large (and Windows scales it again).
-    /// Half of the default 24 gives a 24 px buffer: the size the cursor has on X11. A size set by the user wins.
+    /// The default 24 divided by the pixel density gives a 24 px buffer: the size the cursor has on X11 (12 at scale
+    /// 2, 16 at 1.5). At density 1 nothing changes. A size set by the user wins.
     /// </summary>
-    internal static string? WslCursorSize(bool wayland, bool wsl, string? userCursorSize) =>
-        wayland && wsl && string.IsNullOrEmpty(userCursorSize) ? "12" : null;
+    internal static string? WslCursorSize(bool wayland, bool wsl, string? userCursorSize, float pixelDensity)
+    {
+        if (!wayland || !wsl || !string.IsNullOrEmpty(userCursorSize) || !(pixelDensity > 1.01f) || !float.IsFinite(pixelDensity))
+            return null;
+        return Math.Max(8, (int)MathF.Round(24 / pixelDensity)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>The primary display's pixel density (SDL started), 1 when unknown.</summary>
+    static float PrimaryPixelDensity()
+    {
+        var display = Sdl.SDL_GetPrimaryDisplay();
+        var mode = display != 0 ? Sdl.SDL_GetCurrentDisplayMode(display) : null;
+        var density = mode != null ? *(float*)(mode + Sdl.DisplayModePixelDensity) : 0;
+        return density > 0 ? density : 1;
+    }
 
     public static void Register(LinuxWindow window)
     {

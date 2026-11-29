@@ -36,13 +36,16 @@ public class LinuxKeysTests
     public void MapsKeys(uint keycode, uint scancode, Keys expected) => Assert.Equal(expected, LinuxKeys.FromSdl(keycode, scancode));
 
     [Theory]
-    [InlineData(true, true, null, "12")]    // WSLg on Wayland: half size, WSLg shows the scaled buffer as it is
-    [InlineData(true, true, "", "12")]
-    [InlineData(true, true, "32", null)]    // the user's size wins
-    [InlineData(false, true, null, null)]   // WSLg on X11: unchanged
-    [InlineData(true, false, null, null)]   // a real Wayland desktop: unchanged
-    public void HalvesTheCursorOnlyUnderWslgOnWayland(bool wayland, bool wsl, string? user, string? expected) =>
-        Assert.Equal(expected, LinuxApplication.WslCursorSize(wayland, wsl, user));
+    [InlineData(true, true, null, 2f, "12")]   // WSLg on Wayland at 200 %: a 24 px buffer, shown as it is
+    [InlineData(true, true, "", 2f, "12")]
+    [InlineData(true, true, null, 1.5f, "16")] // 150 %
+    [InlineData(true, true, null, 3f, "8")]    // 300 %
+    [InlineData(true, true, null, 1f, null)]   // 100 %: nothing to correct
+    [InlineData(true, true, "32", 2f, null)]   // the user's size wins
+    [InlineData(false, true, null, 2f, null)]  // WSLg on X11: unchanged
+    [InlineData(true, false, null, 2f, null)]  // a real Wayland desktop: unchanged
+    public void ScalesTheCursorDownOnlyUnderWslgOnWayland(bool wayland, bool wsl, string? user, float density, string? expected) =>
+        Assert.Equal(expected, LinuxApplication.WslCursorSize(wayland, wsl, user, density));
 
     [Theory]
     [InlineData(null, null, "wayland-0", "wayland,x11")] // a Wayland session (also WSLg): Wayland first, X11 if it fails
