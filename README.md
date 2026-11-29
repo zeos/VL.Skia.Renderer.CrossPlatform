@@ -5,8 +5,9 @@
 ![macOS arm64](https://img.shields.io/badge/macOS-arm64-000000)
 ![Linux x64 | arm64](https://img.shields.io/badge/Linux-x64%20%7C%20arm64-FCC624)
 
-The Skia renderer you know from VL.Skia, in a native window on Windows, macOS and Linux. Patch once, and your
-exported app runs on a Mac or a Linux box just as it runs on Windows.
+vvvv's built-in Skia Renderer (VL.Skia) only runs on Windows. This package brings the same kind of renderer, in a
+native window, to Windows, macOS and Linux. Patch once, and your exported app runs on a Mac or a Linux box just as
+it runs on Windows.
 
 <!-- Hero: the demo patch, then its output on three systems. Save the screenshots as docs/images/hero-patch.png,
      hero-windows.png, hero-macos.png and hero-linux.png, then remove this comment's first and last line.
@@ -21,7 +22,7 @@ exported app runs on a Mac or a Linux box just as it runs on Windows.
 ## Features
 
 - A fast, GPU-accelerated Skia window on Windows, macOS and Linux, in the editor and in exports.
-- Your layers, mouse, keyboard and touch work as with VL.Skia's Renderer.
+- Your layers, mouse, keyboard and touch work as with vvvv's Skia Renderer.
 - Sharp on high-DPI screens (Retina, Wayland scaling).
 - Full screen, always on top and the usual keyboard shortcuts (Cmd instead of Ctrl on a Mac).
 - Smooth, display-locked frames on Windows and macOS.
@@ -30,7 +31,7 @@ exported app runs on a Mac or a Linux box just as it runs on Windows.
 
 ## Nodes
 
-Both are in **Graphics.Skia** and replace their VL.Skia counterparts one to one.
+Both are in **Graphics.Skia** and replace vvvv's Skia Renderer and Renderer (OffScreen) one to one.
 
 **Renderer (Cross-Platform)** draws your layer in a window.
 Main pins: Input, Bounds, Title, Color, Space; outputs Mouse, Keyboard, Window, Info.
@@ -93,7 +94,7 @@ flowchart LR
 - ImGui uses the main screen's scale on macOS and Linux.
 - Off-screen: mouse positions don't follow a scaled or moved Result.
 - Wayland: no always on top, and the system places the window.
-- No Extend Into Title Bar, no Ctrl+2 screenshot, no F2 performance meter (VL.Skia's Renderer has them).
+- No Extend Into Title Bar, no Ctrl+2 screenshot, no F2 performance meter (vvvv's Skia Renderer has them).
 
 Workarounds the package relies on:
 
@@ -121,7 +122,7 @@ Workarounds the package relies on:
 - Test mixed-DPI screens and touch screens.
 - Map the mouse onto a scaled or moved off-screen Result.
 - Add a HowTo_OffScreen help patch.
-- Extend Into Title Bar, as in VL.Skia's Renderer.
+- Extend Into Title Bar, as in vvvv's Skia Renderer.
 - Per-window ImGui scale, in VL.ImGui itself.
 - Drop the WinForms stand-in once VL.Skia's document no longer references WinForms (its RenderWindow (Upcoming
   Experimental) node uses FormClosingEventArgs).
