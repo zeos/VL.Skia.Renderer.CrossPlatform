@@ -40,7 +40,7 @@ build/find-vvvv.ps1        the newest installed vvvv gamma, for start.bat
 tests/MainThreadProbe/     VL's console host with a probe: which thread the mainloop runs on
 tests/frames.py            summary of a VL_SKIA_FRAME_LOG csv
 tests/zip-mac.py           zips an export for the Mac with the executable bits kept
-docs/                      development.md (this file), TODO.md (the VL.Skia parity checklist), images/ (README pictures, icon.png: the package icon)
+docs/                      development.md (this file), TODO.md (the VL.Skia parity checklist), images/ (README pictures, icon.svg and icon.png (512 px): the package icon)
 ```
 
 VL.Core, VL.Core.Skia, SkiaSharp 2.88.8 and Microsoft.VisualStudio.Threading.Only are compile-only references (vvvv
