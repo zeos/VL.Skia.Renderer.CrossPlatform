@@ -35,6 +35,16 @@ public class LinuxKeysTests
     [InlineData('-', 45u, Keys.OemMinus)]
     public void MapsKeys(uint keycode, uint scancode, Keys expected) => Assert.Equal(expected, LinuxKeys.FromSdl(keycode, scancode));
 
+    [Theory]
+    [InlineData(null, null, "wayland-0", "wayland,x11")] // a Wayland session (also WSLg): Wayland first, X11 if it fails
+    [InlineData(null, null, null, null)]                 // X11 only or no display server: SDL's order (ends at KMS/DRM)
+    [InlineData(null, null, "", null)]
+    [InlineData("x11", null, "wayland-0", null)]         // the user's choice wins
+    [InlineData("wayland", null, "wayland-0", null)]
+    [InlineData(null, "x11", "wayland-0", null)]         // also the older variable
+    public void PrefersWaylandUnlessADriverIsSet(string? hint, string? legacy, string? waylandDisplay, string? expected) =>
+        Assert.Equal(expected, LinuxApplication.PreferredVideoDrivers(hint, legacy, waylandDisplay));
+
     [Fact]
     public void MapsModifiersAndButtons()
     {
@@ -298,6 +308,39 @@ public class LinuxWindowTests
         Assert.True(new KeyboardShortcuts().Handle(window, new KeyDownNotification(Keys.F11, Keys.None, window), true));
         Assert.True(window.FullScreen);
         window.FullScreen = false;
+    }
+
+    [Fact]
+    public void FullScreenIsBorderlessAndWindowedGetsItsDecorationBack()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        using var window = new LinuxWindow(s_app, new RectangleF(0, 0, 100, 100), "test");
+        Assert.False(window.DecorationSwitch); // the offscreen driver: as on X11, nothing changes
+        window.FullScreen = true;
+        Assert.False(window.IsBorderless);
+        window.FullScreen = false;
+        window.DecorationSwitch = true;        // as on Wayland
+        Assert.False(window.IsBorderless);
+        for (int i = 0; i < 3; i++)
+        {
+            window.FullScreen = true;
+            Assert.True(window.FullScreen);
+            Assert.True(window.IsBorderless);
+            window.FullScreen = false;
+            Assert.False(window.FullScreen);
+            Assert.False(window.IsBorderless);
+        }
+        // the window manager makes it full screen and back (SDL's events)
+        var id = window.Id;
+        Push(Sdl.EVENT_WINDOW_ENTER_FULLSCREEN, e => Set(e, Sdl.WindowId, id));
+        LinuxApplication.Pump();
+        Assert.True(window.FullScreen);
+        Assert.True(window.IsBorderless);
+        Push(Sdl.EVENT_WINDOW_LEAVE_FULLSCREEN, e => Set(e, Sdl.WindowId, id));
+        LinuxApplication.Pump();
+        Assert.False(window.FullScreen);
+        Assert.False(window.IsBorderless);
     }
 
     [Fact]

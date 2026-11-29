@@ -44,6 +44,7 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
             throw new InvalidOperationException($"SDL_CreateWindow failed: {reason}");
         }
         _title = title;
+        DecorationSwitch = LinuxApplication.IsWayland; // SDL runs (LinuxGpu.Acquire started it)
         if (bounds.Width > 0 && bounds.Height > 0)
             Sdl.SDL_SetWindowPosition(_window, (int)bounds.X, (int)bounds.Y);
         Id = Sdl.SDL_GetWindowID(_window);
@@ -127,10 +128,41 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
         {
             if (value == _fullScreen || _disposed)
                 return;
+            if (value)
+                HideDecoration();
             if (Sdl.SDL_SetWindowFullscreen(_window, value))
                 _fullScreen = value;
+            if (!_fullScreen)
+                RestoreDecoration(); // left full screen, or entering it failed
         }
     }
+
+    // Under WSLg's Wayland, libdecor's title bar and shadow stay over a full-screen window: the window is borderless
+    // while full screen, and gets its decoration back afterwards only if it had one before. Wayland only: on X11
+    // (WSLg) a window made borderless before full screen stays without its title bar after it.
+    bool _restoreDecoration;
+
+    void HideDecoration()
+    {
+        if (!DecorationSwitch || _restoreDecoration || (Sdl.SDL_GetWindowFlags(_window) & Sdl.WINDOW_BORDERLESS) != 0)
+            return;
+        if (Sdl.SDL_SetWindowBordered(_window, false))
+            _restoreDecoration = true;
+    }
+
+    void RestoreDecoration()
+    {
+        if (!_restoreDecoration)
+            return;
+        _restoreDecoration = false;
+        Sdl.SDL_SetWindowBordered(_window, true);
+    }
+
+    /// <summary>Whether full screen switches the decoration off and on (Wayland; tests turn it on elsewhere).</summary>
+    internal bool DecorationSwitch { get; set; }
+
+    /// <summary>Whether the window is borderless now (for tests).</summary>
+    internal bool IsBorderless => (Sdl.SDL_GetWindowFlags(_window) & Sdl.WINDOW_BORDERLESS) != 0;
 
     public bool ShowCursor
     {
@@ -226,9 +258,11 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
                 break;
             case Sdl.EVENT_WINDOW_ENTER_FULLSCREEN:
                 _fullScreen = true;
+                HideDecoration(); // also when the window manager made it full screen
                 break;
             case Sdl.EVENT_WINDOW_LEAVE_FULLSCREEN:
                 _fullScreen = false;
+                RestoreDecoration();
                 break;
             case Sdl.EVENT_WINDOW_FOCUS_GAINED:
                 Focus(true);

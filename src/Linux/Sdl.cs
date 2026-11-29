@@ -16,7 +16,7 @@ internal static unsafe class Sdl
     public const uint INIT_VIDEO = 0x20;
 
     public const ulong WINDOW_ALWAYS_ON_TOP = 0x10000, WINDOW_OPENGL = 0x2, WINDOW_HIDDEN = 0x8, WINDOW_RESIZABLE = 0x20,
-        WINDOW_HIGH_PIXEL_DENSITY = 0x2000;
+        WINDOW_HIGH_PIXEL_DENSITY = 0x2000, WINDOW_BORDERLESS = 0x10;
 
     // SDL_GLAttr
     public const int GL_RED_SIZE = 0, GL_GREEN_SIZE = 1, GL_BLUE_SIZE = 2, GL_ALPHA_SIZE = 3, GL_DOUBLEBUFFER = 5,
@@ -80,6 +80,7 @@ internal static unsafe class Sdl
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool SDL_RaiseWindow(IntPtr window);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool SDL_SetWindowFullscreen(IntPtr window, [MarshalAs(UnmanagedType.U1)] bool fullscreen);
     [DllImport(Lib)] public static extern ulong SDL_GetWindowFlags(IntPtr window);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool SDL_SetWindowBordered(IntPtr window, [MarshalAs(UnmanagedType.U1)] bool bordered);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool SDL_SetWindowAlwaysOnTop(IntPtr window, [MarshalAs(UnmanagedType.U1)] bool onTop);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool SDL_GetWindowSize(IntPtr window, int* w, int* h);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool SDL_GetWindowSizeInPixels(IntPtr window, int* w, int* h);
@@ -109,6 +110,15 @@ internal static unsafe class Sdl
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool SDL_GL_SwapWindow(IntPtr window);
 
     public static string Error() => Marshal.PtrToStringUTF8((IntPtr)SDL_GetError()) ?? "";
+
+    [DllImport(Lib)] public static extern byte* SDL_GetHint(byte* name);
+
+    /// <summary>A hint's value (set in the process or from the environment variable of the same name), null when unset.</summary>
+    public static string? GetHint(string name)
+    {
+        fixed (byte* pn = Utf8(name))
+            return Marshal.PtrToStringUTF8((IntPtr)SDL_GetHint(pn));
+    }
 
     public static bool SetHint(string name, string value)
     {

@@ -24,6 +24,7 @@ using VL.Skia.Renderer.CrossPlatform.Mac;
 //   --empty             draw nothing and log the managed allocations per frame of the renderer itself
 //   --space NAME        Normalized (default), DIP, DIPTopLeft, PixelTopLeft
 //   --bounds X,Y,W,H    initial client bounds in DIP
+//   --togglefullscreen N (Windows, Linux) full screen on and off every N seconds
 var options = Options.Parse(args);
 Out.Log($"start: pid {Environment.ProcessId}, args [{string.Join(' ', args)}]");
 if (options.NotOnThisSystem() is { } unsupported)
@@ -46,11 +47,11 @@ using (var host = new ConsoleAppHost(c => new Patch(c, options), s => { ((Patch)
 Out.Log($"host ended: exit code {Patch.ExitCode}");
 return Patch.ExitCode;
 
-sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool SelfTest, bool Lifecycle, bool Empty, CommonSpace Space, RectangleF Bounds, string? Modal, string? Offscreen, double Deactivate, bool TwoWindows = false, string Title = "Renderer (Cross-Platform) test", bool Quit = false)
+sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool SelfTest, bool Lifecycle, bool Empty, CommonSpace Space, RectangleF Bounds, string? Modal, string? Offscreen, double Deactivate, bool TwoWindows = false, string Title = "Renderer (Cross-Platform) test", bool Quit = false, double ToggleFullScreen = 0)
 {
     public static Options Parse(string[] args)
     {
-        double maxFps = 60, seconds = 0, deactivate = 0; string? shot = null; bool self = false, life = false, empty = false, two = false; string? modal = null, offscreen = null; var title = "Renderer (Cross-Platform) test"; var quit = false;
+        double maxFps = 60, seconds = 0, deactivate = 0; string? shot = null; bool self = false, life = false, empty = false, two = false; string? modal = null, offscreen = null; var title = "Renderer (Cross-Platform) test"; var quit = false; double toggle = 0;
         var space = CommonSpace.Normalized; var bounds = default(RectangleF);
         for (int i = 0; i < args.Length; i++)
         {
@@ -67,6 +68,7 @@ sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool Se
                 case "--offscreen": offscreen = i + 1 < args.Length && !args[i + 1].StartsWith("--") ? args[++i] : ""; break;
                 case "--lifecycle": life = true; break;
                 case "--quit": quit = true; break;
+                case "--togglefullscreen": toggle = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--title": title = args[++i]; break; // "Skia" or "": the descriptive default title
                 case "--space": space = Enum.Parse<CommonSpace>(args[++i]); break;
                 case "--bounds":
@@ -75,7 +77,7 @@ sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool Se
                     break;
             }
         }
-        return new(maxFps, seconds, shot, self, life, empty, space, bounds, modal, offscreen, deactivate, two, title, quit);
+        return new(maxFps, seconds, shot, self, life, empty, space, bounds, modal, offscreen, deactivate, two, title, quit, toggle);
     }
 
     /// <summary>The options given that this system's test patch does not have (null: none), instead of ignoring them.</summary>
@@ -336,6 +338,11 @@ sealed class WindowPatch : IDisposable
         }
         if (_options.Modal == "menu" && OperatingSystem.IsWindows())
             WindowsMenuTest();
+        if (_options.ToggleFullScreen > 0 && _renderer.Window is { } w && ((int)(t / _options.ToggleFullScreen) % 2 == 1) != w.FullScreen)
+        {
+            w.FullScreen = !w.FullScreen;
+            Out.Log($"full screen {(w.FullScreen ? "on" : "off")} at {t:F1} s");
+        }
         if (_options.Seconds > 0 && t > _options.Seconds && !_closed)
         {
             _closed = true;

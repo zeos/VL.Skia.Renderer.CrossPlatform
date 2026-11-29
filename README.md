@@ -61,8 +61,9 @@ Export as a **Console application** (vvvv's Window application is WinForms, Wind
   1. Export. The export brings libSkiaSharp.so and the package's libSDL3.so (glibc 2.28 or newer: Debian 10,
      Ubuntu 20.04, Raspberry Pi OS bullseye and later).
   2. Copy the folder, `chmod +x AppName`, run `./AppName`. Works on X11, Wayland, or without a desktop (KMS/DRM).
-  3. In WSL2 (WSLg): set `GALLIUM_DRIVER=d3d12` for the GPU (Info shows "llvmpipe" without it) and
-     `SDL_VIDEO_DRIVER=wayland` for full HiDPI resolution.
+     With a Wayland display (`WAYLAND_DISPLAY` set) the window uses Wayland, and X11 if Wayland does not start;
+     `SDL_VIDEO_DRIVER=x11` (or any other SDL driver) picks one.
+  3. In WSL2 (WSLg): set `GALLIUM_DRIVER=d3d12` for the GPU (Info shows "llvmpipe" without it).
 - While the package is used from source, a patch's `<Patch>.targets` imports `tools/export/FromSource.targets` (see
   [docs/development.md](docs/development.md)).
 

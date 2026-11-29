@@ -34,12 +34,27 @@ internal static unsafe class LinuxApplication
         Sdl.SetHint("SDL_NO_SIGNAL_HANDLERS", "1");              // Ctrl+C stays the export host's
         Sdl.SetHint("SDL_MOUSE_FOCUS_CLICKTHROUGH", "1");        // the first click into an inactive window counts
         Sdl.SetHint("SDL_VIDEO_X11_NET_WM_BYPASS_COMPOSITOR", "0");
+        var drivers = PreferredVideoDrivers(Environment.GetEnvironmentVariable("SDL_VIDEO_DRIVER") ?? Sdl.GetHint("SDL_VIDEO_DRIVER"),Environment.GetEnvironmentVariable("SDL_VIDEODRIVER"),
+            Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"));
+        if (drivers != null)
+            Sdl.SetHint("SDL_VIDEO_DRIVER", drivers);
         if (!Sdl.SDL_Init(Sdl.INIT_VIDEO))
             throw new InvalidOperationException($"SDL_Init(VIDEO) failed: {Sdl.Error()}");
         VideoDriver = Marshal.PtrToStringUTF8((IntPtr)Sdl.SDL_GetCurrentVideoDriver()) ?? "";
         IsWayland = VideoDriver == "wayland";
         s_started = true;
     }
+
+    /// <summary>
+    /// The video drivers to ask SDL for, null to leave SDL's own order: Wayland first when a Wayland display is there
+    /// (SDL 3 picks X11 on compositors without fifo-v1, e.g. WSLg), X11 if Wayland fails to start. A driver set by the
+    /// user (SDL_VIDEO_DRIVER as variable or hint, or the older SDL_VIDEODRIVER) wins; without a display server
+    /// (no WAYLAND_DISPLAY) SDL's order stays, which ends at KMS/DRM.
+    /// </summary>
+    internal static string? PreferredVideoDrivers(string? driverHint, string? legacyDriverVariable, string? waylandDisplay) =>
+        !string.IsNullOrEmpty(driverHint) || !string.IsNullOrEmpty(legacyDriverVariable) || string.IsNullOrEmpty(waylandDisplay)
+            ? null
+            : "wayland,x11";
 
     public static void Register(LinuxWindow window)
     {

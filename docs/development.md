@@ -260,4 +260,16 @@ Keep a clone on the Linux file system, sync from Windows and run there (git and 
     export GALLIUM_DRIVER=d3d12
     cd ~/VL.Skia.Renderer.CrossPlatform && dotnet test tests/VL.Skia.Renderer.CrossPlatform.Tests
 
-From Git Bash, call `wsl` with `MSYS_NO_PATHCONV=1`. Rebuild SDL with `ZIG=<zig> bash native/sdl3/build.sh linux-x64`.
+From Git Bash, call `wsl` with `MSYS_NO_PATHCONV=1`.
+
+Video driver: with `WAYLAND_DISPLAY` set and no driver chosen (`SDL_VIDEO_DRIVER` as variable or hint, or the older
+`SDL_VIDEODRIVER`), LinuxApplication asks SDL for "wayland,x11": Wayland, X11 if Wayland does not start. SDL 3 on its
+own picks X11 on compositors without fifo-v1, WSLg among them, and X11 there runs at scale 1. Without a display
+server SDL's own order stays (KMS/DRM). Info and the default title name the driver in use.
+
+Full screen on Wayland: WSLg's libdecor leaves its title bar and shadow over a full-screen window, so LinuxWindow
+makes the window borderless while it is full screen (also when the window manager made it so) and gives the
+decoration back afterwards if it had one. Wayland only: on X11 (WSLg) a window made borderless before full screen
+stayed without its title bar after it. `SDL_VIDEO_WAYLAND_ALLOW_LIBDECOR=0` is no way out: the window then has no
+title bar and no close button at all. TestHost `--togglefullscreen 4 --seconds 20` checks it in WSLg (2026-11-29:
+Wayland at scale 2, full screen clean, the bar back after each toggle; X11 unchanged). Rebuild SDL with `ZIG=<zig> bash native/sdl3/build.sh linux-x64`.
