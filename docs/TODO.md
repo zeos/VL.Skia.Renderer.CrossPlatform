@@ -22,7 +22,8 @@ The short list for users is the TODO in the [README](../README.md); this is the 
       Pictures (or the home folder) everywhere, and in the editor on Windows also the clipboard (vvvv's service)
 - [x] F2 performance meter (fps, frame time, a frame-time graph), drawn by the renderer
 - [ ] Extend Into Title Bar and Title Bar Interaction Width
-- [ ] Form Bounds Notifications (a bounds-changed observable)
+- [x] Form Bounds Notifications (a bounds-changed observable): Bounds Notifications (optional pin), a
+      WindowBoundsNotification with client bounds in DIP, size in pixels, scale and Window (in place of the WinForms Form)
 - [x] Show the window again and bring it to the front (Window: Show)
 
 ## Renderer (OffScreen) → Renderer (OffScreen Cross-Platform)

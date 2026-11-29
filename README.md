@@ -41,7 +41,8 @@ Both are in **Graphics.Skia** and stand in for vvvv's Skia Renderer and Renderer
 pins (see Limitations for what is missing).
 
 **Renderer (Cross-Platform)** draws your layer in a window.
-Main pins: Input, Bounds, Title, Color, Space; outputs Mouse, Keyboard, Window, Info.
+Main pins: Input, Bounds, Title, Color, Space; outputs Mouse, Keyboard, Window, Info, and (optional) Bounds
+Notifications when the window moves, resizes or changes its scale.
 Leave Title at "Skia" and the window tells you what it runs on.
 
 Shortcuts in its window (with Enable Keyboard Shortcuts on; Cmd instead of Ctrl on macOS):
@@ -144,7 +145,6 @@ Workarounds the package relies on:
 - Test moving windows between screens with different DPI.
 - Test on real touch screens.
 - Extend Into Title Bar, as in vvvv's Skia Renderer.
-- Bounds-changed notifications, as vvvv's Skia Renderer has them.
 - macOS: raw trackpad touches and touchscreen Macs as touch input.
 - Package icon.
 - macOS: ship exports as a proper app (.app in a .dmg or .pkg), code-signed and notarized, instead of a zip that

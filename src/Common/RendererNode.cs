@@ -31,6 +31,7 @@ public sealed class RendererNode : IDisposable
     IDisposable? _keepAlive;
     readonly BoundsSaver? _boundsSaver;
     readonly IDisposable? _alwaysOnTopSubscription;
+    readonly BoundsNotifier _boundsNotifier = new();
 
     /// <param name="nodeContext"></param>
     /// <param name="bounds">Initial client bounds in DIP from the top left of the primary screen. Empty: 600x400, centered.</param>
@@ -167,6 +168,12 @@ public sealed class RendererNode : IDisposable
     /// <summary>The Ctrl+2 screenshot of the next frame (null without a window).</summary>
     internal FrameCapture? Capture => _mac?.Capture ?? _linux?.Capture ?? _windows?.Capture;
 
+    /// <summary>A notification each time the window moves, is resized or changes its scale, and the latest one at once
+    /// on subscribing (VL.Skia's Form Bounds Notifications, with our Window in place of the Form). Nothing is allocated in
+    /// frames without a change.</summary>
+    [Pin(Name = "Bounds Notifications", Visibility = PinVisibility.Optional)]
+    public IObservable<WindowBoundsNotification> BoundsNotifications => _boundsNotifier.Notifications;
+
     /// <summary>The client area in DIP, from the top left of the primary screen.</summary>
     public RectangleF ClientBounds => _mac?.ClientBounds ?? _windows?.ClientBounds ?? _linux?.ClientBounds ?? default;
 
@@ -216,8 +223,11 @@ public sealed class RendererNode : IDisposable
             _windows.Update(input, title, color, clear, space, showCursor, vSync, enableKeyboardShortcuts, enabled, backgroundFps, out isOpen, out renderTime);
         else
             return;
-        if (_boundsSaver != null && isOpen && Window is { } window)
-            _boundsSaver.Update(window.ClientBounds, window.FullScreen, FrameLog.Now());
+        if (isOpen && Window is { } window)
+        {
+            _boundsNotifier.Update(window);
+            _boundsSaver?.Update(window.ClientBounds, window.FullScreen, FrameLog.Now());
+        }
         UpdateKeepAlive(isOpen);
     }
 
@@ -237,6 +247,7 @@ public sealed class RendererNode : IDisposable
     public void Dispose()
     {
         _alwaysOnTopSubscription?.Dispose();
+        _boundsNotifier.Dispose();
         _mac?.Dispose();
         _linux?.Dispose();
         _windows?.Dispose();
