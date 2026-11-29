@@ -94,7 +94,8 @@ flowchart LR
 
 ## Limitations
 
-- Linux frames are not locked to the display yet.
+- Linux: VSync works, but frame timing is not yet tuned to the display as on Windows and macOS, so now and then a
+  frame can come a refresh late.
 - macOS: accents and input methods (dead keys, CJK) don't compose.
 - ImGui uses the main screen's scale on macOS and Linux.
 - Wayland: no always on top, and the system places the window.
@@ -121,7 +122,7 @@ Workarounds the package relies on:
 - Test on a real Linux desktop (so far tested only under WSL2).
 - Test Linux arm64 on a Raspberry Pi 5, and KMS/DRM without a desktop.
 - WSLg: the window-edge resize cursors are still double size.
-- Lock Linux frames to the display.
+- Linux: tune frame timing to the display, as on Windows and macOS.
 - macOS text input: dead keys and input methods.
 - Fix the occasional late frame on macOS (about one every 7 s at 60 Hz) and test 120 Hz.
 - Measure Windows frame timing on a local display (so far only measured over Remote Desktop).

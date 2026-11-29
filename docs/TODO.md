@@ -44,8 +44,8 @@ The short list for users is the TODO in the [README](../README.md); this is the 
 ## Display and timing
 
 - [x] VSync, high-DPI (Retina, Wayland scaling), moves between screens picked up
-- [x] Frames locked to the display on Windows and macOS; Background FPS
-- [ ] Frames locked to the display on Linux
+- [x] Frame timing tuned to the display (phase lock) on Windows and macOS; Background FPS
+- [ ] Frame timing tuned to the display on Linux (VSync works; no phase lock yet)
 - [ ] Fix the occasional late frame on macOS; test 120 Hz
 - [x] Frames keep running while a window is moved or resized (Windows, macOS)
 - [x] WSLg on Wayland: normal cursor size inside the window (XCURSOR_SIZE for SDL)
