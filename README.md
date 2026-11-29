@@ -93,7 +93,7 @@ flowchart LR
 - ImGui uses the main screen's scale on macOS and Linux.
 - Off-screen: mouse positions don't follow a scaled or moved Result.
 - Wayland: no always on top, and the system places the window.
-- No custom title bar, no Ctrl+2 screenshot, no F2 performance meter.
+- No Extend Into Title Bar, no Ctrl+2 screenshot, no F2 performance meter (VL.Skia's Renderer has them).
 
 Workarounds the package relies on:
 
