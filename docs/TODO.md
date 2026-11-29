@@ -78,6 +78,15 @@ The short list for users is the TODO in the [README](../README.md); this is the 
 - [ ] Drop the WinForms stand-in once VL.Skia (in vvvv's VL.StandardLibs) no longer references WinForms
       (its RenderWindow (Upcoming Experimental) node uses FormClosingEventArgs)
 
+## Windows: D3D11 interop
+
+Both nodes take the GPU context from vvvv's render context provider, the same ANGLE D3D11 context the Windows
+renderer draws with, so their images should reach Renderer (Cross-Platform) without a copy. To test by hand:
+
+- [ ] GPU video nodes (VideoSourceToSKImage and others) in Renderer (Cross-Platform): tests/vvvv/Video_Windows.vl
+- [ ] FromSharedHandle (D3D11 shared textures from another app) in Renderer (Cross-Platform)
+- ⚪ macOS and Linux: these nodes are D3D11 only; cross-platform video is a separate package
+
 ## Shipping
 
 - [ ] macOS: ship exports as a proper app (.app bundle in a .dmg or .pkg), code-signed with a Developer ID and
@@ -96,6 +105,4 @@ The short list for users is the TODO in the [README](../README.md); this is the 
 
 - ⚪ RenderWindow (Upcoming Experimental): vvvv's own WinForms window patch; its behaviour (Alt+Enter, bounds) is in
   Renderer (Cross-Platform)
-- ⚪ FromSharedHandle (D3D11 shared textures): Windows interop, out of scope for now
-- ⚪ GPU video nodes (VideoSourceToSKImage and others): D3D11 only; cross-platform video is a separate package
 - ⚪ Obsolete SkiaRenderer operations (BoundsChanged, SetSize)
