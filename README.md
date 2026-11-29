@@ -9,12 +9,16 @@ vvvv's built-in Skia Renderer (VL.Skia) only runs on Windows. This package bring
 native window, to Windows, macOS and Linux. Patch once, and your exported app runs on a Mac or a Linux box just as
 it runs on Windows.
 
-<p align="center"><img src="docs/images/hero-patch.png" width="560" alt="The Demo_CrossPlatform help patch in vvvv"></p>
-<table><tr>
-<td align="center" width="33%"><a href="docs/images/hero-windows.png"><img src="docs/images/hero-windows.png" width="100%" alt="The demo on Windows: Win32, ANGLE on Direct3D 11"></a><br><sub>Windows</sub></td>
-<td align="center" width="33%"><a href="docs/images/hero-macos.png"><img src="docs/images/hero-macos.png" width="100%" alt="The demo on macOS: AppKit, Metal"></a><br><sub>macOS</sub></td>
-<td align="center" width="33%"><a href="docs/images/hero-linux.png"><img src="docs/images/hero-linux.png" width="100%" alt="The demo on Linux: SDL on Wayland, OpenGL ES"></a><br><sub>Linux (WSL, Wayland)</sub></td>
-</tr></table>
+<table>
+<tr>
+<td align="center" width="50%"><a href="docs/images/hero-patch.png"><img src="docs/images/hero-patch.png" width="420" alt="The Demo_CrossPlatform help patch in vvvv"></a><br><sub>The patch in vvvv</sub></td>
+<td align="center" width="50%"><a href="docs/images/hero-windows.png"><img src="docs/images/hero-windows.png" width="420" alt="The demo on Windows: Win32, ANGLE on Direct3D 11"></a><br><sub>Windows</sub></td>
+</tr>
+<tr>
+<td align="center" width="50%"><a href="docs/images/hero-macos.png"><img src="docs/images/hero-macos.png" width="420" alt="The demo on macOS: AppKit, Metal"></a><br><sub>macOS</sub></td>
+<td align="center" width="50%"><a href="docs/images/hero-linux.png"><img src="docs/images/hero-linux.png" width="420" alt="The demo on Linux: SDL on Wayland, OpenGL ES"></a><br><sub>Linux (WSL, Wayland)</sub></td>
+</tr>
+</table>
 <p align="center"><sub>One patch (<code>Demo_CrossPlatform</code> in the help), the same picture on all three systems. Click an image for
 full size.</sub></p>
 
