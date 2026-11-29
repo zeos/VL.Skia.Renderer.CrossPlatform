@@ -73,7 +73,8 @@ internal sealed class FrameCapture
             try
             {
                 using (raster)
-                using (var data = raster.Encode(SKEncodedImageFormat.Png, 100))
+                using (var srgb = ToSrgb(raster))
+                using (var data = (srgb ?? raster).Encode(SKEncodedImageFormat.Png, 100))
                 {
                     Directory.CreateDirectory(folder);
                     using var file = CreateNew(folder, name, out path);
@@ -86,6 +87,23 @@ internal sealed class FrameCapture
                 Log(logger, LogLevel.Warning, e, $"Screenshot not saved to {path ?? Path.Combine(folder, name)}: {e.Message}");
             }
         });
+    }
+
+    /// <summary>
+    /// The image converted to sRGB when it is in another color space (Windows with VL.Skia's linear color space: the
+    /// drawable is linear sRGB, and 8-bit linear data in a PNG looks dark in viewers that ignore its ICC profile);
+    /// null when it is sRGB already.
+    /// </summary>
+    internal static SKImage? ToSrgb(SKImage image)
+    {
+        if (image.ColorSpace == null || image.ColorSpace.IsSrgb)
+            return null;
+        var info = new SKImageInfo(image.Width, image.Height, SKColorType.Rgba8888, SKAlphaType.Premul, SKColorSpace.CreateSrgb());
+        using var bitmap = new SKBitmap(info);
+        if (!image.ReadPixels(info, bitmap.GetPixels(), bitmap.RowBytes, 0, 0))
+            return null;
+        bitmap.SetImmutable();
+        return SKImage.FromBitmap(bitmap);
     }
 
     /// <summary>Waits (a bounded time) for a save in progress, so an app that ends right after Ctrl+2 still writes it.</summary>

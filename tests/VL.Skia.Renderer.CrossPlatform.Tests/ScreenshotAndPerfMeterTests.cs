@@ -158,6 +158,23 @@ public class ScreenshotAndPerfMeterTests
     }
 
     [Fact]
+    public void ALinearColorSpaceFrameIsSavedAsSrgb()
+    {
+        using var linear = SKColorSpace.CreateSrgbLinear();
+        using var surface = SKSurface.Create(new SKImageInfo(4, 4, SKColorType.Rgba8888, SKAlphaType.Premul, linear));
+        surface.Canvas.Clear(new SKColor(128, 128, 128)); // sRGB mid gray, stored as linear ~55
+        using var image = surface.Snapshot();
+        using var srgb = FrameCapture.ToSrgb(image);
+        Assert.NotNull(srgb);
+        Assert.True(srgb!.ColorSpace == null || srgb.ColorSpace.IsSrgb);
+        using var bitmap = SKBitmap.FromImage(srgb);
+        Assert.InRange(bitmap.GetPixel(1, 1).Red, 126, 130); // back to the gray the layer drew
+        using var plain = SKSurface.Create(new SKImageInfo(4, 4));
+        using var plainImage = plain.Snapshot();
+        Assert.Null(FrameCapture.ToSrgb(plainImage));       // sRGB already: nothing to do
+    }
+
+    [Fact]
     public void ARequestNoFrameTakesIsDropped()
     {
         var capture = new FrameCapture { RequestTimeout = TimeSpan.FromMilliseconds(20) };
