@@ -262,7 +262,9 @@ internal static unsafe class MacApplication
             window.RequestQuit();
         try
         {
-            AppQuit.Request(AppHost.CurrentOrGlobal, message => Console.WriteLine("VL.Skia.Renderer.CrossPlatform: " + message));
+            // The process's stdout: VL's export host replaces Console.Out with a writer that drops line breaks
+            AppQuit.Request(AppHost.CurrentOrGlobal, message =>
+                Logging.ConsoleMirrorLogger.Stdout.Write("VL.Skia.Renderer.CrossPlatform: " + message + Environment.NewLine));
         }
         catch (Exception)
         {

@@ -20,6 +20,9 @@ internal sealed class ConsoleMirrorLogger : ILogger
     static readonly Lazy<TextWriter> s_stdout = new(() =>
         TextWriter.Synchronized(new StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(false)) { AutoFlush = true }));
 
+    /// <summary>The process's stdout (not Console.Out); write whole lines with the line break in them.</summary>
+    internal static TextWriter Stdout => s_stdout.Value;
+
     readonly ILogger _inner;
     readonly TextWriter? _console;
 

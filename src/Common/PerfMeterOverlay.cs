@@ -8,7 +8,8 @@ namespace VL.Skia.Renderer.CrossPlatform;
 /// The F2 performance meter of the renderers, drawn over the layer in the window's top left corner: frames per second,
 /// the frame time and a graph of the last frame times, as VL.Skia's PerfMeter. VL.Skia's Renderer draws its PerfMeter
 /// on the patch side; these renderers are C#, so the meter is their own. Main thread; draws nothing and allocates
-/// nothing while hidden, and allocates nothing per frame when shown (the numbers are cached strings).
+/// nothing while hidden. When shown, the text of each fps and ms value is made once, the first time that value appears
+/// (a string and an SKTextBlob, kept for the next time); after that a frame allocates nothing.
 /// </summary>
 internal sealed class PerfMeterOverlay : IDisposable
 {
@@ -47,7 +48,11 @@ internal sealed class PerfMeterOverlay : IDisposable
         if (_last != 0)
             Add((float)((now - _last) * 1000.0 / Stopwatch.Frequency), now);
         else
+        {
+            // shown (again): the fps count starts over, frames of an earlier showing do not count
             _secondStart = now;
+            _framesInSecond = 0;
+        }
         _last = now;
 
         var s = scaling > 0 ? scaling : 1;

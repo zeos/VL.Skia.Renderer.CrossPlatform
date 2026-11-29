@@ -128,6 +128,68 @@ public class ScreenshotAndPerfMeterTests
         }
     }
 
+    sealed class NeverOnTopWindow : SkiaWindow // as on Wayland: no always on top
+    {
+        public override string Title { get; set; } = "";
+        public override RectangleF ClientBounds => default;
+        public override void SetClientBounds(RectangleF bounds) { }
+        public override Int2 SizeInPixels => default;
+        public override float Scaling => 1;
+        public override bool IsOpen => true;
+        public override bool IsFocused => true;
+        public override bool FullScreen { get; set; }
+        public override bool AlwaysOnTop { get => false; set { } }
+        public override Mouse Mouse => null!;
+        public override Keyboard Keyboard => null!;
+        public override IObservable<INotification> Notifications => Observable.Empty<INotification>();
+        public override void Show() { }
+        public override void Close() { }
+        public override void Dispose() { }
+    }
+
+    [Fact]
+    public void CtrlTWritesWhatTheWindowReallyIsIntoTheChannel()
+    {
+        var window = new NeverOnTopWindow();
+        var channel = VL.Lib.Reactive.Channel.Create(false);
+        var keys = new KeyboardShortcuts { EditorCommands = () => null, AlwaysOnTop = channel };
+        Assert.True(keys.Handle(window, new KeyDownNotification(Keys.T, Keys.Control, window), true));
+        Assert.False(channel.Value); // not true: the window cannot be on top
+    }
+
+    [Fact]
+    public void ARequestNoFrameTakesIsDropped()
+    {
+        var capture = new FrameCapture { RequestTimeout = TimeSpan.FromMilliseconds(20) };
+        var logger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+        capture.Request();
+        capture.Tick(logger);
+        Assert.True(capture.Requested);  // still waiting for a frame
+        Thread.Sleep(50);
+        capture.Tick(logger);
+        Assert.False(capture.Requested); // no frame came (window closed, minimized): dropped, not saved much later
+    }
+
+    [Fact]
+    public void TwoScreenshotsInOneSecondGetTwoFiles()
+    {
+        var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "vlskia-names-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            using (FrameCapture.CreateNew(folder, "a.png", out var first))
+                Assert.EndsWith("a.png", first);
+            using (FrameCapture.CreateNew(folder, "a.png", out var second))
+                Assert.EndsWith("a (2).png", second);
+            using (FrameCapture.CreateNew(folder, "a.png", out var third))
+                Assert.EndsWith("a (3).png", third);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
     [Fact]
     public void ThePerfMeterDrawsOnlyWhenVisibleAndAllocatesNothingPerFrame()
     {

@@ -71,6 +71,7 @@ internal sealed class MacRenderer : IDisposable
         bool enableKeyboardShortcuts, bool enabled, float backgroundFps, out bool isOpen, out float renderTime)
     {
         renderTime = 0;
+        Capture.Tick(_logger); // a Ctrl+2 request no frame takes (closed, minimized, not enabled) is dropped, logged
         isOpen = false;
         if (_disposed)
             return;
@@ -201,7 +202,7 @@ internal sealed class MacRenderer : IDisposable
         }
         _window.Log?.EndLayer();
         PerfMeter.Draw(surface.Canvas, _window.Scaling); // F2
-        Capture.AfterRender(surface, _window.Title, _logger); // Ctrl+2 where the editor has no screenshot service
+        Capture.AfterRender(surface, _window.Title, _logger); // Ctrl+2: the PNG of this frame
         AfterRender?.Invoke(surface);
         _window.EndFrame(surface, drawable);
         _stopwatch.EndRender();
@@ -250,6 +251,7 @@ internal sealed class MacRenderer : IDisposable
         _pacing.Release();
         _subscription.Dispose();
         PerfMeter.Dispose();
+        Capture.WaitForSave(TimeSpan.FromSeconds(2)); // a screenshot taken just before the app ends is still written
         _window.Dispose();
     }
 }

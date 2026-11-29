@@ -74,10 +74,9 @@ internal sealed class KeyboardShortcuts
         {
             if (k.IsKeyDown)
             {
-                var onTop = !window.AlwaysOnTop;
-                window.AlwaysOnTop = onTop;
+                window.AlwaysOnTop = !window.AlwaysOnTop;
                 if (AlwaysOnTop != null)
-                    AlwaysOnTop.Value = onTop; // back into the patch's channel
+                    AlwaysOnTop.Value = window.AlwaysOnTop; // what the window really is (Wayland: never on top) into the patch's channel
             }
             return true;
         }

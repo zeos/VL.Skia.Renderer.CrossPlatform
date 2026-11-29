@@ -1,37 +1,52 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using SkiaSharp;
 
 namespace VL.Skia.Renderer.CrossPlatform;
 
 /// <summary>
-/// The Ctrl+2 screenshot (macOS: Cmd+2) where the editor's screenshot service is not there (macOS, Linux, exports): the
-/// next frame, read back after the layer drew, as a PNG in the user's Pictures folder (the home folder without one),
-/// named "&lt;window title&gt; yyyy-MM-dd HH-mm-ss.png". The readback runs on the main thread (the GPU context is
-/// current there), the PNG is encoded and written on the thread pool; the path is logged. Nothing happens per frame
-/// unless a screenshot was asked for.
+/// The Ctrl+2 screenshot (macOS: Cmd+2) on every system, in the editor and in exports (in the Windows editor the
+/// renderer also calls the editor's screenshot service, which copies to the clipboard): the next frame, read back
+/// after the layer drew, as a PNG in the user's Pictures folder (the home folder without one), named
+/// "&lt;window title&gt; yyyy-MM-dd HH-mm-ss.png" (" (2)" and so on when that file exists). The readback runs on the main
+/// thread (the GPU context is current there), the PNG is encoded and written on the thread pool; the path is logged.
+/// A request no frame takes within <see cref="RequestTimeout"/> (window closed, minimized, Enabled off) is dropped
+/// with a log line. Nothing happens per frame unless a screenshot was asked for.
 /// </summary>
 internal sealed class FrameCapture
 {
-    bool _requested;
+    /// <summary>How long a request waits for a frame.</summary>
+    internal TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(2);
 
-    /// <summary>Saves the next frame.</summary>
-    public void Request() => _requested = true;
+    long _requestedAt; // Stopwatch timestamp, 0: none
+
+    /// <summary>Saves the next frame (logged when no frame comes).</summary>
+    public void Request() => _requestedAt = Stopwatch.GetTimestamp();
 
     /// <summary>Whether a screenshot waits for the next frame.</summary>
-    public bool Requested => _requested;
+    public bool Requested => _requestedAt != 0;
 
     /// <summary>Another folder than Pictures (for tests).</summary>
     internal string? FolderOverride { get; set; }
 
-    /// <summary>The last save on the thread pool (for tests).</summary>
+    /// <summary>The last save on the thread pool (for tests and dispose).</summary>
     internal Task LastSave { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Call once per frame of the window, also when nothing was drawn: drops a request no frame took in time.</summary>
+    public void Tick(ILogger logger)
+    {
+        if (_requestedAt == 0 || Stopwatch.GetElapsedTime(_requestedAt) < RequestTimeout)
+            return;
+        _requestedAt = 0;
+        Log(logger, LogLevel.Warning, null, "Screenshot not taken: no frame was drawn (window closed, minimized or not enabled)");
+    }
 
     /// <summary>Call after the layer drew into <paramref name="surface"/>, before it is presented.</summary>
     public void AfterRender(SKSurface surface, string title, ILogger logger)
     {
-        if (!_requested)
+        if (_requestedAt == 0)
             return;
-        _requested = false;
+        _requestedAt = 0;
         SKImage? raster;
         try
         {
@@ -42,38 +57,81 @@ internal sealed class FrameCapture
         }
         catch (Exception e)
         {
-            logger.LogWarning(e, "Screenshot failed: {Reason}", e.Message);
+            Log(logger, LogLevel.Warning, e, "Screenshot failed: " + e.Message);
             return;
         }
         if (raster == null)
         {
-            logger.LogWarning("Screenshot failed: the frame could not be read back");
+            Log(logger, LogLevel.Warning, null, "Screenshot failed: the frame could not be read back");
             return;
         }
-        var path = Path.Combine(FolderOverride ?? Folder(), FileName(title, DateTime.Now));
+        var folder = FolderOverride ?? Folder();
+        var name = FileName(title, DateTime.Now);
         LastSave = Task.Run(() =>
         {
+            string? path = null;
             try
             {
                 using (raster)
                 using (var data = raster.Encode(SKEncodedImageFormat.Png, 100))
                 {
-                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                    using var file = File.Create(path);
+                    Directory.CreateDirectory(folder);
+                    using var file = CreateNew(folder, name, out path);
                     data.SaveTo(file);
                 }
-                logger.LogInformation("Screenshot saved: {Path}", path);
+                Log(logger, LogLevel.Information, null, "Screenshot saved: " + path);
             }
             catch (Exception e)
             {
-                logger.LogWarning(e, "Screenshot not saved to {Path}: {Reason}", path, e.Message);
+                Log(logger, LogLevel.Warning, e, $"Screenshot not saved to {path ?? Path.Combine(folder, name)}: {e.Message}");
             }
         });
     }
 
-    /// <summary>The file for a screenshot of a window with this title at this time.</summary>
-    internal static string PathFor(string title, DateTime time) =>
-        Path.Combine(Folder(), FileName(title, time));
+    /// <summary>Waits (a bounded time) for a save in progress, so an app that ends right after Ctrl+2 still writes it.</summary>
+    public void WaitForSave(TimeSpan timeout)
+    {
+        try
+        {
+            LastSave.Wait(timeout);
+        }
+        catch (Exception)
+        {
+            // logged in the save itself
+        }
+    }
+
+    /// <summary>A new file: <paramref name="name"/>, or "name (2).png" and so on when it exists (two screenshots in
+    /// one second).</summary>
+    internal static FileStream CreateNew(string folder, string name, out string path)
+    {
+        var stem = Path.GetFileNameWithoutExtension(name);
+        var extension = Path.GetExtension(name);
+        for (int i = 1; ; i++)
+        {
+            path = Path.Combine(folder, i == 1 ? name : $"{stem} ({i}){extension}");
+            try
+            {
+                return new FileStream(path, FileMode.CreateNew, FileAccess.Write);
+            }
+            catch (IOException) when (File.Exists(path) && i < 1000)
+            {
+                // taken: the next number
+            }
+        }
+    }
+
+    static void Log(ILogger logger, LogLevel level, Exception? e, string message)
+    {
+        try
+        {
+            logger.Log(level, e, "{Message}", message);
+        }
+        catch (Exception)
+        {
+            // a logger that throws (shutting down) must not end the thread pool thread or the frame
+        }
+    }
 
     /// <summary>"&lt;title&gt; yyyy-MM-dd HH-mm-ss.png", without characters a file name cannot have on any system.</summary>
     internal static string FileName(string title, DateTime time)
