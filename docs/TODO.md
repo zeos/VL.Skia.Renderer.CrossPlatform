@@ -81,9 +81,10 @@ The short list for users is the TODO in the [README](../README.md); this is the 
 ## Windows: D3D11 interop
 
 Both nodes take the GPU context from vvvv's render context provider, the same ANGLE D3D11 context the Windows
-renderer draws with, so their images should reach Renderer (Cross-Platform) without a copy. To test by hand:
+renderer draws with, so their images reach Renderer (Cross-Platform) without a copy.
 
-- [ ] GPU video nodes (VideoSourceToSKImage and others) in Renderer (Cross-Platform): tests/vvvv/Video_Windows.vl
+- [x] GPU video nodes (VideoSourceToSKImage and others) in Renderer (Cross-Platform): tests/vvvv/Video_Windows.vl
+      (tested 2026-11-29 in the editor)
 - [ ] FromSharedHandle (D3D11 shared textures from another app) in Renderer (Cross-Platform)
 - ⚪ macOS and Linux: these nodes are D3D11 only; cross-platform video is a separate package
 

@@ -1,9 +1,9 @@
-<?xml version="1.0" encoding="utf-8"?>
-<Document xmlns:p="property" xmlns:r="reflection" Id="DPVdNmZo0AHtNeDHljAKv8" LanguageVersion="2024.6.0-0084-g57c1aea893" Version="0.128">
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Document xmlns:p="property" xmlns:r="reflection" Id="DPVdNmZo0AHtNeDHljAKv8" LanguageVersion="2026.8.0-0439-gd54c105c77" Version="0.128">
   <NugetDependency Id="fRTYlhcKk4YWkY1UiBUcgt" Location="VL.Skia" />
   <NugetDependency Id="FkWxYntmwbuouqkNdaO2r9" Location="VL.Video" />
-  <NugetDependency Id="OSOSGgRIP2z9zvztJZ5ksx" Location="VL.Skia.Renderer.CrossPlatform" Version="0.0.0" />
-  <NugetDependency Id="Gj2X4Tql09gOq0jy9yu36j" Location="VL.CoreLib" Version="2021.4.0-0480-g1f42b51cd3" />
+  <NugetDependency Id="OSOSGgRIP2z9zvztJZ5ksx" Location="VL.Skia.Renderer.CrossPlatform" />
+  <NugetDependency Id="Gj2X4Tql09gOq0jy9yu36j" Location="VL.CoreLib" />
   <Patch Id="PNn7TZV6ad3P1MdWzEMnc6">
     <Canvas Id="AVxdp3P1HUsQFBWkhFkFnV" DefaultCategory="Main" BordersChecked="false" CanvasType="FullCategory" />
     <!--
@@ -24,7 +24,6 @@
               <Choice Kind="ProcessAppFlag" Name="VideoPlayer" />
             </p:NodeReference>
             <p:HelpFocus p:Assembly="VL.Lang" p:Type="VL.Model.HelpPriority">High</p:HelpFocus>
-            <Pin Id="SwY1iuDzvHDMybk9AqkncS" Name="Node Context" Kind="InputPin" IsHidden="true" />
             <Pin Id="F3Y0PmYPSMMPKWlZ0CnNpa" Name="Filename" Kind="InputPin" />
             <Pin Id="LwtpuiZc057N77NjHWS5uQ" Name="Play" Kind="InputPin" />
             <Pin Id="OIeIxdTIKCXNE1IstHgtaA" Name="Rate" Kind="InputPin" />
@@ -43,6 +42,7 @@
             <Pin Id="LkPZXCnxBeeM5GIUNlW9Cb" Name="Duration" Kind="OutputPin" />
             <Pin Id="LQaTuEsVeFDQRsvww0eaFE" Name="Ready State" Kind="OutputPin" />
             <Pin Id="KQfqWOx5j0gOcVeaobtPlh" Name="Error Code" Kind="OutputPin" />
+            <Pin Id="CDgsr9VCmeRNpnJ2z2oI9U" Name="Use Linear Texture Format" Kind="InputPin" IsHidden="true" />
           </Node>
           <Pad Id="Bl7GSpwubtBOHveArfpi8B" Comment="Play" Bounds="164,175,35,35" ShowValueBox="true" isIOBox="true" Value="True">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
@@ -151,13 +151,17 @@
             <Pin Id="Q7A8i1xLWBXO1Op8vkRiP0" Name="Output" Kind="OutputPin" />
             <Pin Id="Txck3OlrmkDOknWdNtldZo" Name="Actual Bounds" Kind="OutputPin" />
           </Node>
-          <Node Bounds="102,696,165,19" Id="Nh5jsmgzj8JOV1fRDELPQV">
+          <Node Bounds="102,696,185,19" Id="Nh5jsmgzj8JOV1fRDELPQV">
             <p:NodeReference LastCategoryFullName="Graphics.Skia" LastDependency="VL.Skia.Renderer.CrossPlatform.dll">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="Renderer (Cross-Platform)" />
             </p:NodeReference>
             <Pin Id="i8HtqBlNEzwrYgXHx4yfEm" Name="Node Context" Kind="InputPin" IsHidden="true" />
-            <Pin Id="9xIg4VPbtnjP9biiNQLIto" Name="Bounds" Kind="InputPin" DefaultValue="1148, 63, 600, 400" />
+            <Pin Id="9xIg4VPbtnjP9biiNQLIto" Name="Bounds" Kind="InputPin" DefaultValue="739.5, 67, 600, 400" />
+            <Pin Id="T01x88bKTXKNyc9UwzqpCJ" Name="Save Bounds" Kind="InputPin" IsHidden="true" />
+            <Pin Id="ASh8OOSEVdnPERbEXKpa5w" Name="Bound to Document" Kind="InputPin" IsHidden="true" />
+            <Pin Id="UZ9OI18T4L8MnhSzV03szU" Name="Dialog If Document Changed" Kind="InputPin" IsHidden="true" />
+            <Pin Id="SH4uZejq3xpLRheQomgmWk" Name="Always On Top" Kind="InputPin" IsHidden="true" />
             <Pin Id="SOquo52nXs9Ne3AoSgX0Ry" Name="Input" Kind="InputPin" />
             <Pin Id="ilMmpxST5Vg63BIeZRSWVg" Name="Title" Kind="InputPin" DefaultValue="Video on Renderer (Cross-Platform)" />
             <Pin Id="kq2riuwtpRkxILNXzq163m" Name="Color" Kind="InputPin" />
@@ -165,13 +169,18 @@
             <Pin Id="B5b2gBlc8PsMkbDr2cF2va" Name="Space" Kind="InputPin" />
             <Pin Id="SA7Ospj7NZkR0VR3n3rV5X" Name="Show Cursor" Kind="InputPin" />
             <Pin Id="gaF838kZ05r5k93M7FYc8J" Name="V Sync" Kind="InputPin" />
+            <Pin Id="OqItSPRnc9VNasvEJyED7Z" Name="Commands" Kind="InputPin" IsHidden="true" />
             <Pin Id="1ODZE5DWCCOEhSYr1Xh84l" Name="Enable Keyboard Shortcuts" Kind="InputPin" />
             <Pin Id="4CFJbOnZP96Q2MYRtpV5Gh" Name="Enabled" Kind="InputPin" />
             <Pin Id="mKDTafuI6xrHr7ha7slhCV" Name="Is Open" Kind="OutputPin" />
             <Pin Id="I3iQUAXI4sAkMajZE2Ubsd" Name="Render Time" Kind="OutputPin" />
             <Pin Id="slXrg9WBHj1e5f2guf6wpE" Name="Window" Kind="OutputPin" />
+            <Pin Id="F368HuqYsDFMifHpXnk6s5" Name="Mouse" Kind="OutputPin" />
+            <Pin Id="IjdgpVncs7hN9PldmaPtCv" Name="Keyboard" Kind="OutputPin" />
             <Pin Id="rg1iBTVlij53N5G7h3uq0u" Name="Info" Kind="OutputPin" />
             <Pin Id="xhVejHeCxpILFQox34KomX" Name="Client Bounds" Kind="OutputPin" />
+            <Pin Id="TV1F5MIOQ0aLQBaKCjSX68" Name="Background FPS" Kind="InputPin" IsHidden="true" />
+            <Pin Id="VVDyYNiwzSbOEeBTpt2jUx" Name="Log To Console" Kind="InputPin" IsHidden="true" />
           </Node>
           <Node Bounds="142,600,123,19" Id="QR6fdbHn5T2LI3CWxVLqM9">
             <p:NodeReference LastCategoryFullName="Graphics.Skia.Video" LastDependency="VL.Skia.vl">
@@ -209,6 +218,4 @@
       </Patch>
     </Node>
   </Patch>
-  <NugetDependency Id="IY12tTRFkcoMmTmyEe3oPy" Location="VL.Video" Version="0.0.0.0" />
-  <NugetDependency Id="GrG3tqCdihJQF8OYX1osio" Location="VL.Skia" Version="2021.4.0-0480-g1f42b51cd3" />
 </Document>
