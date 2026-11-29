@@ -15,7 +15,7 @@
       </p:NodeReference>
       <Patch Id="qDWvHbmi1Av9oWhQKjMLMg">
         <Canvas Id="5IFLvFkNmp08vEfbXaXNIX" CanvasType="Group">
-          <Pad Id="UrhR8kXw6aGSfLe5OZc8gG" Bounds="338,6,367,87" ShowValueBox="true" isIOBox="true" Value="Demo: one patch, the same picture on Windows, macOS and Linux">
+          <Pad Id="UrhR8kXw6aGSfLe5OZc8gG" Bounds="32,17,660,59" ShowValueBox="true" isIOBox="true" Value="VL.Skia.Renderer.CrossPlatform&#xD;&#xA;Demo: one patch, the same picture on Windows, macOS and Linux">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -24,7 +24,7 @@
               <p:stringtype p:Assembly="VL.Core" p:Type="VL.Core.StringType">Comment</p:stringtype>
             </p:ValueBoxSettings>
           </Pad>
-          <Pad Id="WcyJNkG2dZzxWphS0WqKie" Bounds="338,69,362,64" ShowValueBox="true" isIOBox="true" Value="An animated Skia scene in Renderer (Cross-Platform). The text shows what the renderer runs on (Info): OS, graphics, windowing, size and scale.">
+          <Pad Id="WcyJNkG2dZzxWphS0WqKie" Bounds="302,83,360,63" ShowValueBox="true" isIOBox="true" Value="An animated Skia scene in Renderer (Cross-Platform). The text shows what the renderer runs on (Info): OS, graphics, windowing, size and scale.">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
