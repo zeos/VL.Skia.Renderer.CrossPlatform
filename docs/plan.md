@@ -9,7 +9,8 @@ editor and in exports; one console export per system, no WinForms. A package of 
 
 - Package: **VL.Skia.Renderer.CrossPlatform** (renamed from VL.Skia.CrossPlatform in 0.1.0-alpha.8, 2026-11-29, the
   ".CrossPlatform" style of the cross-platform packs; nothing was published under the old name, no alias). The GitHub
-  repo and the local clone folder are renamed by hand (until then github.com/zeos/VL.Skia.CrossPlatform).
+  repo is github.com/zeos/VL.Skia.Renderer.CrossPlatform (renamed 2026-11-29; the old URL redirects); the local clone
+  folder on the Mac is still ~/VL.Skia.CrossPlatform.
 - Nodes in Graphics.Skia: **Renderer (Cross-Platform)** (a Layer in a native window) and **Renderer (OffScreen
   Cross-Platform)** (a Layer into an SKImage on the GPU)
 

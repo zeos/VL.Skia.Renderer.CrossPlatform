@@ -9,7 +9,8 @@ exported apps.
 
 - Needs vvvv gamma 8.0 (preview 0392 or later). An exported app needs the .NET 10 runtime.
 - Install, for now as a source package:
-  1. Clone this repository into a folder of its own, for example `C:\vvvv-packages\VL.Skia.Renderer.CrossPlatform`.
+  1. Clone https://github.com/zeos/VL.Skia.Renderer.CrossPlatform into a folder of its own, for example
+     `C:\vvvv-packages\VL.Skia.Renderer.CrossPlatform`.
   2. Build it once: `dotnet build src -c Release`.
   3. Start vvvv with the parent folder as a package repository: `vvvv.exe --package-repositories "C:\vvvv-packages"`.
 - Later from vvvv's Package Manager (not available yet): open it with Ctrl+F3, choose Browse Packs, find
