@@ -54,7 +54,7 @@ Next session (after the pause of 2026-11-28):
 - Mac: pull, run the tests and the test host; Cmd+T / Always On Top; the Mac code changed since 74da99f only in
   comments and unused selectors, a build and test run confirms it.
 - Windows pacing at a local monitor: artifacts\export\win-x64-pacing\run-pacing.bat, then read frames.csv.
-- NuGet package (item 9): run PkgTest-osx-arm64.zip (an export made from the installed package) on the Mac.
+- NuGet package (item 9): an icon, then publishing (the author decides where and when).
 - README hero image: docs/images/hero.png in the placeholder.
 
 0. Mac audit of 2026-11-27: fixed and tested on the M1 (1af03c2, bdfba46): two windows (the pump waits while a
@@ -101,7 +101,7 @@ Next session (after the pause of 2026-11-28):
    opens), osx-arm64 (stand-in, libSkiaSharp.dylib, licenses), linux-x64 (libSDL3.so, libSkiaSharp.so, stand-in,
    licenses). The linux-x64 export ran in WSLg (GLES 3.1 Mesa on D3D12, 477 frames in 8 s at 59.9 Hz, no errors);
    the help patch with Version 0.0.0 still opens from source (start.bat way, no errors). The osx-arm64 export is
-   on the Mac share as PkgTest-osx-arm64.zip. Not yet: running it on the Mac, an icon, publishing.
+   on the Mac share as PkgTest-osx-arm64.zip and works on the M1 (the author, 2026-11-29). Not yet: an icon, publishing.
 10. VL.WebRenderer: its LayerToImage becomes a hidden alias of Renderer (OffScreen Cross-Platform).
 11. vvvv: a branch for exporting VL.Skia on macOS/Linux is under way (forum.vvvv.org/t/25316); when it lands, check what
     it covers and drop the WinForms stand-in.
