@@ -42,7 +42,7 @@
     <!-- libSkiaSharp.so for Linux exports (vvvv ships no Linux native) -->
     <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="2.88.8" />
   </ItemGroup>
-  <!-- Package contents besides lib/net10.0 (not docs, tests, samples, tools, native sources) -->
+  <!-- Package contents besides lib/net10.0 (not docs, tests, tools, native sources) -->
   <ItemGroup>
     <None Include="..\VL.Skia.Renderer.CrossPlatform.vl" Pack="true" PackagePath="\" />
     <None Include="..\help\**" Pack="true" PackagePath="help\%(RecursiveDir)%(Filename)%(Extension)" />

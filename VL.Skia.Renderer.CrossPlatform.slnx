@@ -1,11 +1,9 @@
 <Solution>
-  <Folder Name="/samples/">
-    <Project Path="samples/TestHost/TestHost.csproj" />
-  </Folder>
   <Folder Name="/src/">
     <Project Path="src/VL.Skia.Renderer.CrossPlatform.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/TestHost/TestHost.csproj" />
     <Project Path="tests/VL.Skia.Renderer.CrossPlatform.Tests/VL.Skia.Renderer.CrossPlatform.Tests.csproj" />
   </Folder>
 </Solution>
