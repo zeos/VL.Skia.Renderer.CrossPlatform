@@ -44,15 +44,27 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
             throw;
         }
         DecorationSwitch = DestroyOnClose = LinuxApplication.IsWayland; // SDL runs (LinuxGpu.Acquire started it)
-        if (bounds.Width > 0 && bounds.Height > 0)
-            Sdl.SDL_SetWindowPosition(_window, (int)bounds.X, (int)bounds.Y);
-        _input = new InputTranslator(this);
-        _notifications = Observable.Merge<INotification>(_input.Mouse.Notifications, _input.Keyboard.Notifications,
-            _input.OtherNotifications, _input.TouchNotifications);
-        LinuxApplication.Register(this);
-        Sdl.SDL_ShowWindow(_window);
-        Sdl.SDL_StartTextInput(_window);
-        UpdateSize();
+        try
+        {
+            if (bounds.Width > 0 && bounds.Height > 0)
+                Sdl.SDL_SetWindowPosition(_window, (int)bounds.X, (int)bounds.Y);
+            _input = new InputTranslator(this);
+            _notifications = Observable.Merge<INotification>(_input.Mouse.Notifications, _input.Keyboard.Notifications,
+                _input.OtherNotifications, _input.TouchNotifications);
+            LinuxApplication.Register(this);
+            Sdl.SDL_ShowWindow(_window);
+            Sdl.SDL_StartTextInput(_window);
+            UpdateSize();
+        }
+        catch
+        {
+            // the SDL window and the reference to the app's GL context go with the failed constructor
+            LinuxApplication.Unregister(this);
+            Sdl.SDL_DestroyWindow(_window);
+            _window = IntPtr.Zero;
+            _gpu.Dispose();
+            throw;
+        }
     }
 
     void CreateNative(int w, int h)
@@ -74,7 +86,7 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
     {
         if (_window == IntPtr.Zero)
             return;
-        LinuxApplication.Unregister(this);
+        LinuxApplication.UnregisterId(Id); // keeps its place in the order; Dispose removes it
         var gpu = Gpu;
         try
         {
@@ -258,7 +270,8 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
         if (_window == IntPtr.Zero)
         {
             CreateNative(Math.Max(1, (int)_size.X), Math.Max(1, (int)_size.Y));
-            LinuxApplication.Register(this);
+            LinuxApplication.RegisterId(this);
+            _minimized = _occluded = false; // a new window: not minimized or covered until SDL says so
             Sdl.SDL_StartTextInput(_window);
         }
         _destroyPending = false; // closed and shown again within one frame: the window stays
@@ -539,6 +552,7 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
         }
         finally
         {
+            LinuxApplication.Unregister(this); // out of the order too
             _gpu.Dispose(); // the app's GL context goes with its last user
         }
     }

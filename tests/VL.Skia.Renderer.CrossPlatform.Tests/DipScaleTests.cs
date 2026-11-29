@@ -48,6 +48,17 @@ public class DipScaleTests
     public void WaylandScaleIsThePixelDensityOrTheContentScale(float content, float density, float expected) =>
         Assert.Equal(expected, DipScale.WaylandScale(content, density));
 
+    [Theory]
+    [InlineData("wayland-0", null, null, true)]
+    [InlineData("wayland-0", "wayland", null, true)]
+    [InlineData("wayland-0", "wayland,x11", null, true)]
+    [InlineData("wayland-0", "x11", null, false)]   // X11 chosen: pixel density 1, no early SDL start
+    [InlineData("wayland-0", null, "x11", false)]
+    [InlineData(null, null, null, false)]           // no Wayland display: X11, KMS/DRM or headless
+    [InlineData("", "wayland", null, false)]
+    public void SdlStartsEarlyOnlyWhenWaylandIsPossible(string? display, string? driver, string? legacy, bool expected) =>
+        Assert.Equal(expected, DipScale.WaylandPossible(display, driver, legacy));
+
     [Fact]
     public void VLsDIPHelpersHasTheField()
     {

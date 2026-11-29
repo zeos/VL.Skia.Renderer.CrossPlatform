@@ -103,6 +103,12 @@ internal static unsafe class LinuxApplication
         s_order.Remove(window);
     }
 
+    /// <summary>The window's SDL window went (Wayland close) or came back with a new id: events go by id, the window
+    /// keeps its place in the order (the oldest drawn window is the one that waits for VSync).</summary>
+    public static void UnregisterId(uint id) => s_windows.Remove(id);
+
+    public static void RegisterId(LinuxWindow window) => s_windows[window.Id] = window;
+
     /// <summary>Whether the app is active: one of its windows has the keyboard focus.</summary>
     public static bool IsActive
     {

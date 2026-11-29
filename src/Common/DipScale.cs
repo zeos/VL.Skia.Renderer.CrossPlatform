@@ -25,8 +25,10 @@ public sealed class Initialization : AssemblyInitializer<Initialization>
 /// (and the size of its units) from it rather than from the renderer's CallerInfo.Scaling, so with Scaling 2 (Retina,
 /// Wayland at 200%) and a DIP factor of 1 ImGui lays out on twice the window and draws twice as large. Set here, before
 /// the first use, to the scale of the primary display as the windows report it in CallerInfo.Scaling: macOS the
-/// backing scale factor of the primary screen; Linux on Wayland the primary display's content scale, else 1 (X11
-/// and KMS/DRM windows have a pixel density of 1). Windows is never touched (VL's own value there).
+/// backing scale factor of the primary screen; Linux on Wayland the primary display's pixel density (the windows'
+/// Scaling) or its content scale if larger, else 1 (X11 and KMS/DRM windows have a pixel density of 1; SDL is started
+/// here only when Wayland can be the driver, so headless and X11-only apps do not start it early). Windows is never
+/// touched (VL's own value there).
 /// <para>As on Windows: a window on a display whose scale differs from the primary's gets ImGui at the primary's scale.</para>
 /// <para>VL_SKIA_DIP_SCALE=0 turns it off. Runs once; a failure (VL changed the private field) is logged and ignored.</para>
 /// </summary>
@@ -144,6 +146,11 @@ internal static class DipScale
         }
         if (OperatingSystem.IsLinux())
         {
+            // Only where Wayland can be the driver: X11 and KMS/DRM windows have a pixel density of 1, and starting SDL
+            // here would open the display (or the DRM device) in every app that loads the package, headless ones too
+            if (!WaylandPossible(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"),
+                    Environment.GetEnvironmentVariable("SDL_VIDEO_DRIVER"), Environment.GetEnvironmentVariable("SDL_VIDEODRIVER")))
+                return (1f, "no Wayland display or another video driver chosen: windows have a pixel density of 1");
             // The same SDL as the windows: same driver decision (LinuxApplication), started once; throws without a display
             Linux.LinuxApplication.EnsureStarted();
             var driver = Linux.LinuxApplication.VideoDriver;
@@ -173,6 +180,15 @@ internal static class DipScale
     {
         var scale = MathF.Max(float.IsFinite(contentScale) ? contentScale : 0, float.IsFinite(pixelDensity) ? pixelDensity : 0);
         return scale > 0 ? scale : 1f;
+    }
+
+    /// <summary>Whether SDL may pick Wayland: a Wayland display, and no driver chosen or Wayland among the chosen.</summary>
+    internal static bool WaylandPossible(string? waylandDisplay, string? driver, string? legacyDriver)
+    {
+        if (string.IsNullOrEmpty(waylandDisplay))
+            return false;
+        var chosen = !string.IsNullOrEmpty(driver) ? driver : legacyDriver;
+        return string.IsNullOrEmpty(chosen) || chosen.Contains("wayland", StringComparison.OrdinalIgnoreCase);
     }
 
     static string Format(float v) => v.ToString(System.Globalization.CultureInfo.InvariantCulture);

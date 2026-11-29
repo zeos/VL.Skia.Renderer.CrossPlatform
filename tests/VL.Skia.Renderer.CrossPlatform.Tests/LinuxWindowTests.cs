@@ -434,6 +434,21 @@ public class LinuxWindowTests
     }
 
     [Fact]
+    public void AWindowMadeAgainKeepsItsPlaceForVSync()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        using var first = new LinuxWindow(s_app, new RectangleF(0, 0, 100, 100), "first");
+        using var second = new LinuxWindow(s_app, new RectangleF(0, 0, 100, 100), "second");
+        first.DestroyOnClose = true;
+        Assert.True(LinuxApplication.IsVSyncWindow(first));  // the oldest drawn window waits for VSync
+        first.Close();
+        Assert.True(LinuxApplication.IsVSyncWindow(second)); // while it is closed, the next one does
+        first.Show();                                         // made again with a new SDL window
+        Assert.True(LinuxApplication.IsVSyncWindow(first));  // and back in its place, not behind the second
+    }
+
+    [Fact]
     public void ClosedAndShownAgainWithinAFrameKeepsTheWindow()
     {
         if (!OperatingSystem.IsLinux())

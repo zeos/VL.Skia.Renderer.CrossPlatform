@@ -46,9 +46,18 @@ internal sealed class LinuxRenderer : IDisposable
         _appHost = appHost;
         _logger = logger;
         _window = new LinuxWindow(appHost, bounds, "Skia");
-        _subscription = _window.Notifications.Subscribe(OnNotification);
-        _pacing = new RendererPacing(appHost.Services.GetService(typeof(IFrameClock)) as IFrameClock, logger);
-        _frameErrors = new FrameErrorLog(logger, "The window");
+        try
+        {
+            _subscription = _window.Notifications.Subscribe(OnNotification);
+            _pacing = new RendererPacing(appHost.Services.GetService(typeof(IFrameClock)) as IFrameClock, logger);
+            _frameErrors = new FrameErrorLog(logger, "The window");
+        }
+        catch
+        {
+            _subscription?.Dispose();
+            _window.Dispose(); // no window left behind by a renderer that could not start
+            throw;
+        }
     }
 
     public LinuxWindow Window => _window;
