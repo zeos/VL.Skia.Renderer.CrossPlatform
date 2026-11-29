@@ -17,7 +17,7 @@ namespace VL.Skia.Renderer.CrossPlatform.Linux;
 internal sealed unsafe class LinuxWindow : SkiaWindow
 {
     readonly LinuxGpu.Handle _gpu;
-    readonly IntPtr _window;
+    IntPtr _window; // zero while closed on Wayland (destroyed, made again by Show)
     readonly InputTranslator _input;
     readonly IObservable<INotification> _notifications;
     readonly char[] _text = new char[64];
@@ -33,21 +33,19 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
     public LinuxWindow(object app, RectangleF bounds, string title)
     {
         _gpu = LinuxGpu.Acquire(app);
-        var w = bounds.Width > 0 ? (int)bounds.Width : 600;
-        var h = bounds.Height > 0 ? (int)bounds.Height : 400;
-        fixed (byte* t = Sdl.Utf8(title))
-            _window = Sdl.SDL_CreateWindow(t, w, h, Sdl.WINDOW_OPENGL | Sdl.WINDOW_RESIZABLE | Sdl.WINDOW_HIGH_PIXEL_DENSITY | Sdl.WINDOW_HIDDEN);
-        if (_window == IntPtr.Zero)
-        {
-            var reason = Sdl.Error();
-            _gpu.Dispose();
-            throw new InvalidOperationException($"SDL_CreateWindow failed: {reason}");
-        }
         _title = title;
-        DecorationSwitch = LinuxApplication.IsWayland; // SDL runs (LinuxGpu.Acquire started it)
+        try
+        {
+            CreateNative(bounds.Width > 0 ? (int)bounds.Width : 600, bounds.Height > 0 ? (int)bounds.Height : 400);
+        }
+        catch
+        {
+            _gpu.Dispose();
+            throw;
+        }
+        DecorationSwitch = DestroyOnClose = LinuxApplication.IsWayland; // SDL runs (LinuxGpu.Acquire started it)
         if (bounds.Width > 0 && bounds.Height > 0)
             Sdl.SDL_SetWindowPosition(_window, (int)bounds.X, (int)bounds.Y);
-        Id = Sdl.SDL_GetWindowID(_window);
         _input = new InputTranslator(this);
         _notifications = Observable.Merge<INotification>(_input.Mouse.Notifications, _input.Keyboard.Notifications,
             _input.OtherNotifications, _input.TouchNotifications);
@@ -57,7 +55,64 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
         UpdateSize();
     }
 
-    public uint Id { get; }
+    void CreateNative(int w, int h)
+    {
+        fixed (byte* t = Sdl.Utf8(_title))
+            _window = Sdl.SDL_CreateWindow(t, w, h, Sdl.WINDOW_OPENGL | Sdl.WINDOW_RESIZABLE | Sdl.WINDOW_HIGH_PIXEL_DENSITY | Sdl.WINDOW_HIDDEN);
+        if (_window == IntPtr.Zero)
+            throw new InvalidOperationException($"SDL_CreateWindow failed: {Sdl.Error()}");
+        Id = Sdl.SDL_GetWindowID(_window);
+        _swapInterval = int.MinValue;
+    }
+
+    /// <summary>
+    /// Destroys the SDL window (its wl_surface and EGL surface) and the Skia surface on it. On Wayland a hidden window
+    /// kept its last picture on screen in WSLg until it was destroyed: the close button took only the libdecor title
+    /// bar away. The app's GL context stays (current with the helper window).
+    /// </summary>
+    void DestroyNative()
+    {
+        if (_window == IntPtr.Zero)
+            return;
+        LinuxApplication.Unregister(this);
+        var gpu = Gpu;
+        try
+        {
+            gpu.MakeCurrent(_window);
+            _surface?.Dispose();
+            _target?.Dispose();
+            gpu.GRContext.Flush(); // nothing of this window's frames left in Skia's queue
+            gpu.GRContext.Submit(true);
+        }
+        catch (InvalidOperationException)
+        {
+            // the context could not be made current: the window goes anyway, the context stays for the others
+        }
+        finally
+        {
+            _surface = null;
+            _target = null;
+            try
+            {
+                gpu.Forget(_window);
+            }
+            finally
+            {
+                Sdl.SDL_DestroyWindow(_window);
+                _window = IntPtr.Zero;
+                _fullScreen = false;
+                _restoreDecoration = false;
+            }
+        }
+    }
+
+    /// <summary>Whether Close destroys the SDL window rather than hiding it (Wayland; tests turn it on elsewhere).</summary>
+    internal bool DestroyOnClose { get; set; }
+
+    /// <summary>Whether the SDL window exists (false while closed on Wayland).</summary>
+    internal bool HasNativeWindow => _window != IntPtr.Zero;
+
+    public uint Id { get; private set; }
 
     /// <summary>Per-frame timing (VL_SKIA_FRAME_LOG), null when off.</summary>
     internal FrameLog? Log { get; } = FrameLog.CreateIfEnabled();
@@ -72,6 +127,8 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
             if (value == _title || _disposed)
                 return;
             _title = value;
+            if (_window == IntPtr.Zero)
+                return; // used when the window is made again
             fixed (byte* t = Sdl.Utf8(value))
                 Sdl.SDL_SetWindowTitle(_window, t);
         }
@@ -81,14 +138,20 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
     {
         get
         {
-            int x, y;
-            Sdl.SDL_GetWindowPosition(_window, &x, &y); // Wayland gives no positions: 0, 0
+            int x = 0, y = 0;
+            if (_window != IntPtr.Zero)
+                Sdl.SDL_GetWindowPosition(_window, &x, &y); // Wayland gives no positions: 0, 0
             return new RectangleF(x, y, _size.X, _size.Y);
         }
     }
 
     public override void SetClientBounds(RectangleF bounds)
     {
+        if (_window == IntPtr.Zero)
+        {
+            _size = new Vector2(Math.Max(1, bounds.Width), Math.Max(1, bounds.Height)); // the size it is made again with
+            return;
+        }
         Sdl.SDL_SetWindowSize(_window, Math.Max(1, (int)bounds.Width), Math.Max(1, (int)bounds.Height));
         Sdl.SDL_SetWindowPosition(_window, (int)bounds.X, (int)bounds.Y);
         UpdateSize();
@@ -113,10 +176,10 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
 
     public override bool AlwaysOnTop
     {
-        get => !_disposed && (Sdl.SDL_GetWindowFlags(_window) & Sdl.WINDOW_ALWAYS_ON_TOP) != 0;
+        get => !_disposed && _window != IntPtr.Zero && (Sdl.SDL_GetWindowFlags(_window) & Sdl.WINDOW_ALWAYS_ON_TOP) != 0;
         set
         {
-            if (value != AlwaysOnTop && !_disposed)
+            if (value != AlwaysOnTop && !_disposed && _window != IntPtr.Zero)
                 Sdl.SDL_SetWindowAlwaysOnTop(_window, value); // X11: _NET_WM_STATE_ABOVE; Wayland has no such request
         }
     }
@@ -126,7 +189,7 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
         get => _fullScreen;
         set
         {
-            if (value == _fullScreen || _disposed)
+            if (value == _fullScreen || _disposed || _window == IntPtr.Zero)
                 return;
             if (value)
                 HideDecoration();
@@ -162,7 +225,7 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
     internal bool DecorationSwitch { get; set; }
 
     /// <summary>Whether the window is borderless now (for tests).</summary>
-    internal bool IsBorderless => (Sdl.SDL_GetWindowFlags(_window) & Sdl.WINDOW_BORDERLESS) != 0;
+    internal bool IsBorderless => _window != IntPtr.Zero && (Sdl.SDL_GetWindowFlags(_window) & Sdl.WINDOW_BORDERLESS) != 0;
 
     public bool ShowCursor
     {
@@ -181,6 +244,8 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
     {
         get
         {
+            if (_window == IntPtr.Zero)
+                return 0;
             var mode = Sdl.SDL_GetCurrentDisplayMode(Sdl.SDL_GetDisplayForWindow(_window));
             return mode == null ? 0 : *(float*)(mode + Sdl.DisplayModeRefreshRate);
         }
@@ -190,9 +255,16 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
     {
         if (_disposed)
             return;
+        if (_window == IntPtr.Zero)
+        {
+            CreateNative(Math.Max(1, (int)_size.X), Math.Max(1, (int)_size.Y));
+            LinuxApplication.Register(this);
+            Sdl.SDL_StartTextInput(_window);
+        }
         _open = true;
         Sdl.SDL_ShowWindow(_window);
         Sdl.SDL_RaiseWindow(_window);
+        UpdateSize();
     }
 
     public override void Close()
@@ -200,13 +272,12 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
         if (!_open || _disposed)
             return;
         _open = false;
-        Sdl.SDL_HideWindow(_window);
-        // Wayland: the unmap is only queued in the client; nothing flushes it while the app shuts down (the window's
-        // last picture stayed for seconds after the close button, without its libdecor title bar). Wait for it here.
-        if (LinuxApplication.IsWayland)
-            Sdl.SDL_SyncWindow(_window);
         Focus(false);
         Log?.Write(RefreshRate);
+        if (DestroyOnClose)
+            DestroyNative(); // a hidden Wayland window kept its last picture on screen (WSLg): gone at once instead
+        else
+            Sdl.SDL_HideWindow(_window);
     }
 
     void Focus(bool focused)
@@ -217,6 +288,8 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
 
     void UpdateSize()
     {
+        if (_window == IntPtr.Zero)
+            return;
         int w, h, pw, ph;
         Sdl.SDL_GetWindowSize(_window, &w, &h);
         Sdl.SDL_GetWindowSizeInPixels(_window, &pw, &ph);
@@ -421,10 +494,18 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
         _surface?.Flush();
         Gpu.GRContext.Submit();
         Log?.EndFlush();
+        if (!_open || _window == IntPtr.Zero)
+        {
+            SwapsSkippedAfterClose++; // closed during the frame: nothing is presented on a closed window
+            return;
+        }
         Log?.BeginPresent();
         Sdl.SDL_GL_SwapWindow(_window);
         Log?.EndPresent();
     }
+
+    /// <summary>Frames that ended after the window was closed and were not presented (for tests).</summary>
+    internal int SwapsSkippedAfterClose { get; private set; }
 
     public override void Dispose()
     {
@@ -434,26 +515,13 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
         Log?.Write(RefreshRate);
         _disposed = true;
         _input.Dispose();
-        LinuxApplication.Unregister(this);
-        var gpu = Gpu;
         try
         {
-            gpu.MakeCurrent(_window);
-            _surface?.Dispose();
-            _target?.Dispose();
+            DestroyNative(); // nothing left to do when the window went already on close (Wayland)
         }
         finally
         {
-            // also when the context cannot be made current: the window and the app's GL context go anyway
-            try
-            {
-                gpu.Forget(_window);
-            }
-            finally
-            {
-                Sdl.SDL_DestroyWindow(_window);
-                _gpu.Dispose();
-            }
+            _gpu.Dispose(); // the app's GL context goes with its last user
         }
     }
 }

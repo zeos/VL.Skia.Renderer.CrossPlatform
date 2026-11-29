@@ -344,6 +344,51 @@ public class LinuxWindowTests
     }
 
     [Fact]
+    public void CloseDestroysTheWindowOnWaylandAndShowMakesItAgain()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        using var window = new LinuxWindow(s_app, new RectangleF(0, 0, 120, 80), "test");
+        Assert.False(window.DestroyOnClose); // the offscreen driver: hidden, as on X11
+        window.DestroyOnClose = true;        // as on Wayland
+        Assert.NotNull(window.BeginFrame());
+        window.EndFrame();
+        var id = window.Id;
+        Push(Sdl.EVENT_WINDOW_CLOSE_REQUESTED, e => Set(e, Sdl.WindowId, id));
+        LinuxApplication.Pump();
+        Assert.False(window.IsOpen);
+        Assert.False(window.HasNativeWindow);
+        Assert.Null(window.BeginFrame());
+        window.Title = "while closed";
+        window.FullScreen = true;            // nothing to do without a window, no crash
+        Assert.False(window.FullScreen);
+        Assert.Equal(120, window.ClientBounds.Width);
+        window.Show();
+        Assert.True(window.IsOpen);
+        Assert.True(window.HasNativeWindow);
+        Assert.NotEqual(id, window.Id);
+        Assert.Equal(120, window.ClientBounds.Width);
+        Assert.NotNull(window.BeginFrame()); // draws on the new window, same GL context
+        window.EndFrame();
+        window.Close();
+        window.Dispose();                    // after a close: nothing destroyed twice
+        window.Dispose();
+    }
+
+    [Fact]
+    public void AFrameEndingAfterTheCloseIsNotPresented()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        using var window = new LinuxWindow(s_app, new RectangleF(0, 0, 100, 100), "test");
+        window.DestroyOnClose = true;
+        Assert.NotNull(window.BeginFrame());
+        window.Close();                       // the patch closes it during its frame
+        window.EndFrame();
+        Assert.Equal(1, window.SwapsSkippedAfterClose);
+    }
+
+    [Fact]
     public void CloseRequestedCanKeepTheWindowOpen()
     {
         if (!OperatingSystem.IsLinux())

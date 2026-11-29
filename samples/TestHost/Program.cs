@@ -27,6 +27,8 @@ using VL.Skia.Renderer.CrossPlatform.Mac;
 //   --togglefullscreen N (Windows, Linux) full screen on and off every N seconds
 //   --closeevent N      (Linux) after N seconds SDL gets a close request for the window, as from its close button
 //   --slowexit N        (Windows, Linux) the patch takes N seconds to dispose, as an app with a slow shutdown
+//   --keepalive N       (Windows, Linux) something holds the app alive (as VL.WebRenderer's server) until N seconds
+//                       after the window closed
 var options = Options.Parse(args);
 Out.Log($"start: pid {Environment.ProcessId}, args [{string.Join(' ', args)}]");
 if (options.NotOnThisSystem() is { } unsupported)
@@ -49,11 +51,11 @@ using (var host = new ConsoleAppHost(c => new Patch(c, options), s => { ((Patch)
 Out.Log($"host ended: exit code {Patch.ExitCode}");
 return Patch.ExitCode;
 
-sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool SelfTest, bool Lifecycle, bool Empty, CommonSpace Space, RectangleF Bounds, string? Modal, string? Offscreen, double Deactivate, bool TwoWindows = false, string Title = "Renderer (Cross-Platform) test", bool Quit = false, double ToggleFullScreen = 0, double CloseEvent = 0, double SlowExit = 0)
+sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool SelfTest, bool Lifecycle, bool Empty, CommonSpace Space, RectangleF Bounds, string? Modal, string? Offscreen, double Deactivate, bool TwoWindows = false, string Title = "Renderer (Cross-Platform) test", bool Quit = false, double ToggleFullScreen = 0, double CloseEvent = 0, double SlowExit = 0, double KeepAlive = 0)
 {
     public static Options Parse(string[] args)
     {
-        double maxFps = 60, seconds = 0, deactivate = 0; string? shot = null; bool self = false, life = false, empty = false, two = false; string? modal = null, offscreen = null; var title = "Renderer (Cross-Platform) test"; var quit = false; double toggle = 0, closeEvent = 0, slowExit = 0;
+        double maxFps = 60, seconds = 0, deactivate = 0; string? shot = null; bool self = false, life = false, empty = false, two = false; string? modal = null, offscreen = null; var title = "Renderer (Cross-Platform) test"; var quit = false; double toggle = 0, closeEvent = 0, slowExit = 0, keepAlive = 0;
         var space = CommonSpace.Normalized; var bounds = default(RectangleF);
         for (int i = 0; i < args.Length; i++)
         {
@@ -73,6 +75,7 @@ sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool Se
                 case "--togglefullscreen": toggle = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--closeevent": closeEvent = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--slowexit": slowExit = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
+                case "--keepalive": keepAlive = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--title": title = args[++i]; break; // "Skia" or "": the descriptive default title
                 case "--space": space = Enum.Parse<CommonSpace>(args[++i]); break;
                 case "--bounds":
@@ -81,7 +84,7 @@ sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool Se
                     break;
             }
         }
-        return new(maxFps, seconds, shot, self, life, empty, space, bounds, modal, offscreen, deactivate, two, title, quit, toggle, closeEvent, slowExit);
+        return new(maxFps, seconds, shot, self, life, empty, space, bounds, modal, offscreen, deactivate, two, title, quit, toggle, closeEvent, slowExit, keepAlive);
     }
 
     /// <summary>The options given that this system's test patch does not have (null: none), instead of ignoring them.</summary>
@@ -282,7 +285,7 @@ sealed class WindowPatch : IDisposable
         var created = Stopwatch.StartNew();
         _renderer = new RendererNode(context, options.Bounds);
         _layer = new TestLayer("") { Empty = options.Empty };
-        if (options.Quit)
+        if (options.Quit || options.KeepAlive > 0)
             _server = context.AppHost.KeepAlive(); // as a web server keeps an export alive
         Out.Log($"renderer created in {created.Elapsed.TotalMilliseconds:F0} ms, window {(_renderer.Window != null ? "open" : "none")}");
     }
@@ -357,15 +360,25 @@ sealed class WindowPatch : IDisposable
         if (_options.Seconds > 0 && t > _options.Seconds && !_closed)
         {
             _closed = true;
+            _closedAt = t;
             Out.Log("closing the window (--seconds)");
             _renderer.Window?.Close();
         }
         if (!isOpen && !_closed)
         {
             _closed = true;
+            _closedAt = t;
             Out.Log($"window closed after {_frames} frames");
         }
+        if (_options.KeepAlive > 0 && _closed && _server != null && t - _closedAt > _options.KeepAlive)
+        {
+            Out.Log($"keep-alive released {_options.KeepAlive} s after the close");
+            _server.Dispose();
+            _server = null;
+        }
     }
+
+    double _closedAt;
 
     // --modal menu: opens the system menu at frame 60 (Alt+Space: DefWindowProc's menu loop), closes it after 60
     // frames run inside the loop; the frames must go on in it at the patch's rate
