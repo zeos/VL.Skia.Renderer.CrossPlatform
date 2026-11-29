@@ -74,8 +74,63 @@ internal abstract class OffscreenTarget : IDisposable
     /// The CPU targets: the image itself.</summary>
     public virtual SKImage? ReadAsync() => Image;
 
+    /// <summary>The colour space of the surfaces and images: sRGB as VL.Skia's Renderer (OffScreen); on Windows linear
+    /// sRGB when VL.Skia's render context is set to a linear colour space.</summary>
+    public virtual SKColorSpace ColorSpace => SKColorSpace.CreateSrgb();
+
+    /// <summary>Readbacks that may be in flight at once (<see cref="BeginRead"/>).</summary>
+    public virtual int MaxReads => SyncResults;
+
+    const int SyncResults = 4;
+    readonly long[] _syncTokens = new long[SyncResults];
+    readonly bool[] _syncOk = new bool[SyncResults];
+    int _nextSync;
+
+    /// <summary>
+    /// Starts copying the current frame (after <see cref="End"/>) into <paramref name="destination"/> (rows of
+    /// <paramref name="rowBytes"/>, <see cref="Size"/>). False: no frame, a busy readback or an unsupported request.
+    /// The CPU target and this default: copies at once (waits for the GPU), <see cref="PollRead"/> says Done.
+    /// </summary>
+    public virtual bool BeginRead(IntPtr destination, int rowBytes, SKColorType colorType, out long token)
+    {
+        token = 0;
+        var image = Image;
+        if (!CanRead(destination, rowBytes, colorType) || image == null)
+            return false;
+        var ok = image.ReadPixels(new SKImageInfo(Size.X, Size.Y, colorType, SKAlphaType.Premul, ColorSpace), destination, rowBytes, 0, 0);
+        token = ReadTokens.Next();
+        _syncTokens[_nextSync] = token;
+        _syncOk[_nextSync] = ok;
+        _nextSync = (_nextSync + 1) % SyncResults;
+        return true;
+    }
+
+    /// <summary>Where the readback of <paramref name="token"/> stands; Done and Failed use the token up.</summary>
+    public virtual OffscreenReadStatus PollRead(long token)
+    {
+        for (int i = 0; i < SyncResults; i++)
+        {
+            if (_syncTokens[i] != token || token == 0)
+                continue;
+            _syncTokens[i] = 0;
+            return _syncOk[i] ? OffscreenReadStatus.Done : OffscreenReadStatus.Failed;
+        }
+        return OffscreenReadStatus.Failed;
+    }
+
+    /// <summary>A frame to read, memory to read into, 4-byte RGBA or BGRA.</summary>
+    protected bool CanRead(IntPtr destination, int rowBytes, SKColorType colorType)
+        => Current >= 0 && destination != IntPtr.Zero && PixelCopy.IsSupported(colorType) && rowBytes >= Size.X * 4;
+
     /// <summary>The GPU resources are gone (device lost): the next <see cref="Begin"/> makes a new ring.</summary>
-    protected void Invalidate() => (Current, _failed) = (-1, false);
+    protected void Invalidate()
+    {
+        (Current, _failed) = (-1, false);
+        CancelReads();
+    }
+
+    /// <summary>Readbacks in flight fail (the GPU context went): they report Failed.</summary>
+    protected virtual void CancelReads() { }
 
     /// <summary>Frees <paramref name="free"/> <see cref="RingSize"/> frames from now (its argument: whether the GPU
     /// context is alive, so GPU objects may be deleted). Allocates: only for size changes, not per frame.</summary>

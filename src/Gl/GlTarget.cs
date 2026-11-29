@@ -26,6 +26,7 @@ internal abstract unsafe class GlTarget : OffscreenTarget
     readonly SKSurface?[] _surfaces = new SKSurface?[RingSize];
     readonly SKImage?[] _images = new SKImage?[RingSize];
     readonly Readback _readback;
+    readonly GlRead[] _reads = [new(), new(), new()];
     int _maxSize; // GL_MAX_TEXTURE_SIZE of the context, asked on the first Create
 
     /// <param name="internalFormat">GL format of the textures (BGRA8_EXT on ANGLE, RGBA8 elsewhere).</param>
@@ -78,8 +79,8 @@ internal abstract unsafe class GlTarget : OffscreenTarget
         for (int i = 0; i < RingSize; i++)
         {
             var backend = _backendTextures[i] = new GRBackendTexture(size.X, size.Y, false, new GRGlTextureInfo(TEXTURE_2D, _textures[i], _internalFormat));
-            _surfaces[i] = SKSurface.Create(gr, backend, GRSurfaceOrigin.TopLeft, 1, _colorType);
-            _images[i] = SKImage.FromTexture(gr, backend, GRSurfaceOrigin.TopLeft, _colorType, SKAlphaType.Premul);
+            _surfaces[i] = SKSurface.Create(gr, backend, GRSurfaceOrigin.TopLeft, 1, _colorType, ColorSpace);
+            _images[i] = SKImage.FromTexture(gr, backend, GRSurfaceOrigin.TopLeft, _colorType, SKAlphaType.Premul, ColorSpace);
             if (_surfaces[i] == null || _images[i] == null)
                 return false;
         }
@@ -107,6 +108,138 @@ internal abstract unsafe class GlTarget : OffscreenTarget
         if (Current < 0 || Context is not { } gr)
             return _readback.Latest;
         return _readback.ReadAsync(gr, _framebuffers[Current], Size, _readFormat);
+    }
+
+    /// <summary>The framebuffer of the current frame's texture (for a copy from it), 0 before the first.</summary>
+    protected uint CurrentFramebuffer => Current >= 0 ? _framebuffers[Current] : 0;
+
+    /// <summary>GL's format of the textures (BGRA on ANGLE, RGBA elsewhere) as Skia's color type.</summary>
+    protected SKColorType TextureColorType => _colorType;
+
+    public override int MaxReads => _reads.Length;
+
+    /// <summary>
+    /// GL readback into the caller's memory: glReadPixels into a pixel pack buffer of the slot with a fence behind it,
+    /// no waiting; <see cref="PollRead"/> maps the buffer once the fence signalled and copies the rows (red and blue
+    /// swapped when the caller wants the other order). Context current, main thread. A read allocates nothing (a
+    /// slot's buffer grows with the size).
+    /// </summary>
+    public override bool BeginRead(IntPtr destination, int rowBytes, SKColorType colorType, out long token)
+    {
+        token = 0;
+        if (!CanRead(destination, rowBytes, colorType) || Context is not { } gr)
+            return false;
+        GlRead? read = null;
+        foreach (var r in _reads)
+            if (r.Token == 0)
+            {
+                read = r;
+                break;
+            }
+        if (read == null)
+            return false;
+        var bytes = (nint)Size.X * Size.Y * 4;
+        if (read.Buffer == 0)
+        {
+            uint buffer;
+            glGenBuffers(1, &buffer);
+            read.Buffer = buffer;
+            read.Capacity = 0;
+        }
+        glBindBuffer(PIXEL_PACK_BUFFER, read.Buffer);
+        if (read.Capacity < bytes)
+        {
+            glBufferData(PIXEL_PACK_BUFFER, bytes, null, STREAM_READ);
+            read.Capacity = bytes;
+        }
+        glBindFramebuffer(FRAMEBUFFER, _framebuffers[Current]);
+        glPixelStorei(PACK_ROW_LENGTH, 0);
+        glPixelStorei(PACK_ALIGNMENT, 4);
+        glReadPixels(0, 0, Size.X, Size.Y, _readFormat, UNSIGNED_BYTE, null); // into the buffer: no waiting
+        read.Fence = glFenceSync(SYNC_GPU_COMMANDS_COMPLETE, 0);
+        glBindFramebuffer(FRAMEBUFFER, 0);
+        glBindBuffer(PIXEL_PACK_BUFFER, 0);
+        glFlush(); // the fence must reach the GPU, or it never signals
+        gr.ResetContext();
+        (read.Destination, read.RowBytes, read.ColorType, read.Width, read.Height) = (destination, rowBytes, colorType, Size.X, Size.Y);
+        read.Token = token = ReadTokens.Next();
+        return true;
+    }
+
+    public override OffscreenReadStatus PollRead(long token)
+    {
+        if (token == 0)
+            return OffscreenReadStatus.Failed;
+        foreach (var read in _reads)
+        {
+            if (read.Token != token)
+                continue;
+            if (read.Fence == IntPtr.Zero)
+            {
+                read.Reset();
+                return OffscreenReadStatus.Failed; // cancelled: the context went
+            }
+            var status = glClientWaitSync(read.Fence, 0, 0);
+            if (status != ALREADY_SIGNALED && status != CONDITION_SATISFIED && status != WAIT_FAILED)
+                return OffscreenReadStatus.Pending;
+            glDeleteSync(read.Fence);
+            read.Fence = IntPtr.Zero;
+            var ok = false;
+            if (status != WAIT_FAILED)
+            {
+                var bytes = (nint)read.Width * read.Height * 4;
+                glBindBuffer(PIXEL_PACK_BUFFER, read.Buffer);
+                var mapped = glMapBufferRange(PIXEL_PACK_BUFFER, 0, bytes, MAP_READ_BIT);
+                if (mapped != null)
+                {
+                    PixelCopy.CopyRows((byte*)mapped, read.Width * 4, (byte*)read.Destination, read.RowBytes, read.Width, read.Height,
+                        swapRedBlue: read.ColorType != _colorType);
+                    glUnmapBuffer(PIXEL_PACK_BUFFER);
+                    ok = true;
+                }
+                glBindBuffer(PIXEL_PACK_BUFFER, 0);
+                Context?.ResetContext();
+            }
+            read.Reset();
+            return ok ? OffscreenReadStatus.Done : OffscreenReadStatus.Failed;
+        }
+        return OffscreenReadStatus.Failed;
+    }
+
+    protected override void CancelReads()
+    {
+        // The GL names died with the context: forget them, the reads report Failed
+        foreach (var read in _reads)
+            (read.Buffer, read.Fence, read.Capacity) = (0, IntPtr.Zero, 0);
+    }
+
+    /// <summary>Frees the readback buffers (context current and alive); reads in flight report Failed.</summary>
+    void DeleteReads()
+    {
+        foreach (var read in _reads)
+        {
+            if (read.Fence != IntPtr.Zero)
+                glDeleteSync(read.Fence);
+            if (read.Buffer != 0)
+            {
+                var buffer = read.Buffer;
+                glDeleteBuffers(1, &buffer);
+            }
+            (read.Buffer, read.Fence, read.Capacity) = (0, IntPtr.Zero, 0);
+        }
+    }
+
+    sealed class GlRead
+    {
+        public uint Buffer;
+        public nint Capacity;
+        public IntPtr Fence;
+        public long Token;
+        public IntPtr Destination;
+        public int RowBytes, Width, Height;
+        public SKColorType ColorType;
+
+        public void Reset() => (Token, Destination) = (0, IntPtr.Zero);
     }
 
     /// <summary>The ring of the old size: its images may still be drawn for a frame, so it goes two frames later.</summary>
@@ -150,6 +283,7 @@ internal abstract unsafe class GlTarget : OffscreenTarget
         gr.Flush();
         gr.Submit();
         _readback.Clear(deleteGl: true);
+        DeleteReads();
         DisposeSkia();
         fixed (uint* textures = _textures)
             glDeleteTextures(RingSize, textures);

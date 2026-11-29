@@ -23,6 +23,9 @@ exported apps.
 - **Renderer (OffScreen Cross-Platform)**: use it in place of VL.Skia's Renderer (OffScreen). Result is a GPU image that
   every renderer of the app draws without a copy.
 
+For libraries: `OffscreenSurface`, the same off-screen rendering from code, with readback into your own memory
+without waiting (see [docs/development.md](docs/development.md)).
+
 Pins that differ from VL.Skia:
 
 | Node | Pin | |

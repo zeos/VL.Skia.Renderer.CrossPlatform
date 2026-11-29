@@ -31,6 +31,8 @@ internal static unsafe class Gles
     public const uint RENDERER = 0x1F01;
     public const uint NO_ERROR = 0;
     public const uint MAX_TEXTURE_SIZE = 0x0D33;
+    public const uint READ_FRAMEBUFFER = 0x8CA8, DRAW_FRAMEBUFFER = 0x8CA9;
+    public const uint COLOR_BUFFER_BIT = 0x4000, NEAREST = 0x2600;
 
     static Gles() => Interop.NativeLibraries.Register();
 
@@ -66,4 +68,8 @@ internal static unsafe class Gles
     [DllImport(Lib)] public static extern IntPtr glFenceSync(uint condition, uint flags);
     [DllImport(Lib)] public static extern uint glClientWaitSync(IntPtr sync, uint flags, ulong timeout);
     [DllImport(Lib)] public static extern void glDeleteSync(IntPtr sync);
+
+    [DllImport(Lib)] public static extern void glBlitFramebuffer(int srcX0, int srcY0, int srcX1, int srcY1, int dstX0, int dstY0, int dstX1, int dstY1, uint mask, uint filter);
+    /// <summary>OES_EGL_image (ANGLE exports it): a texture on an EGLImage (Windows: a D3D11 texture).</summary>
+    [DllImport(Lib)] public static extern void glEGLImageTargetTexture2DOES(uint target, IntPtr image);
 }

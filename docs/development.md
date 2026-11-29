@@ -96,6 +96,41 @@ wheel, type text. An option this system's test patch does not have ends the host
 | `VL_SKIA_OFFSCREEN_CPU=1` | Renderer (OffScreen Cross-Platform) draws on the CPU |
 | `VL_SKIA_GL=es` | Linux: no fallback to desktop OpenGL |
 | `VL_SKIA_DIP_SCALE=0` | macOS, Linux: leave VL's DIP factor at 1 (see ImGui scale below) |
+| `VL_SKIA_READBACK_GL=1` | Windows: off-screen readback through GL on the main thread instead of the readback thread (for comparison) |
+
+## Off-screen API for libraries
+
+`OffscreenSurface` (public, src/Common/OffscreenSurface.cs) is what Renderer (OffScreen Cross-Platform) is built on, for
+code such as VL.WebRenderer's layer recording:
+
+    using var s = OffscreenSurface.Create(appHost);            // CreateWithoutApp() for tests, CreateRaster() for the CPU
+    using (s.MakeCurrent())
+    {
+        var canvas = s.Begin(width, height)!.Canvas;            // a ring of two surfaces per size
+        layer.Render(...);
+        var image = s.End();                                    // GPU image, valid two frames
+        s.BeginRead(memory, rowBytes, SKColorType.Rgba8888, out var token);   // caller's memory, no waiting
+    }
+    // next frame
+    switch (s.TryCompleteRead(token)) { case OffscreenReadStatus.Done: ... case Failed: ... case Pending: ... }
+
+All surfaces of an app share its GPU context (Windows: VL.Skia's render context, so VL.Video and Stride images draw
+into it and its images draw in VL.Skia's renderers). Colours: sRGB, on Windows linear sRGB when VL.Skia is set to it.
+Readback, a few slots per surface (`MaxPendingReads`), no allocation per frame:
+
+- Windows: a GL blit into a transfer texture (D3D11, shared with a keyed mutex, seen by ANGLE through an EGLImage); the
+  readback thread opens it on a D3D11 device of its own on the same adapter, copies it to a staging texture, maps it
+  and copies the rows. VL.Skia's device is never used off the main thread. Falls back to the GL readback when that
+  cannot be set up.
+- macOS: a Metal blit into a shared buffer; the readback thread waits for the command buffer and copies the rows.
+- Linux (and the Windows fallback): glReadPixels into a pixel buffer with a fence; `TryCompleteRead` maps it once the
+  fence signalled and copies on the main thread.
+- CPU: copied at once.
+
+A device loss makes reads in flight report Failed and `Current` -1 (the caller reads that frame another way).
+Measured at 1080p, a read every frame (tests `A1080pReadback...`, RTX 4070 Ti SUPER, 2026-11-29): Windows main thread
++0.16 ms per frame (0.25 ms with drawing; VL.WebRenderer's own path 0.26 ms), the GL fallback +3.2 ms; WSL (Mesa on
+D3D12) +0.59 ms; 0 bytes allocated on the main thread on both. macOS: not run yet.
 
 ## ImGui scale on macOS and Linux
 

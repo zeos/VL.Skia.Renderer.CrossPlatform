@@ -8,9 +8,7 @@ using VL.Model;
 using VL.Lib.IO;
 using VL.Lib.IO.Notifications;
 using VL.Skia.CrossPlatform.Logging;
-using VL.Skia.CrossPlatform.Mac;
 using VL.Skia.CrossPlatform.Offscreen;
-using static VL.Skia.CrossPlatform.Mac.ObjC;
 
 namespace VL.Skia.CrossPlatform;
 
@@ -39,6 +37,7 @@ public sealed class OffscreenRendererNode : IDisposable
     readonly AppHost _appHost;
     readonly ILogger _logger;
     readonly FrameErrorLog _frameErrors;
+    readonly OffscreenSurface _surface;
     readonly OffscreenTarget _target;
     readonly SetSpaceUpstream2 _spaceLayer = new();
     readonly CallerInfoCache _callerInfos = new();
@@ -55,53 +54,10 @@ public sealed class OffscreenRendererNode : IDisposable
     {
         _appHost = nodeContext.AppHost;
         _logger = ConsoleMirrorLogger.Create<OffscreenRendererNode>(_appHost);
-        _target = CreateTarget(_appHost, _logger);
+        _surface = OffscreenSurface.Create(_appHost, _logger);
+        _target = _surface.Target;
         _frameErrors = new FrameErrorLog(_logger, "Renderer (OffScreen Cross-Platform)");
     }
-
-    static OffscreenTarget CreateTarget(AppHost app, ILogger logger)
-    {
-        if (Environment.GetEnvironmentVariable("VL_SKIA_OFFSCREEN_CPU") == "1")
-            return new RasterTarget();
-        if (OperatingSystem.IsMacOS())
-        {
-            try
-            {
-                return new MetalTarget(app);
-            }
-            catch (Exception e)
-            {
-                logger.LogWarning(e, "Renderer (OffScreen Cross-Platform): no Metal ({Reason}), drawing on the CPU", e.Message);
-            }
-        }
-        else if (OperatingSystem.IsWindows())
-        {
-            try
-            {
-                return CreateAngleTarget(app);
-            }
-            catch (Exception e)
-            {
-                logger.LogWarning(e, "Renderer (OffScreen Cross-Platform): no ANGLE ({Reason}), drawing on the CPU", e.Message);
-            }
-        }
-        else if (OperatingSystem.IsLinux())
-        {
-            try
-            {
-                return new Linux.LinuxGlTarget(app);
-            }
-            catch (Exception e)
-            {
-                logger.LogWarning(e, "Renderer (OffScreen Cross-Platform): no GL context ({Reason}), drawing on the CPU", e.Message);
-            }
-        }
-        return new RasterTarget();
-    }
-
-    // Own method: VL.Core.Skia's EGL types are only touched on Windows
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    static OffscreenTarget CreateAngleTarget(AppHost app) => Windows.AngleTarget.ForApp(app);
 
     /// <summary>"Metal on Apple M1", "ANGLE (NVIDIA, ...)", "OpenGL ES on ..." (Linux) or "CPU (raster)".</summary>
     public string Backend => _target.Description;
@@ -154,43 +110,18 @@ public sealed class OffscreenRendererNode : IDisposable
         }
 
         var size = new Int2(Math.Clamp(width, 1, 16384), Math.Clamp(height, 1, 16384));
-        if (_target is Windows.AngleTarget angle)
-        {
-            Egl.EglContext.Scope current;
-            try
-            {
-                current = angle.MakeCurrent();
-            }
-            catch (Exception e)
-            {
-                return NoContext(e, out rasterImage);
-            }
-            _frameErrors.Report(null);
-            using (current)
-                return Render(input, size, color, clear, space, readback, out rasterImage, out renderTime);
-        }
-        if (_target is Linux.LinuxGlTarget gl)
-        {
-            try
-            {
-                gl.MakeCurrent();
-            }
-            catch (Exception e)
-            {
-                return NoContext(e, out rasterImage);
-            }
-            _frameErrors.Report(null);
-        }
-        var pool = OperatingSystem.IsMacOS() ? objc_autoreleasePoolPush() : IntPtr.Zero;
+        OffscreenSurface.CurrentScope current;
         try
         {
-            return Render(input, size, color, clear, space, readback, out rasterImage, out renderTime);
+            current = _surface.MakeCurrent();
         }
-        finally
+        catch (Exception e)
         {
-            if (pool != IntPtr.Zero)
-                objc_autoreleasePoolPop(pool);
+            return NoContext(e, out rasterImage);
         }
+        _frameErrors.Report(null);
+        using (current)
+            return Render(input, size, color, clear, space, readback, out rasterImage, out renderTime);
     }
 
     /// <summary>The GPU context cannot be made current (device removed, driver reset): no images this frame (those of
@@ -304,6 +235,6 @@ public sealed class OffscreenRendererNode : IDisposable
         _mouseSubscription?.Dispose();
         _keyboardSubscription?.Dispose();
         _result = _raster = null;
-        _target.Dispose();
+        _surface.Dispose();
     }
 }

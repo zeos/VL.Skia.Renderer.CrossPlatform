@@ -31,6 +31,7 @@ internal sealed class MetalTarget : OffscreenTarget
     readonly SKSurface?[] _surfaces = new SKSurface?[RingSize];
     readonly SKImage?[] _images = new SKImage?[RingSize];
     readonly Readback _readback;
+    readonly MetalRead[] _reads = [new(), new(), new()];
 
     public MetalTarget(object app)
     {
@@ -63,8 +64,8 @@ internal sealed class MetalTarget : OffscreenTarget
                     return false;
                 _textures[i] = texture;
                 var backend = _backendTextures[i] = SkiaMetal.CreateBackendTexture(size.X, size.Y, texture);
-                _surfaces[i] = SKSurface.Create(Gpu.GRContext, backend, GRSurfaceOrigin.TopLeft, 1, SKColorType.Bgra8888);
-                _images[i] = SKImage.FromTexture(Gpu.GRContext, backend, GRSurfaceOrigin.TopLeft, SKColorType.Bgra8888, SKAlphaType.Premul);
+                _surfaces[i] = SKSurface.Create(Gpu.GRContext, backend, GRSurfaceOrigin.TopLeft, 1, SKColorType.Bgra8888, ColorSpace);
+                _images[i] = SKImage.FromTexture(Gpu.GRContext, backend, GRSurfaceOrigin.TopLeft, SKColorType.Bgra8888, SKAlphaType.Premul, ColorSpace);
                 if (_surfaces[i] == null || _images[i] == null)
                     return false;
             }
@@ -106,6 +107,102 @@ internal sealed class MetalTarget : OffscreenTarget
         finally
         {
             objc_autoreleasePoolPop(pool);
+        }
+    }
+
+    public override int MaxReads => _reads.Length;
+
+    /// <summary>
+    /// Readback into the caller's memory off the main thread: a blit copies the frame into a shared Metal buffer of the
+    /// slot behind the frame's work; the readback thread waits for that command buffer and copies the rows (red and blue
+    /// swapped for RGBA). The main thread only encodes and commits. A read allocates nothing (a slot's buffer grows
+    /// with the size).
+    /// </summary>
+    public override bool BeginRead(IntPtr destination, int rowBytes, SKColorType colorType, out long token)
+    {
+        token = 0;
+        if (!CanRead(destination, rowBytes, colorType))
+            return false;
+        var read = WorkerReadSlot.FindIdle(_reads);
+        if (read == null)
+            return false;
+        var bytes = (ulong)Size.X * (ulong)Size.Y * 4;
+        var pool = objc_autoreleasePoolPush();
+        try
+        {
+            if (read.Capacity < bytes)
+            {
+                if (read.Buffer != IntPtr.Zero)
+                    V(read.Buffer, Sel.Release);
+                read.Buffer = P(Gpu.Device, Sel.NewBufferWithLength, bytes, ResourceStorageModeShared);
+                read.Capacity = read.Buffer != IntPtr.Zero ? bytes : 0;
+                if (read.Buffer == IntPtr.Zero)
+                    return false;
+            }
+            var command = P(Gpu.Queue, Sel.CommandBuffer);
+            var blit = P(command, Sel.BlitCommandEncoder);
+            CopyTextureToBuffer(blit, Sel.CopyFromTextureToBuffer, _textures[Current], 0, 0, new MTLOrigin(0, 0, 0),
+                new MTLSize((ulong)Size.X, (ulong)Size.Y, 1), read.Buffer, 0, (ulong)Size.X * 4, bytes);
+            V(blit, Sel.EndEncoding);
+            V(command, Sel.Commit);
+            read.Command = P(command, Sel.Retain); // released by the readback thread
+        }
+        finally
+        {
+            objc_autoreleasePoolPop(pool);
+        }
+        (read.Destination, read.RowBytes, read.ColorType, read.Width, read.Height) = (destination, rowBytes, colorType, Size.X, Size.Y);
+        read.Cancelled = false;
+        read.Token = token = ReadTokens.Next();
+        read.SetState(WorkerReadSlot.Queued);
+        ReadWorker.Enqueue(read);
+        return true;
+    }
+
+    public override OffscreenReadStatus PollRead(long token) => WorkerReadSlot.Poll(_reads, token);
+
+    sealed class MetalRead : WorkerReadSlot
+    {
+        public IntPtr Buffer, Command; // Buffer: main thread (made, grown, freed when idle); Command: handed over
+        public ulong Capacity;
+
+        public override unsafe bool Complete()
+        {
+            var pool = objc_autoreleasePoolPush();
+            try
+            {
+                var command = Command;
+                Command = IntPtr.Zero;
+                V(command, Sel.WaitUntilCompleted);
+                var status = L(command, Sel.Status);
+                V(command, Sel.Release);
+                if (status != StatusCompleted)
+                    return false;
+                PixelCopy.CopyRows((byte*)P(Buffer, Sel.Contents), (nint)Width * 4, (byte*)Destination, RowBytes, Width, Height,
+                    swapRedBlue: ColorType != SKColorType.Bgra8888);
+                return true;
+            }
+            finally
+            {
+                objc_autoreleasePoolPop(pool);
+            }
+        }
+    }
+
+    /// <summary>Waits briefly for reads in flight and frees the slots' buffers.</summary>
+    void DisposeReads()
+    {
+        var deadline = Environment.TickCount64 + 500;
+        foreach (var read in _reads)
+            while (read.State == WorkerReadSlot.Queued && Environment.TickCount64 < deadline)
+                Thread.Sleep(1);
+        foreach (var read in _reads)
+        {
+            if (read.State == WorkerReadSlot.Queued)
+                continue; // still in use: leaked rather than freed under the GPU
+            if (read.Buffer != IntPtr.Zero)
+                V(read.Buffer, Sel.Release);
+            (read.Buffer, read.Capacity) = (IntPtr.Zero, 0);
         }
     }
 
@@ -158,6 +255,7 @@ internal sealed class MetalTarget : OffscreenTarget
     public override void Dispose()
     {
         base.Dispose();
+        DisposeReads();
         _readback.Dispose();
         _gpu.Dispose();
     }

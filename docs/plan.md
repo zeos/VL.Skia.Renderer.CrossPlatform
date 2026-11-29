@@ -132,6 +132,10 @@ Next session (after the pause of 2026-11-28):
     2026-11-29, docs/development.md). Upstream, for January (no issue or PR filed yet): VL.ImGui.Skia's ToSkiaLayer
     should take font atlas scale, ScaleAllSizes and ImGuiConversion from `caller.Scaling` per caller, and DisplaySize
     as ViewportBounds / Scaling, instead of `DIPHelpers.DIPFactor()`; then the package's workaround goes.
+18. Public off-screen API `OffscreenSurface` for VL.WebRenderer (2026-11-29, docs/development.md): readback into the
+    caller's memory, off the main thread on Windows (D3D11 readback thread) and macOS (Metal), GL pixel buffers on
+    Linux; Renderer (OffScreen Cross-Platform) built on it. Tested on Windows and WSL; macOS (Metal readback thread)
+    not run yet. Next: VL.WebRenderer's LayerToImage and layer recorder on it (item 10).
 
 ## History
 
