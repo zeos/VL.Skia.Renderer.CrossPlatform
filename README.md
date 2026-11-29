@@ -11,12 +11,12 @@ it runs on Windows.
 
 <table>
 <tr>
-<td align="center" width="50%"><a href="docs/images/hero-patch.png"><img src="docs/images/hero-patch.png" width="420" alt="The Demo_CrossPlatform help patch in vvvv"></a><br><b>The patch in vvvv</b><br><sub>help/Demo_CrossPlatform.vl<br>Skia layers into Renderer (Cross-Platform);<br>its Info output is the text in the window</sub></td>
-<td align="center" width="50%"><a href="docs/images/hero-windows.png"><img src="docs/images/hero-windows.png" width="420" alt="The demo on Windows: Win32, ANGLE on Direct3D 11"></a><br><b>Windows</b><br><sub>Windows 10.0.26300 · Win32<br>OpenGL ES (ANGLE, Direct3D 11, VL.Skia's render context)<br>NVIDIA GeForce RTX 4070 Ti SUPER<br>1379 x 1609 px, scale 2 · VSync on</sub></td>
+<td align="center" width="50%"><a href="docs/images/hero-patch.png"><img src="docs/images/hero-patch.png" width="420" alt="The Demo_CrossPlatform help patch in vvvv"></a><br><b>The patch in vvvv</b><br><sub>help/Demo_CrossPlatform.vl: Skia layers into Renderer (Cross-Platform); its Info output is the text in the window</sub></td>
+<td align="center" width="50%"><a href="docs/images/hero-windows.png"><img src="docs/images/hero-windows.png" width="420" alt="The demo on Windows: Win32, ANGLE on Direct3D 11"></a><br><b>Windows</b><br><sub>OS: Windows 10.0.26300.0<br>Windowing: Win32<br>Graphics: Direct3D 11 via ANGLE, NVIDIA GeForce RTX 4070 Ti SUPER<br>Scale: 2 (1379 x 1609 px)<br>VSync: on, display 32 Hz (Remote Desktop)<br>Skia: SkiaSharp 2.88.8, native 88.1</sub></td>
 </tr>
 <tr>
-<td align="center" width="50%"><a href="docs/images/hero-macos.png"><img src="docs/images/hero-macos.png" width="420" alt="The demo on macOS: AppKit, Metal"></a><br><b>macOS</b><br><sub>macOS 26.6.1 · AppKit<br>Metal<br>Apple M1<br>1380 x 1610 px, scale 2 · VSync on, 60 Hz</sub></td>
-<td align="center" width="50%"><a href="docs/images/hero-linux.png"><img src="docs/images/hero-linux.png" width="420" alt="The demo on Linux: SDL on Wayland, OpenGL ES"></a><br><b>Linux (WSL, Wayland)</b><br><sub>Ubuntu 24.04.5 LTS · SDL 3.4.20 (Wayland)<br>OpenGL ES 3.1 (EGL), Mesa 25.2.8 on D3D12<br>NVIDIA GeForce RTX 4070 Ti SUPER<br>1378 x 1608 px, scale 2 · VSync on, 60 Hz</sub></td>
+<td align="center" width="50%"><a href="docs/images/hero-macos.png"><img src="docs/images/hero-macos.png" width="420" alt="The demo on macOS: AppKit, Metal"></a><br><b>macOS</b><br><sub>OS: macOS 26.6.1<br>Windowing: AppKit<br>Graphics: Metal, Apple M1<br>Scale: 2 (1380 x 1610 px)<br>VSync: on, display 60 Hz<br>Skia: SkiaSharp 2.88.8, native 88.1</sub></td>
+<td align="center" width="50%"><a href="docs/images/hero-linux.png"><img src="docs/images/hero-linux.png" width="420" alt="The demo on Linux: SDL on Wayland, OpenGL ES"></a><br><b>Linux (WSL, Wayland)</b><br><sub>OS: Ubuntu 24.04.5 LTS<br>Windowing: SDL 3.4.20 (wayland)<br>Graphics: OpenGL ES 3.1 (Mesa 25.2.8 on D3D12), NVIDIA GeForce RTX 4070 Ti SUPER<br>Scale: 2 (1378 x 1608 px)<br>VSync: on, display 60 Hz<br>Skia: SkiaSharp 2.88.8, native 88.1</sub></td>
 </tr>
 </table>
 <p align="center"><sub>One patch (<code>Demo_CrossPlatform</code> in the help), the same picture on all three systems. Click an image for
