@@ -79,6 +79,12 @@ Linux export a **Console application** (on Windows a Window application works to
   Gatekeeper: run `xattr -dr com.apple.quarantine AppName` in its folder once, then start it.
 - **Linux:** copy the folder over, run `chmod +x AppName`, then start it. The app uses Wayland when it can, otherwise
   X11, and KMS/DRM without a desktop. In WSL2, set `GALLIUM_DRIVER=d3d12` to use the GPU.
+- **Fonts:** Windows fonts such as Segoe UI are missing on macOS and Linux, so a patch that needs a specific font
+  should ship the font file with the export.
+
+> [!WARNING]
+> Many font licenses (most desktop fonts) do not allow embedding the font in an app or passing it on. Ship only fonts
+> whose license permits that (for example the SIL Open Font License) and keep the license text beside the font file.
 
 ## Platforms
 

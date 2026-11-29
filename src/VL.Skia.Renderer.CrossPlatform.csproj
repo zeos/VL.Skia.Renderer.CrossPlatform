@@ -73,7 +73,7 @@
   <!-- nuget.org shows the packed README without the repository around it: relative images and links lead nowhere and
        mermaid is not drawn. Before packing, README.md is written to $(NuGetReadme) with images pointing to
        raw.githubusercontent.com and other relative links to github.com (blob/main), the mermaid chart replaced by one
-       sentence and HTML comments dropped. README.md itself stays as it is for GitHub. -->
+       sentence, HTML comments dropped and GitHub alerts made plain blockquotes. README.md itself stays as it is for GitHub. -->
   <UsingTask TaskName="MakeNuGetReadme" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
     <ParameterGroup>
       <Source ParameterType="System.String" Required="true" />
@@ -87,6 +87,9 @@
       <Code Type="Fragment" Language="cs"><![CDATA[
 var text = File.ReadAllText(Source).Replace("\r\n", "\n");
 text = Regex.Replace(text, @"<!--.*?-->\n?", "", RegexOptions.Singleline);
+// GitHub alerts (> [!WARNING]) as a plain blockquote with a bold title: nuget.org does not draw them
+text = Regex.Replace(text, @"^> \[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*$",
+    m => "> **" + m.Groups[1].Value.Substring(0, 1) + m.Groups[1].Value.Substring(1).ToLowerInvariant() + "**", RegexOptions.Multiline);
 text = Regex.Replace(text, @"```mermaid\n.*?```",
     "Renderer (Cross-Platform) draws your layer in a native window: Win32 with ANGLE on Direct3D 11 on Windows, AppKit with Metal on macOS, SDL 3 with EGL and OpenGL ES on Linux (X11, Wayland or KMS/DRM). Renderer (OffScreen Cross-Platform) draws it into an image on the same GPU.",
     RegexOptions.Singleline);
