@@ -434,6 +434,40 @@ public class LinuxWindowTests
     }
 
     [Fact]
+    public void Ctrl2ReadsTheWindowsGlFramebufferBack()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "vlskia-glcapture-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using var window = new LinuxWindow(s_app, new RectangleF(0, 0, 64, 48), "capture");
+            var surface = window.BeginFrame();
+            Assert.NotNull(surface);
+            surface!.Canvas.Clear(new SKColor(255, 0, 0));
+            using (var green = new SKPaint { Color = new SKColor(0, 255, 0) })
+                surface.Canvas.DrawRect(0, 0, 10000, 4, green); // the top rows: the PNG must not be upside down
+            var capture = new FrameCapture { FolderOverride = folder };
+            capture.Request();
+            capture.AfterRender(surface, "capture", Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+            window.EndFrame();
+            capture.LastSave.Wait(); // not await: the GL window must be disposed on this thread
+            var file = Assert.Single(Directory.GetFiles(folder, "capture *.png"));
+            using var bitmap = SKBitmap.Decode(file);
+            Assert.Equal(window.SizeInPixels.X, bitmap.Width);
+            var pixel = bitmap.GetPixel(bitmap.Width / 2, bitmap.Height / 2);
+            Assert.Equal((byte)255, pixel.Red); // GL_RGB8 with a bottom-left origin read back right side up and in color
+            Assert.Equal((byte)0, pixel.Blue);
+            Assert.Equal((byte)255, bitmap.GetPixel(bitmap.Width / 2, 1).Green); // top stays top (GL is bottom-left)
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+                Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
     public void AWindowMadeAgainKeepsItsPlaceForVSync()
     {
         if (!OperatingSystem.IsLinux())
