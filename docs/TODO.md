@@ -15,7 +15,9 @@ The short list for users is the TODO in the [README](../README.md); this is the 
 - [x] Render Time and Client Bounds outputs; the window object (Window) in place of the WinForms Form
 - [x] Save Bounds, Bound to Document, Dialog If Document Changed (editor)
 - [x] Always On Top (a channel, Ctrl+T toggles it; macOS Cmd+T)
-- 🔴 Always On Top on Wayland: the protocol has no such request
+- 🔴 Always On Top and window position on Wayland: the protocol has neither request (the system places the window)
+- [ ] Check on a real Wayland desktop (GNOME, KDE) that `SDL_VIDEO_DRIVER=x11` (XWayland) gives always on top and
+      the window position, at the cost of sharpness on a scaled screen and ImGui at scale 1
 - [x] Commands and Enable Keyboard Shortcuts
 - [x] F11 and Alt+Enter full screen, Ctrl+1 shows the patch
 - [x] Ctrl+2 screenshot (macOS: Cmd+2): a PNG of the next frame in

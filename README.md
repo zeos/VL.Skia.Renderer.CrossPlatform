@@ -111,7 +111,9 @@ flowchart LR
 - Linux: VSync works, but frame timing is not yet tuned to the display as on Windows and macOS, so now and then a
   frame can come a refresh late.
 - macOS: accents and input methods (dead keys, CJK) don't compose.
-- Wayland: no always on top, and the system places the window.
+- Wayland: no always on top, and the system places the window. Starting the app with `SDL_VIDEO_DRIVER=x11` runs it
+  through XWayland, where both should work, but the window is not sharp on a scaled screen and ImGui stays at scale 1
+  (not yet tested on a Wayland desktop).
 - No Extend Into Title Bar (vvvv's Skia Renderer has it).
 
 Workarounds the package relies on:
