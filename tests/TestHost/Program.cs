@@ -22,6 +22,7 @@ using VL.Skia.Renderer.CrossPlatform.Mac;
 //                       (Windows, Linux: without a window, only the off-screen renderer)
 //   --twowindows        (macOS) a second window: shared GRContext, input per window, pacing, handover
 //   --deactivate N      (macOS) the app becomes inactive after N seconds; pacing must not change
+//   --shortcuts         (macOS) Cmd+2 and F2 posted into the app's queue: a PNG of the window's size, the meter drawn
 //   --empty             draw nothing and log the managed allocations per frame of the renderer itself
 //   --space NAME        Normalized (default), DIP, DIPTopLeft, PixelTopLeft
 //   --bounds X,Y,W,H    initial client bounds in DIP
@@ -53,11 +54,11 @@ using (var host = new ConsoleAppHost(c => new Patch(c, options), s => { ((Patch)
 Out.Log($"host ended: exit code {Patch.ExitCode}");
 return Patch.ExitCode;
 
-sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool SelfTest, bool Lifecycle, bool Empty, CommonSpace Space, RectangleF Bounds, string? Modal, string? Offscreen, double Deactivate, bool TwoWindows = false, string Title = "Renderer (Cross-Platform) test", bool Quit = false, double ToggleFullScreen = 0, double CloseEvent = 0, double SlowExit = 0, double KeepAlive = 0)
+sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool SelfTest, bool Lifecycle, bool Empty, CommonSpace Space, RectangleF Bounds, string? Modal, string? Offscreen, double Deactivate, bool TwoWindows = false, string Title = "Renderer (Cross-Platform) test", bool Quit = false, double ToggleFullScreen = 0, double CloseEvent = 0, double SlowExit = 0, double KeepAlive = 0, bool Shortcuts = false)
 {
     public static Options Parse(string[] args)
     {
-        double maxFps = 60, seconds = 0, deactivate = 0; string? shot = null; bool self = false, life = false, empty = false, two = false; string? modal = null, offscreen = null; var title = "Renderer (Cross-Platform) test"; var quit = false; double toggle = 0, closeEvent = 0, slowExit = 0, keepAlive = 0;
+        double maxFps = 60, seconds = 0, deactivate = 0; string? shot = null; bool self = false, life = false, empty = false, two = false; string? modal = null, offscreen = null; var title = "Renderer (Cross-Platform) test"; var quit = false; var shortcuts = false; double toggle = 0, closeEvent = 0, slowExit = 0, keepAlive = 0;
         var space = CommonSpace.Normalized; var bounds = default(RectangleF);
         for (int i = 0; i < args.Length; i++)
         {
@@ -74,6 +75,7 @@ sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool Se
                 case "--offscreen": offscreen = i + 1 < args.Length && !args[i + 1].StartsWith("--") ? args[++i] : ""; break;
                 case "--lifecycle": life = true; break;
                 case "--quit": quit = true; break;
+                case "--shortcuts": shortcuts = true; break;
                 case "--togglefullscreen": toggle = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--closeevent": closeEvent = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--slowexit": slowExit = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
@@ -86,7 +88,7 @@ sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool Se
                     break;
             }
         }
-        return new(maxFps, seconds, shot, self, life, empty, space, bounds, modal, offscreen, deactivate, two, title, quit, toggle, closeEvent, slowExit, keepAlive);
+        return new(maxFps, seconds, shot, self, life, empty, space, bounds, modal, offscreen, deactivate, two, title, quit, toggle, closeEvent, slowExit, keepAlive, shortcuts);
     }
 
     /// <summary>The options given that this system's test patch does not have (null: none), instead of ignoring them.</summary>
@@ -123,6 +125,7 @@ sealed class Patch : IDisposable
     readonly RendererNode _renderer;
     readonly TestLayer _layer;
     readonly SelfTest? _selfTest;
+    readonly ShortcutTest? _shortcuts;
     readonly LifecycleTest? _lifecycle;
     readonly ModalTest? _modal;
     readonly OffscreenTest? _offscreen;
@@ -140,6 +143,8 @@ sealed class Patch : IDisposable
         // What MainLoop's Max FPS does: 0 means as fast as possible
         if (context.AppHost.Services.GetService(typeof(VL.Lib.Animation.IFrameClock)) is VL.Lib.Animation.FrameClock clock)
             clock.DesiredTimeDifference = options.MaxFps > 0 ? 1 / options.MaxFps : 0;
+        // What the package's initializer does at the start of an export: VL's DIP factor from the main screen's scale
+        DipScale.Apply(context.AppHost);
         _sinceCreate = Stopwatch.StartNew();
         _renderer = new RendererNode(context, options.Bounds);
         Out.Log($"renderer created in {_sinceCreate.Elapsed.TotalMilliseconds:F0} ms");
@@ -147,6 +152,8 @@ sealed class Patch : IDisposable
         _layer = new TestLayer(window.DeviceName) { Empty = options.Empty };
         if (options.SelfTest)
             _selfTest = new SelfTest(window, _layer);
+        if (options.Shortcuts)
+            _shortcuts = new ShortcutTest(_renderer, window);
         if (options.Lifecycle)
             _lifecycle = new LifecycleTest(window);
         if (options.Offscreen != null)
@@ -229,11 +236,12 @@ sealed class Patch : IDisposable
         }
 
         _selfTest?.Update(_frames);
+        _shortcuts?.Update(_frames);
         _lifecycle?.Update(_frames);
         _modal?.Update(_frames);
         if (_twoWindows is { Done: true } && !_closed)
             _closed = true; // both windows closed by the test
-        if ((_modal is { Done: true } || _offscreen is { Done: true }) && !_closed)
+        if ((_modal is { Done: true } || _offscreen is { Done: true } || _shortcuts is { Done: true }) && !_closed)
         {
             _closed = true;
             _renderer.Window!.Close();

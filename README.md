@@ -139,7 +139,8 @@ Workarounds the package relies on:
 - WSLg: the window-edge resize cursors are still double size.
 - Linux: tune frame timing to the display, as on Windows and macOS.
 - macOS text input: dead keys and input methods.
-- Fix the occasional late frame on macOS (about one every 7 s at 60 Hz) and test 120 Hz.
+- macOS: now and then the window server shows a frame a refresh late although it was presented on time (0 to 5 per
+  minute on an M1, more while other apps draw); test on a 120 Hz display.
 - Remeasure Windows frame timings.
 - Test moving windows between screens with different DPI.
 - Test on real touch screens.
