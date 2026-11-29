@@ -391,10 +391,36 @@ public class LinuxWindowTests
             return;
         using var window = new LinuxWindow(s_app, new RectangleF(0, 0, 100, 100), "test");
         window.DestroyOnClose = true;
-        Assert.NotNull(window.BeginFrame());
-        window.Close();                       // the patch closes it during its frame
+        var surface = window.BeginFrame();
+        Assert.NotNull(surface);
+        window.Close();                       // the patch closes it during its frame (a layer's Render)
+        Assert.False(window.IsOpen);
+        Assert.True(window.HasNativeWindow);  // still there: the frame goes on drawing into its surface
+        surface!.Canvas.Clear(SKColors.Red);  // as the renderer does after the layer (restore, F2 meter, Ctrl+2)
+        surface.Canvas.DrawRect(0, 0, 10, 10, new SKPaint());
         window.EndFrame();
         Assert.Equal(1, window.SwapsSkippedAfterClose);
+        Assert.False(window.HasNativeWindow); // destroyed at the end of the frame
+        window.Show();                        // and made again
+        Assert.True(window.HasNativeWindow);
+        Assert.NotNull(window.BeginFrame());
+        window.EndFrame();
+    }
+
+    [Fact]
+    public void ClosedAndShownAgainWithinAFrameKeepsTheWindow()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        using var window = new LinuxWindow(s_app, new RectangleF(0, 0, 100, 100), "test");
+        window.DestroyOnClose = true;
+        Assert.NotNull(window.BeginFrame());
+        var id = window.Id;
+        window.Close();
+        window.Show();
+        window.EndFrame();
+        Assert.True(window.HasNativeWindow);
+        Assert.Equal(id, window.Id);
     }
 
     [Fact]

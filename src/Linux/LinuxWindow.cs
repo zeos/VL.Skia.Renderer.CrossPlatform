@@ -261,6 +261,7 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
             LinuxApplication.Register(this);
             Sdl.SDL_StartTextInput(_window);
         }
+        _destroyPending = false; // closed and shown again within one frame: the window stays
         _open = true;
         Sdl.SDL_ShowWindow(_window);
         Sdl.SDL_RaiseWindow(_window);
@@ -274,11 +275,20 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
         _open = false;
         Focus(false);
         Log?.Write(RefreshRate);
-        if (DestroyOnClose)
+        if (DestroyOnClose && _inFrame)
+        {
+            // The frame still draws into this window's surface: hide it now, destroy it in EndFrame
+            Sdl.SDL_HideWindow(_window);
+            _destroyPending = true;
+        }
+        else if (DestroyOnClose)
             DestroyNative(); // a hidden Wayland window kept its last picture on screen (WSLg): gone at once instead
         else
             Sdl.SDL_HideWindow(_window);
     }
+
+    // Between BeginFrame (a surface given out) and EndFrame; a Wayland close in it destroys the window at EndFrame
+    bool _inFrame, _destroyPending;
 
     void Focus(bool focused)
     {
@@ -454,6 +464,7 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
     /// window cannot draw or the context cannot be made current (<see cref="FrameError"/>, tried again next frame).</summary>
     public SKSurface? BeginFrame()
     {
+        _inFrame = false;
         if (!CanDraw)
             return null;
         var gpu = Gpu;
@@ -485,18 +496,25 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
         }
         Log?.EndDrawable(IntPtr.Zero);
         Log?.SetSize(_pixels.X, _pixels.Y, false);
+        _inFrame = _surface != null;
         return _surface;
     }
 
     /// <summary>Sends Skia's drawing to GL and presents it.</summary>
     public void EndFrame()
     {
+        _inFrame = false;
         _surface?.Flush();
         Gpu.GRContext.Submit();
         Log?.EndFlush();
         if (!_open || _window == IntPtr.Zero)
         {
             SwapsSkippedAfterClose++; // closed during the frame: nothing is presented on a closed window
+            if (_destroyPending)
+            {
+                _destroyPending = false;
+                DestroyNative();
+            }
             return;
         }
         Log?.BeginPresent();
