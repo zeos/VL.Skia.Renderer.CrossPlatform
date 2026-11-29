@@ -11,6 +11,7 @@ using VL.Skia.CrossPlatform.Mac;
 // Options:
 //   --maxfps N          MainLoop's Max FPS (0: as fast as possible); default 60
 //   --seconds N         close the window after N seconds (the app should then end by itself)
+//   --quit              hold the app alive as a server would, then Quit at frame 60 (AppQuit): the app must end
 //   --title TEXT        the Title pin ("Skia": the descriptive default title)
 //   --screenshot PATH   capture the window to PATH after 2 seconds (macOS: screencapture -l; else the drawable read back)
 //   --selftest          (macOS) post synthetic AppKit input events and check the notifications the layer gets
@@ -45,11 +46,11 @@ using (var host = new ConsoleAppHost(c => new Patch(c, options), s => { ((Patch)
 Out.Log($"host ended: exit code {Patch.ExitCode}");
 return Patch.ExitCode;
 
-sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool SelfTest, bool Lifecycle, bool Empty, CommonSpace Space, RectangleF Bounds, string? Modal, string? Offscreen, double Deactivate, bool TwoWindows = false, string Title = "Renderer (Cross-Platform) test")
+sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool SelfTest, bool Lifecycle, bool Empty, CommonSpace Space, RectangleF Bounds, string? Modal, string? Offscreen, double Deactivate, bool TwoWindows = false, string Title = "Renderer (Cross-Platform) test", bool Quit = false)
 {
     public static Options Parse(string[] args)
     {
-        double maxFps = 60, seconds = 0, deactivate = 0; string? shot = null; bool self = false, life = false, empty = false, two = false; string? modal = null, offscreen = null; var title = "Renderer (Cross-Platform) test";
+        double maxFps = 60, seconds = 0, deactivate = 0; string? shot = null; bool self = false, life = false, empty = false, two = false; string? modal = null, offscreen = null; var title = "Renderer (Cross-Platform) test"; var quit = false;
         var space = CommonSpace.Normalized; var bounds = default(RectangleF);
         for (int i = 0; i < args.Length; i++)
         {
@@ -65,6 +66,7 @@ sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool Se
                 case "--deactivate": deactivate = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--offscreen": offscreen = i + 1 < args.Length && !args[i + 1].StartsWith("--") ? args[++i] : ""; break;
                 case "--lifecycle": life = true; break;
+                case "--quit": quit = true; break;
                 case "--title": title = args[++i]; break; // "Skia" or "": the descriptive default title
                 case "--space": space = Enum.Parse<CommonSpace>(args[++i]); break;
                 case "--bounds":
@@ -73,7 +75,7 @@ sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool Se
                     break;
             }
         }
-        return new(maxFps, seconds, shot, self, life, empty, space, bounds, modal, offscreen, deactivate, two, title);
+        return new(maxFps, seconds, shot, self, life, empty, space, bounds, modal, offscreen, deactivate, two, title, quit);
     }
 
     /// <summary>The options given that this system's test patch does not have (null: none), instead of ignoring them.</summary>
@@ -274,8 +276,12 @@ sealed class WindowPatch : IDisposable
         var created = Stopwatch.StartNew();
         _renderer = new RendererNode(context, options.Bounds);
         _layer = new TestLayer("") { Empty = options.Empty };
+        if (options.Quit)
+            _server = context.AppHost.KeepAlive(); // as a web server keeps an export alive
         Out.Log($"renderer created in {created.Elapsed.TotalMilliseconds:F0} ms, window {(_renderer.Window != null ? "open" : "none")}");
     }
+
+    IDisposable? _server;
 
     public static int Run(Options options)
     {
@@ -294,6 +300,11 @@ sealed class WindowPatch : IDisposable
         var before = GC.GetAllocatedBytesForCurrentThread();
         _renderer.Update(_layer, _options.Title, new Color4(0.08f, 0.09f, 0.12f, 1), true, _options.Space,
             true, true, null, true, true, -1f, true, out var isOpen, out var renderTime);
+        if (_options.Quit && _frames == 60)
+        {
+            _renderer.Window?.Close(); // the window closes as on Cmd+Q; the server keeps the app alive
+            Out.Log("quit: " + (VL.Skia.CrossPlatform.AppQuit.Request(VL.Core.AppHost.CurrentOrGlobal, m => Out.Log(m)) ? "requested" : "not requested"));
+        }
         if (_frames >= 120)
             _alloc += GC.GetAllocatedBytesForCurrentThread() - before;
         _frames++;

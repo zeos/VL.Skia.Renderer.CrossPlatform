@@ -96,7 +96,21 @@ wheel, type text. An option this system's test patch does not have ends the host
 | `VL_SKIA_OFFSCREEN_CPU=1` | Renderer (OffScreen Cross-Platform) draws on the CPU |
 | `VL_SKIA_GL=es` | Linux: no fallback to desktop OpenGL |
 | `VL_SKIA_DIP_SCALE=0` | macOS, Linux: leave VL's DIP factor at 1 (see ImGui scale below) |
+| `VL_SKIA_QUIT_TIMEOUT=s` | macOS export, Quit: seconds the clean shutdown may take before the process is ended (default 5, 0: never) |
 | `VL_SKIA_READBACK_GL=1` | Windows: off-screen readback through GL on the main thread instead of the readback thread (for comparison) |
+
+## Quit (macOS)
+
+Cmd+Q (and Quit in the app menu or the Dock) closes the app's windows. In an export it also ends the app
+(src/Common/AppQuit.cs): an exported app runs while anything holds its keep-alive (`AppHost.KeepAlive()`: our windows,
+but also e.g. VL.WebRenderer's server), so closing the windows alone left such an app running. Quit sets the host's
+keep-alive count (the private field `refCount` of VL.AppServices.AppHostBase) to 0, so the host's own loop ends after
+the frame, disposes the patch (nodes, servers) and returns, as when the last window closes. A watchdog ends the
+process after 5 s if that hangs (`VL_SKIA_QUIT_TIMEOUT`); without the field (another vvvv) only the watchdog quits.
+In the editor only the windows close (vvvv keeps running). Windows and Linux are unchanged: the close button closes
+the window, and the app ends when nothing else keeps it alive, as with VL.Skia's Renderer in an export. TestHost
+`--quit` holds the app alive as a server would and quits at frame 60 (Windows and WSL: patch disposed, host ended,
+exit 0, 2026-11-29).
 
 ## Window title
 

@@ -1,3 +1,4 @@
+using VL.Core;
 using System.Runtime.InteropServices;
 using VL.Skia.CrossPlatform.Interop;
 using static VL.Skia.CrossPlatform.Mac.ObjC;
@@ -254,10 +255,19 @@ internal static unsafe class MacApplication
     [UnmanagedCallersOnly]
     static ulong ShouldTerminate(IntPtr self, IntPtr sel, IntPtr app)
     {
-        // Quit (Cmd+Q): each window open now closes in its next Update, the app ends when none is left. Once only: a
+        // Quit (Cmd+Q): each window open now closes in its next Update. In an export the whole app ends (AppQuit: also
+        // when something else keeps it alive, e.g. a web server). In the editor only the windows close; once only: a
         // window the patch opens again afterwards stays open
         foreach (var window in s_windows.Values)
             window.RequestQuit();
-        return 0; // NSTerminateCancel
+        try
+        {
+            AppQuit.Request(AppHost.CurrentOrGlobal, message => Console.WriteLine("VL.Skia.CrossPlatform: " + message));
+        }
+        catch (Exception)
+        {
+            // never throw into AppKit
+        }
+        return 0; // NSTerminateCancel: the app ends through its own loop (patch disposed), not exit() inside AppKit
     }
 }
