@@ -1,0 +1,58 @@
+# On a tag v* (e.g. v0.1.0): build, test, pack, and create a DRAFT GitHub release with the .nupkg attached.
+# Nothing is pushed to nuget.org; publishing the release and the package stays manual.
+# Run by hand (workflow_dispatch) it builds, tests and packs only, and keeps the .nupkg as a workflow artifact.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Version matches the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          [xml]$p = Get-Content src/VL.Skia.Renderer.CrossPlatform.csproj
+          $version = ($p.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ })[0]
+          $tag = '${{ github.ref_name }}'.Substring(1)
+          if ($version -ne $tag) { throw "csproj Version $version does not match tag $tag" }
+          if (-not (Test-Path "docs/release-notes/v$tag.md")) { throw "docs/release-notes/v$tag.md is missing" }
+
+      - name: Build
+        run: dotnet build src -c Release -nologo
+
+      - name: Test
+        run: dotnet test tests/VL.Skia.Renderer.CrossPlatform.Tests -c Release -nologo
+
+      - name: Pack
+        run: dotnet pack src -c Release -o artifacts/pack -nologo
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nupkg
+          path: artifacts/pack/*.nupkg
+
+      - name: Draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = '${{ github.ref_name }}'
+          gh release create $tag (Get-ChildItem artifacts/pack/*.nupkg).FullName `
+            --draft --verify-tag `
+            --title "VL.Skia.Renderer.CrossPlatform $($tag.Substring(1))" `
+            --notes-file "docs/release-notes/$tag.md"
