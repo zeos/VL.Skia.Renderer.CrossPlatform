@@ -8,8 +8,9 @@
 The Skia renderer you know from VL.Skia, in a native window on Windows, macOS and Linux. Patch once, and your
 exported app runs on a Mac or a Linux box just as it runs on Windows.
 
-<!-- Hero: one demo patch on three systems. Save the screenshots as docs/images/hero-windows.png,
-     hero-macos.png and hero-linux.png, then remove this comment's first and last line.
+<!-- Hero: the demo patch, then its output on three systems. Save the screenshots as docs/images/hero-patch.png,
+     hero-windows.png, hero-macos.png and hero-linux.png, then remove this comment's first and last line.
+<p align="center"><img src="docs/images/hero-patch.png" width="820" alt="The demo patch"></p>
 <table><tr>
 <td align="center"><img src="docs/images/hero-windows.png" width="260" alt="Windows"><br><sub>Windows</sub></td>
 <td align="center"><img src="docs/images/hero-macos.png" width="260" alt="macOS"><br><sub>macOS</sub></td>
