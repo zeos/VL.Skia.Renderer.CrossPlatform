@@ -106,9 +106,9 @@ Workarounds the package relies on:
   screen.
 - **Cmd+Q.** To quit a Mac export that something else keeps alive, the package resets VL's keep-alive count by
   reflection.
-- **ImGui fonts.** On macOS and Linux, VL.ImGui can't find system fonts (it looks them up the Windows way) and falls
-  back to a tiny pixel font. VL.ImGui.CrossPlatform fixes that with a real system font. If it is in your patch, our
-  renderers ask it to swap the font in; if not, nothing happens. You can use either package without the other.
+- **ImGui fonts.** vvvv's ImGui looks fonts up the Windows way, so on macOS and Linux it finds none and falls back to
+  a tiny pixel font that doesn't scale with the display. If you also add VL.ImGui.CrossPlatform, our renderers ask it
+  to swap in a sharp system font at the display's scale. Without it, nothing changes. Neither package needs the other.
 - **Windows typing.** vvvv's message loop swallows typed characters, so the window hooks them back in.
 
 ## TODO
@@ -142,9 +142,9 @@ VL.Skia.Renderer.CrossPlatform is MIT licensed and free to use, see [LICENSE](LI
 Keep the copyright notice, and ship the third-party notices with your app (exports get them automatically). No
 warranty.
 
-**vvvv:** the MIT license covers this package only. vvvv gamma has its own license: free for evaluation,
-non-commercial use and open-source projects; any commercial use needs a per-developer license. See
-[vvvv licensing](https://vvvv.org/licensing/).
+**vvvv:** the MIT license covers this package only. vvvv has its own license: free for evaluation, non-commercial
+use, FOSS development and teaching; any commercial use, including academic research and NPOs, needs a per-developer
+license. See [vvvv licensing](https://vvvv.org/licensing/).
 
 The package ships SDL 3 for Linux (zlib license, see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)). On macOS
 and Linux it uses SkiaSharp's native libraries from NuGet (MIT; Skia itself is BSD-3-Clause). On Windows it draws
