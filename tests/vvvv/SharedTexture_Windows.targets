@@ -1,0 +1,4 @@
+<Project>
+  <!-- vvvv's export imports this: VL.Skia.Renderer.CrossPlatform from this repo (build/FromSource.targets) -->
+  <Import Project="..\..\build\FromSource.targets" Condition="Exists('$(MSBuildThisFileDirectory)..\..\src\VL.Skia.Renderer.CrossPlatform.csproj')" />
+</Project>
