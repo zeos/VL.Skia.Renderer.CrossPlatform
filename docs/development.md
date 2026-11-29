@@ -36,7 +36,7 @@ tools/winforms-standin/    stand-in System.Windows.Forms.dll for macOS/Linux exp
 tools/MainThreadProbe/     VL's console host with a probe: which thread the mainloop runs on
 tools/frames.py            summary of a VL_SKIA_FRAME_LOG csv
 tools/zip-mac.py           zips an export for the Mac with the executable bits kept
-README.md, DEVELOPMENT.md, PARITY.md (VL.Skia parity checklist), images/ (README pictures)
+docs/                      development.md (this file), TODO.md (the VL.Skia parity checklist), images/ (README pictures)
 ```
 
 VL.Core, VL.Core.Skia and SkiaSharp 2.88.8 are compile-only references (vvvv provides them).
@@ -262,7 +262,7 @@ Tests: ImGuiFontHookTests, against a stand-in assembly made at test time with th
 
 Open checks by hand: Dialog If Document Changed with Cancel (the window stays open) in the editor; Cmd+T / Always On
 Top on the Mac; the macOS Metal readback thread of OffscreenSurface. The user-facing open list is the README's TODO,
-the detailed one [PARITY.md](PARITY.md).
+the detailed one [TODO.md](TODO.md).
 
 ## Exports from this repository
 

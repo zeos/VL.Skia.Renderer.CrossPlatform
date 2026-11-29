@@ -1,7 +1,7 @@
-# VL.Skia parity
+# TODO: VL.Skia parity
 
 What vvvv's built-in Skia Renderer (VL.Skia, Windows only) offers, and where VL.Skia.Renderer.CrossPlatform stands.
-The short list for users is the TODO in the [README](README.md); this is the detailed checklist.
+The short list for users is the TODO in the [README](../README.md); this is the detailed checklist.
 
 - [x] done
 - [ ] to do
