@@ -16,7 +16,7 @@
     <VLVersion>2026.8.0-0392-g3c6e4e5632</VLVersion>
 
     <!-- Package (dotnet pack src -c Release -o artifacts/pack): the layout of a vvvv pack, .vl document and help at
-         the root, lib/net10.0, libSDL3.so under runtimes/linux-*/native (docs/development.md) -->
+         the root, lib/net10.0, libSDL3.so under runtimes/linux-*/native (DEVELOPMENT.md) -->
     <PackageId>VL.Skia.Renderer.CrossPlatform</PackageId>
     <Version>0.1.0-alpha.16</Version>
     <Authors>zeos</Authors>

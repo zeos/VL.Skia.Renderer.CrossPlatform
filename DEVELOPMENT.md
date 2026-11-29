@@ -36,7 +36,7 @@ tools/winforms-standin/    stand-in System.Windows.Forms.dll for macOS/Linux exp
 tools/MainThreadProbe/     VL's console host with a probe: which thread the mainloop runs on
 tools/frames.py            summary of a VL_SKIA_FRAME_LOG csv
 tools/zip-mac.py           zips an export for the Mac with the executable bits kept
-docs/                      plan.md (status and open work), vl-skia-survey.md, spike/
+README.md, DEVELOPMENT.md, PARITY.md (VL.Skia parity checklist), images/ (README pictures)
 ```
 
 VL.Core, VL.Core.Skia and SkiaSharp 2.88.8 are compile-only references (vvvv provides them).
@@ -223,6 +223,46 @@ Tests: ImGuiFontHookTests, against a stand-in assembly made at test time with th
   on Windows, none on Linux. Only the oldest drawn window waits for VSync.
 - **Touch cancel rule.** VL has no TouchCancel yet (vvvv/VL.StandardLibs#728). Every contact that went down gets its
   TouchUp on cancel, capture loss, focus loss, hide and dispose; held buttons and keys are released the same way.
+
+## Decisions and findings
+
+- **No GLFW.** AppKit through the ObjC runtime on macOS, SDL 3 on Linux (touch, KMS/DRM), Win32 on Windows, also in
+  the editor (no VL.Skia renderer-window fallback).
+- **One GPU context per app.** Metal on macOS, EGL + GL ES 3 on Linux, and on Windows VL.Core.Skia's own render
+  context (ANGLE on Direct3D 11, the one VL.Skia uses: Result goes between renderers without a copy).
+- **Stock SkiaSharp 2.88.8** as vvvv ships it. The net6.0 SkiaSharp has no public Metal API, but libSkiaSharp has the
+  native functions: `gr_direct_context_make_metal` and `gr_backendrendertarget_new_metal` are called directly and
+  wrapped through SkiaSharp's internal constructors.
+- **0 managed allocations per frame; GL only on the main thread.** Readback stays Off / Sync / Async.
+- **Console exports only on macOS and Linux.** vvvv's export host is hard-coded: Console application →
+  `VL.App.ConsoleHost.ConsoleAppHost`, Window application → WinForms (net10.0-windows only). ConsoleAppHost runs the
+  mainloop on the thread that calls Main (a SingleThreadedSynchronizationContext), so patch Update runs on the process
+  main thread where AppKit needs it; nothing else pumps the run loop, so the window node pumps events from its Update
+  (checked with tools/MainThreadProbe, vvvv 0392). An export ends after the first frame unless something holds
+  `AppHost.KeepAlive()`. VL's host replaces Console.Out with a writer that loses line breaks: logging writes to stdout
+  directly.
+- **Ctrl+S** does not save, as in VL.Skia's Renderer: the editor's command list has only the quad menu's shortcuts
+  (Ctrl+Alt+S saves all); Save is in the active document's menu, which only the editor's own windows handle.
+- **Ctrl+2 and F2** as VL.Skia's Renderer (VL.StandardLibs, SkiaRendererNode): Ctrl+2 calls the editor's
+  `IScreenshotService.ScreenshotHandle(hwnd)` on Windows; where there is none (macOS, Linux, exports) the next frame goes
+  to a PNG in the Pictures folder. F2 shows a performance meter of our own over the layer (VL.Skia draws its PerfMeter
+  on the patch side, not reachable from a C# renderer).
+- **Upstream.** VL.ImGui.Skia's ToSkiaLayer should take font atlas scale, ScaleAllSizes and ImGuiConversion from
+  `caller.Scaling` per caller (DisplaySize = ViewportBounds / Scaling) instead of `DIPHelpers.DIPFactor()`; then the DIP
+  factor workaround goes. vvvv is working on exporting VL.Skia on macOS/Linux (forum.vvvv.org/t/25316); when it lands,
+  drop the WinForms stand-in.
+- **Later, in other packages.** VL.WebRenderer's LayerToImage becomes a hidden alias of Renderer (OffScreen
+  Cross-Platform) on OffscreenSurface. Cross-platform video is a separate package (FFmpeg, AVFoundation). VL.Avalonia
+  could draw straight into the renderer's GPU canvas on macOS and Linux (needs VL.Avalonia on net10.0 and HarfBuzzSharp
+  natives in exports; Avalonia 11 matches SkiaSharp 2.88).
+- **Measured** (2026-11-27): macOS M1 export at 60 Hz with the phase lock, mainloop interval 16.667 ms, about one frame
+  per 7 s still shown a vsync late; Metal shader warm-up ~50 ms with a warm cache, 3–4 s once with an empty one.
+  Windows (RTX 4070 Ti SUPER, over RDP) 60.09 fps, no frame over 23 ms. Off-screen GPU time M1 0.6–0.9 ms at 1080p,
+  RTX 0.3–0.5 ms. WSLg 59.9 fps.
+
+Open checks by hand: Dialog If Document Changed with Cancel (the window stays open) in the editor; Cmd+T / Always On
+Top on the Mac; the macOS Metal readback thread of OffscreenSurface. The user-facing open list is the README's TODO,
+the detailed one [PARITY.md](PARITY.md).
 
 ## Exports from this repository
 

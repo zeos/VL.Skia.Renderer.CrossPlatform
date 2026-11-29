@@ -1,0 +1,67 @@
+# VL.Skia parity
+
+What vvvv's built-in Skia Renderer (VL.Skia, Windows only) offers, and where VL.Skia.Renderer.CrossPlatform stands.
+The short list for users is the TODO in the [README](README.md); this is the detailed checklist.
+
+- [x] done
+- [ ] to do
+- 🔴 not possible, with the reason
+- ⚪ not planned, with the reason
+
+## Renderer → Renderer (Cross-Platform)
+
+- [x] Layer in a native window on Windows, macOS and Linux, in the editor and in exports
+- [x] Pins Bounds, Input, Title, Color, Clear, Space, Show Cursor, VSync, Enabled
+- [x] Render Time and Client Bounds outputs; the window object (Window) in place of the WinForms Form
+- [x] Save Bounds, Bound to Document, Dialog If Document Changed (editor)
+- [x] Always On Top (a channel, Ctrl+T toggles it; macOS Cmd+T)
+- 🔴 Always On Top on Wayland: the protocol has no such request
+- [x] Commands and Enable Keyboard Shortcuts
+- [x] F11 and Alt+Enter full screen, Ctrl+1 shows the patch
+- [ ] Ctrl+2 screenshot (being built)
+- [ ] F2 performance meter (being built)
+- [ ] Extend Into Title Bar and Title Bar Interaction Width
+- [ ] Form Bounds Notifications (a bounds-changed observable)
+- [x] Show the window again and bring it to the front (Window: Show)
+
+## Renderer (OffScreen) → Renderer (OffScreen Cross-Platform)
+
+- [x] Layer into an image on the GPU (Metal, GL ES, ANGLE), CPU fallback
+- [x] Mouse and Keyboard forwarded to the layer
+- [x] Readback Off, Sync, Async (Raster Image)
+- [ ] Mouse positions mapped onto a scaled or moved Result
+
+## Input
+
+- [x] Mouse and keyboard as VL notifications (macOS: Command counts as Control)
+- [x] Text input (Windows incl. IME results, Linux)
+- [ ] macOS text input: dead keys and input methods
+- [x] Touch on Windows (WM_POINTER) and Linux (SDL); every contact gets its TouchUp
+- [x] macOS trackpad: precise scrolling, pinch and rotate gestures
+- [ ] macOS raw trackpad touches and touchscreen Macs as touch notifications
+
+## Display and timing
+
+- [x] VSync, high-DPI (Retina, Wayland scaling), moves between screens picked up
+- [x] Frames locked to the display on Windows and macOS; Background FPS
+- [ ] Frames locked to the display on Linux
+- [ ] Fix the occasional late frame on macOS; test 120 Hz
+- [x] Frames keep running while a window is moved or resized (Windows, macOS)
+
+## GPU context and VL.Skia nodes
+
+- [x] Own GPU context per app: Metal (macOS), EGL + GL ES 3 (Linux), VL.Skia's ANGLE context (Windows)
+- [x] VL.Skia's drawing, layer, image and camera nodes, VL.Skia3d and VL.ImGui.Skia draw in both renderers
+- [x] ImGui at the display's scale on macOS and Linux (DIP factor set at start)
+- [ ] Per-window ImGui scale (upstream, in VL.ImGui)
+- [x] Images reach VL.Skia nodes as raster images where they need one (Readback), so VL.Skia's ANGLE-only read-back
+      helper is not needed
+- [ ] Drop the WinForms stand-in once VL.Skia's RenderWindow (Upcoming Experimental) no longer uses FormClosingEventArgs
+
+## Not taken over
+
+- ⚪ RenderWindow (Upcoming Experimental): vvvv's own WinForms window patch; its behaviour (Alt+Enter, bounds) is in
+  Renderer (Cross-Platform)
+- ⚪ FromSharedHandle (D3D11 shared textures): Windows interop, out of scope for now
+- ⚪ GPU video nodes (VideoSourceToSKImage and others): D3D11 only; cross-platform video is a separate package
+- ⚪ Obsolete SkiaRenderer operations (BoundsChanged, SetSize)

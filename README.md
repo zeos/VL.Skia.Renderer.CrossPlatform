@@ -9,13 +9,13 @@ vvvv's built-in Skia Renderer (VL.Skia) only runs on Windows. This package bring
 native window, to Windows, macOS and Linux. Patch once, and your exported app runs on a Mac or a Linux box just as
 it runs on Windows.
 
-<!-- Hero: the demo patch, then its output on three systems. Save the screenshots as docs/images/hero-patch.png,
+<!-- Hero: the demo patch, then its output on three systems. Save the screenshots as images/hero-patch.png,
      hero-windows.png, hero-macos.png and hero-linux.png, then remove this comment's first and last line.
-<p align="center"><img src="docs/images/hero-patch.png" width="820" alt="The demo patch"></p>
+<p align="center"><img src="images/hero-patch.png" width="820" alt="The demo patch"></p>
 <table><tr>
-<td align="center"><img src="docs/images/hero-windows.png" width="260" alt="Windows"><br><sub>Windows</sub></td>
-<td align="center"><img src="docs/images/hero-macos.png" width="260" alt="macOS"><br><sub>macOS</sub></td>
-<td align="center"><img src="docs/images/hero-linux.png" width="260" alt="Linux"><br><sub>Linux</sub></td>
+<td align="center"><img src="images/hero-windows.png" width="260" alt="Windows"><br><sub>Windows</sub></td>
+<td align="center"><img src="images/hero-macos.png" width="260" alt="macOS"><br><sub>macOS</sub></td>
+<td align="center"><img src="images/hero-linux.png" width="260" alt="Linux"><br><sub>Linux</sub></td>
 </tr></table>
 -->
 
@@ -47,9 +47,9 @@ The help patches show the rest. Start with `Demo_CrossPlatform` and `HowTo_Skia3
 You need vvvv gamma 8.0 or later. Open the Package Manager (Ctrl+F3), switch to **Browse Packs**, search for
 VL.Skia.Renderer.CrossPlatform and click **Add**. The help patches are in the Help Browser (F1).
 
-Working from source? See [docs/development.md](docs/development.md#use-from-source).
+Working from source? See [DEVELOPMENT.md](DEVELOPMENT.md#use-from-source).
 
-<!-- <img src="docs/images/install.png" width="820" alt="Adding the package in the Package Manager"> -->
+<!-- <img src="images/install.png" width="820" alt="Adding the package in the Package Manager"> -->
 
 ## Exporting
 
@@ -119,15 +119,19 @@ Workarounds the package relies on:
 - Off-screen: map mouse positions onto a scaled or moved Result.
 - Add a HowTo_OffScreen help patch.
 - Extend Into Title Bar, as in vvvv's Skia Renderer.
+- Bounds-changed notifications, as vvvv's Skia Renderer has them.
+- macOS: raw trackpad touches and touchscreen Macs as touch input.
 - Per-window ImGui scale, in VL.ImGui itself.
 - Drop the WinForms stand-in once VL.Skia's document no longer references WinForms (its RenderWindow (Upcoming
   Experimental) node uses FormClosingEventArgs).
 - Package icon.
 
+The detailed checklist against vvvv's Skia Renderer: [PARITY.md](PARITY.md).
+
 ## Contributing
 
 Issues and pull requests are welcome; questions and showcases go to [forum.vvvv.org](https://forum.vvvv.org).
-Building, tests and debug switches: [docs/development.md](docs/development.md).
+Building, tests and debug switches: [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## License
 
