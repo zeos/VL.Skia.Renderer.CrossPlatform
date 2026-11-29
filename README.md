@@ -13,7 +13,7 @@ it runs on Windows.
 <table><tr>
 <td align="center"><img src="docs/images/hero-windows.png" width="260" alt="The demo on Windows: Win32, ANGLE on Direct3D 11"><br><sub>Windows</sub></td>
 <td align="center"><img src="docs/images/hero-macos.png" width="260" alt="The demo on macOS: AppKit, Metal"><br><sub>macOS</sub></td>
-<td align="center"><img src="docs/images/hero-linux.png" width="260" alt="The demo on Linux: SDL on Wayland, OpenGL ES"><br><sub>Linux</sub></td>
+<td align="center"><img src="docs/images/hero-linux.png" width="260" alt="The demo on Linux: SDL on Wayland, OpenGL ES"><br><sub>Linux (WSL, Wayland)</sub></td>
 </tr></table>
 <p align="center"><sub>One patch (<code>Demo_CrossPlatform</code> in the help), the same picture on all three systems.</sub></p>
 
