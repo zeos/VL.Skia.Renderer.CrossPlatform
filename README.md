@@ -1,103 +1,172 @@
 # VL.Skia.Renderer.CrossPlatform
 
-GPU-accelerated Skia windows and off-screen rendering for vvvv gamma on Windows, macOS and Linux, in the editor and in
-exported apps.
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Windows x64](https://img.shields.io/badge/Windows-x64-0078D6)
+![macOS arm64](https://img.shields.io/badge/macOS-arm64-000000)
+![Linux x64 | arm64](https://img.shields.io/badge/Linux-x64%20%7C%20arm64-FCC624)
 
-<!-- Hero image: docs/images/hero.png (the patch and the same window on Windows, macOS and Linux) -->
+Skia windows for vvvv gamma on Windows, macOS and Linux. The renderer you know from VL.Skia, in a native window on
+every system, GPU-accelerated, in the editor and in exported apps. Made for patches that have to run on a Mac or a Linux
+box as they run on Windows.
 
-## Getting started
+<!-- Hero: one demo patch on three systems. Save the screenshots as docs/images/hero-windows.png,
+     hero-macos.png and hero-linux.png, then remove this comment's first and last line.
+<table><tr>
+<td align="center"><img src="docs/images/hero-windows.png" width="260" alt="Windows"><br><sub>Windows</sub></td>
+<td align="center"><img src="docs/images/hero-macos.png" width="260" alt="macOS"><br><sub>macOS</sub></td>
+<td align="center"><img src="docs/images/hero-linux.png" width="260" alt="Linux"><br><sub>Linux</sub></td>
+</tr></table>
+-->
 
-- Needs vvvv gamma 8.0 (preview 0392 or later). An exported app needs the .NET 10 runtime.
-- Install, for now as a source package:
-  1. Clone https://github.com/zeos/VL.Skia.Renderer.CrossPlatform into a folder of its own, for example
-     `C:\vvvv-packages\VL.Skia.Renderer.CrossPlatform`.
-  2. Build it once: `dotnet build src -c Release`.
-  3. Start vvvv with the parent folder as a package repository: `vvvv.exe --package-repositories "C:\vvvv-packages"`.
-- Later from vvvv's Package Manager (not available yet): open it with Ctrl+F3, choose Browse Packs, find
-  VL.Skia.Renderer.CrossPlatform and click Add. vvvv then references it in the active document.
-- Help patches are in the Help Browser (F1), for example HowTo_Skia3D.
+**Contents:** [Features](#features) · [Install](#install) · [A short tour](#a-short-tour) · [Platforms](#platforms) ·
+[How it works](#how-it-works) · [Limitations](#limitations) · [TODO](#todo) · [Contributing](#contributing) ·
+[License](#license)
 
-## Usage
+## Features
 
-- **Renderer (Cross-Platform)**: use it in place of VL.Skia's Renderer. Same Layer, input and Space handling, in a
-  native window on every system.
-- **Renderer (OffScreen Cross-Platform)**: use it in place of VL.Skia's Renderer (OffScreen). Result is a GPU image that
-  every renderer of the app draws without a copy.
+| | |
+|---|---|
+| **Renderer (Cross-Platform)** | In place of VL.Skia's Renderer: same Layer, input and Space handling, in a native window on every system |
+| **Renderer (OffScreen Cross-Platform)** | In place of VL.Skia's Renderer (OffScreen): a GPU image every renderer of the app draws without a copy; Readback Off, Sync or Async |
+| **Window title** | Left at "Skia": names the system, the GPU API and the windowing, e.g. "Skia.CrossPlatform (Linux / OpenGL ES / Wayland)"; a software GPU says so |
+| **Keyboard shortcuts** | F11 or Alt+Enter full screen; Ctrl+T Always On Top (Cmd+T on macOS); Commands pin, as with VL.Skia |
+| **Editor integration** | Save Bounds, Bound to Document, Dialog If Document Changed, Ctrl+1 shows the patch |
+| **Exports** | Console apps for win-x64, osx-arm64, linux-x64, linux-arm64; closing the last window ends a plain export; Cmd+Q quits the whole app on macOS |
+| **HiDPI** | Retina and Wayland scaling; Info reports pixels, window size and scale |
+| **Pacing** | VSync locked to the display on Windows and macOS; Background FPS while no window is in front |
+| **ImGui** | VL.ImGui at the display's scale; with VL.ImGui.CrossPlatform a sharp, DIP-scaled system font |
+| **Touch** | Touch screens on Windows and Linux; every contact gets its TouchUp |
+| **OffscreenSurface** | The off-screen renderer from C#, with non-blocking readback into your own memory |
 
-For libraries: `OffscreenSurface`, the same off-screen rendering from code, with readback into your own memory
-without waiting (see [docs/development.md](docs/development.md)).
+## Install
 
-Pins that differ from VL.Skia:
+Needs vvvv gamma 8.0 or later, on .NET 10. In the document's References or the Package Manager (Ctrl+F3), switch to
+**Browse Packs**, search for VL.Skia.Renderer.CrossPlatform and click **Add**. Then open the help patches from the
+Help Browser (F1). To use the package from source instead, see [docs/development.md](docs/development.md).
 
-| Node | Pin | |
+<!-- <img src="docs/images/install.png" width="820" alt="Adding the package in the Package Manager"> -->
+
+## A short tour
+
+**A window on every system.** Put Renderer (Cross-Platform) where VL.Skia's Renderer was. Your layers, mouse,
+keyboard and touch work unchanged; on macOS Cmd stands in for Ctrl.
+
+<!-- <img src="docs/images/tour-renderer.png" width="820" alt="Renderer (Cross-Platform) in a patch"> -->
+
+Start with `HowTo_Skia3D`.
+
+**Off-screen.** Renderer (OffScreen Cross-Platform) draws a layer into a GPU image. Pass the window's Mouse and
+Keyboard to it through a FrameDelay so its layer gets input. Result and Raster Image stay valid for two frames, so a
+layer can draw the previous frame for feedback.
+
+<!-- <img src="docs/images/tour-offscreen.png" width="820" alt="Renderer (OffScreen Cross-Platform) feeding a window"> -->
+
+**Exports.** Export as a **Console application**, framework-dependent. macOS and Linux: copy the folder, `chmod +x
+AppName`, run it. Linux runs on X11 and Wayland and prefers Wayland when there is one; KMS/DRM without a desktop is built in.
+In WSL2, set `GALLIUM_DRIVER=d3d12` for the GPU.
+
+**ImGui.** VL.ImGui draws at the display's scale in both renderers. Add VL.ImGui.CrossPlatform for macOS and Linux:
+it brings the native cimgui and a DIP-scaled system font in place of the small bitmap font.
+
+<!-- <img src="docs/images/tour-imgui.png" width="820" alt="ImGui in Renderer (Cross-Platform) on Linux"> -->
+
+More: [docs/development.md](docs/development.md) for switches, frame logs and building from source.
+
+## Platforms
+
+| Platform | Status | Notes |
 |---|---|---|
-| Renderer (Cross-Platform) | Title | Left at "Skia" (VL.Skia's default) or empty: "Skia.CrossPlatform (OS / accelerator / windowing)", e.g. "Skia.CrossPlatform (macOS / Metal / AppKit)", "(Linux / OpenGL ES / Wayland)", "(Windows / ANGLE D3D11 / Win32)"; a software GPU says so. Any other title as typed |
-| | Window (out) | The window: Title, Client Bounds, Full Screen, Show, Close, Scaling, Size In Pixels |
-| | Is Open (out) | False once the user closed the window. An export ends when its last window closes |
-| | Info (out) | OS, GPU, sizes, scale, VSync, refresh rate, Skia version |
-| | Background FPS (optional) | Frame rate of the app while none of its windows is in front. -1: as in front |
-| | Log To Console (optional) | Log messages also go to stdout, for exported apps |
-| | Save Bounds, Bound to Document, Dialog If Document Changed (Create, optional) | Editor only, as with VL.Skia's Renderer: a moved or resized window writes its bounds into the Bounds pin; closing the window closes the document (asking to save if changed). Nothing in an export |
-| | Always On Top (Create, optional) | A channel, as with VL.Skia's Renderer: the window stays above other windows while it is on; Ctrl+T toggles it and writes it back (Wayland: not supported) |
-| | Commands (optional) | VL Commands bound to keys, executed before the layer gets the key, as with VL.Skia's Renderer |
-| | Enable Keyboard Shortcuts | F11 or Alt+Enter full screen, Ctrl+T Always On Top (macOS: Cmd+T), Ctrl+1 shows the patch (editor), and the editor's commands. On macOS Ctrl+Cmd+F (View menu) works also with this off |
-| Renderer (OffScreen Cross-Platform) | Readback (optional) | Off (default); Sync: a CPU copy of this frame, waits for the GPU; Async: the newest finished frame, no waiting |
-| | Raster Image (out) | The CPU copy, only with Readback on |
-| | Backend (out) | What the image is drawn with: the GPU, or CPU |
+| Windows x64 | ✅ | ANGLE on Direct3D 11, Win32 window; also over Remote Desktop |
+| macOS arm64 | ✅ | Metal, AppKit window; macOS on Apple Silicon (M1) |
+| Linux x64 | ✅ | OpenGL ES through EGL, SDL 3 window; X11 and Wayland; tested under WSL2 with WSLg |
+| Linux arm64 | | Same backend; KMS/DRM for kiosk setups without a desktop (see Limitations) |
 
-- Pass the window's Mouse and Keyboard to the off-screen node (through a FrameDelay) so its layer gets input.
-- Result and Raster Image stay valid for two frames, so a layer can draw the previous frame (feedback).
-- On macOS Command works as Control, so Ctrl shortcuts of Windows patches work with Cmd.
+Linux exports need glibc 2.28 or newer (Debian 10, Ubuntu 20.04, Raspberry Pi OS bullseye and later). The package brings libSDL3.so and
+SkiaSharp's native libraries.
 
-## Exporting
+## How it works
 
-Export as a **Console application** (vvvv's Window application is WinForms, Windows only), framework-dependent.
+You patch layers as before. The node picks the window and GPU backend of the system it runs on and draws the layer
+with Skia on that GPU. The off-screen node draws on the same GPU context, so its image goes to any window without a
+copy.
 
-- **Windows** (`win-x64`): export and run.
-- **macOS** (`osx-arm64`):
-  1. Export and copy the folder to the Mac (a zip made on the Mac keeps the executable bit, or run `chmod +x AppName`).
-  2. Run the app from its folder.
-- **Linux** (`linux-x64`, `linux-arm64`):
-  1. Export. The export brings libSkiaSharp.so and the package's libSDL3.so (glibc 2.28 or newer: Debian 10,
-     Ubuntu 20.04, Raspberry Pi OS bullseye and later).
-  2. Copy the folder, `chmod +x AppName`, run `./AppName`. Works on X11, Wayland, or without a desktop (KMS/DRM).
-     With a Wayland display (`WAYLAND_DISPLAY` set) the window uses Wayland, and X11 if Wayland does not start;
-     `SDL_VIDEO_DRIVER=x11` (or any other SDL driver) picks one.
-  3. In WSL2 (WSLg): set `GALLIUM_DRIVER=d3d12` for the GPU (Info shows "llvmpipe" without it).
-- While the package is used from source, a patch's `<Patch>.targets` imports `tools/export/FromSource.targets` (see
-  [docs/development.md](docs/development.md)).
+```mermaid
+flowchart LR
+    L[Your layer] --> R[Renderer<br/>Cross-Platform]
+    R --> W[Windows<br/>Win32 + ANGLE D3D11]
+    R --> M[macOS<br/>AppKit + Metal]
+    R --> X[Linux<br/>SDL 3 + EGL GLES<br/>X11 / Wayland / KMS]
+    W --> S[Screen]
+    M --> S
+    X --> S
+    L --> O[Renderer<br/>OffScreen Cross-Platform]
+    O --> I[GPU image / readback]
+```
 
-## Tested so far
-
-- Windows 11, over Remote Desktop.
-- macOS on Apple Silicon (M1).
-- Linux x64 in WSLg.
-- Built, not tested yet: linux-arm64, Linux without a desktop (KMS/DRM), touch screens.
+VL.Skia nodes that touch WinForms types need a System.Windows.Forms.dll on macOS and Linux: the package adds a small
+stand-in to those exports, unless the export has one already.
 
 ## Limitations
 
-- VL.ImGui ships no native cimgui for macOS and Linux: ImGui in exports there needs libcimgui next to the app
-  (VL.ImGui.CrossPlatform). With VL.ImGui.CrossPlatform 1.90.0.1-alpha.2 or later in the patch, ImGui in both renderers
-  gets a DIP-scaled system font instead of the small ProggyClean (its font swap, called by the renderers when loaded).
+- Linux is tested only under WSL2 with WSLg (x64), not on a real Linux desktop.
+- Linux arm64 and KMS/DRM (no desktop) are built, not tested.
+- Linux frame pacing: VSync without the phase lock to the display.
 - macOS: text input is per key; dead keys and input methods (accents, CJK) do not compose.
-- Linux: VSync without the phase lock to the display.
+- macOS: 120 Hz ProMotion not tested; at 60 Hz about one late frame every 7 s.
+- Windows frame pacing is measured only over Remote Desktop, not at a local monitor.
+- Moving a window between monitors with different DPI or refresh rate, and real touch screens: not tested.
+- ImGui on macOS and Linux takes the primary display's scale: on a display with another scale it draws too large or
+  too small.
 - Renderer (OffScreen Cross-Platform): mouse positions are not mapped onto a scaled or moved Result.
-- macOS: Cmd+Q ends an exported app, also when something else keeps it alive (a web server); closing the window
-  alone ends it only when nothing else does (as with VL.Skia on Windows).
-- Not yet: custom title bar; VL.Skia's Ctrl+2 (screenshot) and F2 (perf meter).
-- ImGui on macOS and Linux takes the primary display's scale (as VL.Skia on Windows): on a display with another
-  scale it is drawn too large or too small.
-- VL.Skia nodes that use WinForms types need a stand-in System.Windows.Forms.dll in macOS and Linux exports: the
-  package adds one to every macOS and Linux export (also of plain Skia patches), unless the export has one already
-  (e.g. from VL.WebRenderer). Off with `<VLSkiaRendererCrossPlatformWinFormsStandIn>false</VLSkiaRendererCrossPlatformWinFormsStandIn>`.
+- Wayland: no Always On Top; window positions are set by the compositor.
+- No custom title bar; no VL.Skia Ctrl+2 screenshot or F2 performance meter.
+
+Workarounds this package relies on:
+
+- **WinForms stand-in (macOS, Linux exports).** VL.Skia's own document still references Windows Forms (e.g.
+  FormClosingEventArgs in its render window type), so many VL.Skia nodes fail to load on macOS and Linux without
+  help. The package adds a small stand-in System.Windows.Forms.dll to those exports: only the few types VL.Skia
+  needs, nothing in it works like real WinForms. It is skipped when the export already has one, and
+  `<VLSkiaRendererCrossPlatformWinFormsStandIn>false</VLSkiaRendererCrossPlatformWinFormsStandIn>` turns it off. It
+  goes away once VL.Skia exports natively on macOS and Linux.
+- **DIP factor by reflection (macOS, Linux).** VL.ImGui takes its scale from VL's DIP factor, which VL fixes at 1
+  outside Windows; the package sets VL's private field at startup so ImGui matches the display.
+- **Keep-alive reset by reflection (macOS exports).** Cmd+Q must end the app even when something else (a web server)
+  keeps it alive; the package clears VL's private keep-alive count for that.
+- **Soft call into VL.ImGui.CrossPlatform.** When that package is loaded, the renderers find its font swap by name
+  and call it after each frame; no dependency between the two packages.
+- **Windows keyboard hook.** vvvv's message loop passes messages through IsDialogMessage, which swallows typed
+  characters; the window answers WM_GETDLGCODE with all keys and a WH_GETMESSAGE hook hands the characters to it.
+
+## TODO
+
+- Publish on NuGet.
+- Test on a Raspberry Pi 5 (arm64) and with KMS/DRM.
+- Test on a real Linux desktop.
+- Phase-locked frame pacing on Linux.
+- macOS text input: dead keys and input methods.
+- macOS: fix the late frame at 60 Hz; test 120 Hz ProMotion.
+- Measure Windows frame pacing at a local monitor.
+- Test mixed-DPI monitor moves and touch screens.
+- Map mouse positions onto a scaled or moved OffScreen Result.
+- Add a HowTo_OffScreen help patch.
+- Custom title bar, like VL.Skia's Extend Into Title Bar.
+- Per-window ImGui scale, upstream in VL.ImGui.
+- Remove the WinForms stand-in once VL.Skia exports natively on macOS and Linux.
+- Package icon.
 
 ## Contributing
 
-- Issues and pull requests in this repository.
-- Questions and showcases: [forum.vvvv.org](https://forum.vvvv.org).
-- Building, tests and debug switches: [docs/development.md](docs/development.md).
+Issues and pull requests are welcome in this repository; questions and showcases on
+[forum.vvvv.org](https://forum.vvvv.org). Building, tests and debug switches: [docs/development.md](docs/development.md).
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The package ships SDL 3 for Linux (zlib license), see
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+MIT, see [LICENSE](LICENSE).
+
+**In short:** use it, change it, ship it in your own apps, free or commercial; keep the copyright notice.
+
+**vvvv:** vvvv gamma has its own license; this package does not change it.
+
+**Third-party:** the package ships SDL 3 for Linux (zlib license), see
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Skia comes through SkiaSharp's own packages and licenses.
