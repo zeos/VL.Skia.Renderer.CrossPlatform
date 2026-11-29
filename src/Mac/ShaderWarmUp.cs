@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using SkiaSharp;
 
-namespace VL.Skia.CrossPlatform.Mac;
+namespace VL.Skia.Renderer.CrossPlatform.Mac;
 
 /// <summary>
 /// Draws typical primitives once into a small off-screen surface of the window's pixel format, so Skia builds its Metal

@@ -1,7 +1,7 @@
 using Stride.Core.Mathematics;
 using Xunit;
 
-namespace VL.Skia.CrossPlatform.Tests;
+namespace VL.Skia.Renderer.CrossPlatform.Tests;
 
 public class BoundsSaverTests
 {

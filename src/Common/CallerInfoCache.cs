@@ -2,7 +2,7 @@ using SkiaSharp;
 using Stride.Core.Mathematics;
 using VL.Core;
 
-namespace VL.Skia.CrossPlatform;
+namespace VL.Skia.Renderer.CrossPlatform;
 
 /// <summary>
 /// CallerInfos per surface (the renderer's own, and the one in the chosen space): the drawables of a window, the ring

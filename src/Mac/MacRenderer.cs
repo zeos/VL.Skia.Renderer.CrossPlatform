@@ -6,9 +6,9 @@ using VL.Lib.Animation;
 using VL.Lib.IO;
 using VL.Lib.IO.Notifications;
 using VL.Model;
-using static VL.Skia.CrossPlatform.Mac.ObjC;
+using static VL.Skia.Renderer.CrossPlatform.Mac.ObjC;
 
-namespace VL.Skia.CrossPlatform.Mac;
+namespace VL.Skia.Renderer.CrossPlatform.Mac;
 
 /// <summary>
 /// Renderer (Cross-Platform) on macOS: a <see cref="MacWindow"/> (AppKit, CAMetalLayer, Metal) and its frame: pump the

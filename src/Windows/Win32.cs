@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace VL.Skia.CrossPlatform.Windows;
+namespace VL.Skia.Renderer.CrossPlatform.Windows;
 
 /// <summary>The Win32 calls, messages and structs of the Windows window (user32, kernel32, dwmapi). Blittable
 /// signatures only: a call marshals nothing and allocates nothing.</summary>

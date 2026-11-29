@@ -1,10 +1,10 @@
 using SkiaSharp;
 using Stride.Core.Mathematics;
-using VL.Skia.CrossPlatform.Mac;
-using VL.Skia.CrossPlatform.Offscreen;
+using VL.Skia.Renderer.CrossPlatform.Mac;
+using VL.Skia.Renderer.CrossPlatform.Offscreen;
 using Xunit;
 
-namespace VL.Skia.CrossPlatform.Tests;
+namespace VL.Skia.Renderer.CrossPlatform.Tests;
 
 public class OffscreenTargetTests
 {

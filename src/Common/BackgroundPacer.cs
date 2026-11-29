@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace VL.Skia.CrossPlatform;
+namespace VL.Skia.Renderer.CrossPlatform;
 
 /// <summary>
 /// Background FPS of all renderers of an app, as vvvv beta's MainLoop had it: while no renderer is in the foreground

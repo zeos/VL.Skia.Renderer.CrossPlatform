@@ -1,4 +1,4 @@
-namespace VL.Skia.CrossPlatform;
+namespace VL.Skia.Renderer.CrossPlatform;
 
 /// <summary>
 /// Makes the mainloop's timer keep its rate on average. VL's timers schedule the next tick an Interval after the

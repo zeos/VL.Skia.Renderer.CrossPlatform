@@ -1,32 +1,32 @@
 <Project>
-  <!-- Exports a patch that uses VL.Skia.CrossPlatform from this repo (a source package), from the vvvv editor or vvvvc.
-       vvvv writes a PackageReference to VL.Skia.CrossPlatform without a version, which no feed can restore (NU1101).
-       This replaces it with a ProjectReference to src/VL.Skia.CrossPlatform.csproj. Import it from <Patch>.targets next
+  <!-- Exports a patch that uses VL.Skia.Renderer.CrossPlatform from this repo (a source package), from the vvvv editor or vvvvc.
+       vvvv writes a PackageReference to VL.Skia.Renderer.CrossPlatform without a version, which no feed can restore (NU1101).
+       This replaces it with a ProjectReference to src/VL.Skia.Renderer.CrossPlatform.csproj. Import it from <Patch>.targets next
        to the patch, which vvvv's export project imports. -->
   <PropertyGroup>
-    <VLSkiaCrossPlatformRepo>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)..\..'))</VLSkiaCrossPlatformRepo>
-    <!-- build/VL.Skia.CrossPlatform.targets takes licenses, libSDL3.so and the stand-in from the repo instead -->
-    <_VLSkiaCPPackageRoot>$(VLSkiaCrossPlatformRepo)</_VLSkiaCPPackageRoot>
-    <VLSkiaCrossPlatformWinFormsStandIn Condition="'$(VLSkiaCrossPlatformWinFormsStandIn)' == ''">$(VLSkiaCrossPlatformRepo)artifacts\winforms-standin\System.Windows.Forms.dll</VLSkiaCrossPlatformWinFormsStandIn>
+    <VLSkiaRendererCrossPlatformRepo>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)..\..'))</VLSkiaRendererCrossPlatformRepo>
+    <!-- build/VL.Skia.Renderer.CrossPlatform.targets takes licenses, libSDL3.so and the stand-in from the repo instead -->
+    <_VLSkiaRendererCPPackageRoot>$(VLSkiaRendererCrossPlatformRepo)</_VLSkiaRendererCPPackageRoot>
+    <VLSkiaRendererCrossPlatformWinFormsStandIn Condition="'$(VLSkiaRendererCrossPlatformWinFormsStandIn)' == ''">$(VLSkiaRendererCrossPlatformRepo)artifacts\winforms-standin\System.Windows.Forms.dll</VLSkiaRendererCrossPlatformWinFormsStandIn>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Remove="VL.Skia.CrossPlatform" />
-    <PackageVersion Remove="VL.Skia.CrossPlatform" />
-    <!-- Builds into artifacts/exportlib: vvvv may keep lib/net10.0/VL.Skia.CrossPlatform.dll open -->
-    <ProjectReference Include="$(VLSkiaCrossPlatformRepo)src\VL.Skia.CrossPlatform.csproj"
-                      AdditionalProperties="OutputPath=$(VLSkiaCrossPlatformRepo)artifacts\exportlib\" />
+    <PackageReference Remove="VL.Skia.Renderer.CrossPlatform" />
+    <PackageVersion Remove="VL.Skia.Renderer.CrossPlatform" />
+    <!-- Builds into artifacts/exportlib: vvvv may keep lib/net10.0/VL.Skia.Renderer.CrossPlatform.dll open -->
+    <ProjectReference Include="$(VLSkiaRendererCrossPlatformRepo)src\VL.Skia.Renderer.CrossPlatform.csproj"
+                      AdditionalProperties="OutputPath=$(VLSkiaRendererCrossPlatformRepo)artifacts\exportlib\" />
   </ItemGroup>
   <!-- Linux exports: the repo's libSDL3.so (a NuGet package brings runtimes/<rid>/native itself) -->
   <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('linux-')) And '$(OutputType)' != 'Library'">
-    <_VLSkiaCPSdl>$(VLSkiaCrossPlatformRepo)runtimes\$(RuntimeIdentifier)\native\libSDL3.so</_VLSkiaCPSdl>
+    <_VLSkiaRendererCPSdl>$(VLSkiaRendererCrossPlatformRepo)runtimes\$(RuntimeIdentifier)\native\libSDL3.so</_VLSkiaRendererCPSdl>
   </PropertyGroup>
-  <ItemGroup Condition="'$(_VLSkiaCPSdl)' != '' And Exists('$(_VLSkiaCPSdl)')">
-    <None Include="$(_VLSkiaCPSdl)" Link="libSDL3.so" CopyToOutputDirectory="PreserveNewest" />
+  <ItemGroup Condition="'$(_VLSkiaRendererCPSdl)' != '' And Exists('$(_VLSkiaRendererCPSdl)')">
+    <None Include="$(_VLSkiaRendererCPSdl)" Link="libSDL3.so" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- The stand-in System.Windows.Forms.dll for macOS and Linux exports, built from source -->
-  <ItemGroup Condition="'$(VLSkiaCrossPlatformWinFormsStandIn)' != 'false' And '$(RuntimeIdentifier)' != '' And !$(RuntimeIdentifier.StartsWith('win')) And '$(OutputType)' != 'Library'">
-    <ProjectReference Include="$(VLSkiaCrossPlatformRepo)tools\winforms-standin\System.Windows.Forms.csproj" ReferenceOutputAssembly="false" />
+  <ItemGroup Condition="'$(VLSkiaRendererCrossPlatformWinFormsStandIn)' != 'false' And '$(RuntimeIdentifier)' != '' And !$(RuntimeIdentifier.StartsWith('win')) And '$(OutputType)' != 'Library'">
+    <ProjectReference Include="$(VLSkiaRendererCrossPlatformRepo)tools\winforms-standin\System.Windows.Forms.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <!-- What a NuGet install of the package imports into every export -->
-  <Import Project="$(VLSkiaCrossPlatformRepo)build\VL.Skia.CrossPlatform.targets" Condition="'$(_VLSkiaCPBuildTargets)' != 'true'" />
+  <Import Project="$(VLSkiaRendererCrossPlatformRepo)build\VL.Skia.Renderer.CrossPlatform.targets" Condition="'$(_VLSkiaRendererCPBuildTargets)' != 'true'" />
 </Project>

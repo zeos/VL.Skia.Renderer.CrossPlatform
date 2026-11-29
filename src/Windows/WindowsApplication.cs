@@ -1,8 +1,8 @@
 using System.Runtime.InteropServices;
 using Microsoft.VisualStudio.Threading;
-using static VL.Skia.CrossPlatform.Windows.Win32;
+using static VL.Skia.Renderer.CrossPlatform.Windows.Win32;
 
-namespace VL.Skia.CrossPlatform.Windows;
+namespace VL.Skia.Renderer.CrossPlatform.Windows;
 
 /// <summary>
 /// The window class and the message pump all Windows windows of the process share, on the mainloop's thread.
@@ -26,7 +26,7 @@ internal static unsafe class WindowsApplication
 {
     // One class per load of this assembly: a second load (another load context) cannot reuse the first one's, whose
     // window procedure lives in the other copy
-    static readonly string ClassName = "VL.Skia.CrossPlatform." + Guid.NewGuid().ToString("N")[..8];
+    static readonly string ClassName = "VL.Skia.Renderer.CrossPlatform." + Guid.NewGuid().ToString("N")[..8];
     const uint WM_DRAIN = 0x8000 + 0x5653; // WM_APP + "VS": run waiting frames inside a modal loop
 
     static readonly Dictionary<IntPtr, Win32Window> s_windows = new();
@@ -55,7 +55,7 @@ internal static unsafe class WindowsApplication
     {
         if (msg is (>= WM_KEYDOWN and <= 0x0109) or WM_SETFOCUS or WM_KILLFOCUS or WM_ACTIVATE or WM_ACTIVATEAPP
             or WM_GETDLGCODE or 0x0021 /* WM_MOUSEACTIVATE */ or WM_LBUTTONDOWN or WM_LBUTTONUP or (>= 0x010D and <= 0x010F) /* IME */)
-            s_debug!.WriteLine($"{DateTime.Now:HH:mm:ss.fff} [VL.Skia.CrossPlatform] {where} hwnd {hwnd:X} msg 0x{msg:X4} w 0x{w:X} l 0x{l:X} focus {GetFocus():X} fg {GetForegroundWindow():X} ctx {SynchronizationContext.Current?.GetType().Name}");
+            s_debug!.WriteLine($"{DateTime.Now:HH:mm:ss.fff} [VL.Skia.Renderer.CrossPlatform] {where} hwnd {hwnd:X} msg 0x{msg:X4} w 0x{w:X} l 0x{l:X} focus {GetFocus():X} fg {GetForegroundWindow():X} ctx {SynchronizationContext.Current?.GetType().Name}");
     }
 
     [DllImport("user32.dll")] static extern IntPtr GetFocus();
@@ -273,7 +273,7 @@ internal static unsafe class WindowsApplication
             s_active = true;
             if (s_thread == null)
             {
-                s_thread = new Thread(Run) { IsBackground = true, Name = "VL.Skia.CrossPlatform modal loop waker", Priority = ThreadPriority.AboveNormal };
+                s_thread = new Thread(Run) { IsBackground = true, Name = "VL.Skia.Renderer.CrossPlatform modal loop waker", Priority = ThreadPriority.AboveNormal };
                 s_thread.Start();
             }
             s_wake.Set();
@@ -341,7 +341,7 @@ internal static unsafe class WindowsApplication
             }
             catch (Exception e)
             {
-                Console.Error.WriteLine($"[VL.Skia.CrossPlatform] frame during a modal loop: {e}");
+                Console.Error.WriteLine($"[VL.Skia.Renderer.CrossPlatform] frame during a modal loop: {e}");
                 return false;
             }
             finally
@@ -373,7 +373,7 @@ internal static unsafe class WindowsApplication
         }
         catch (Exception e)
         {
-            Console.Error.WriteLine($"[VL.Skia.CrossPlatform] character hook: {e}");
+            Console.Error.WriteLine($"[VL.Skia.Renderer.CrossPlatform] character hook: {e}");
         }
         return CallNextHookEx(IntPtr.Zero, code, w, l);
     }
@@ -414,7 +414,7 @@ internal static unsafe class WindowsApplication
         }
         catch (Exception e)
         {
-            Console.Error.WriteLine($"[VL.Skia.CrossPlatform] window message 0x{msg:X4}: {e}");
+            Console.Error.WriteLine($"[VL.Skia.Renderer.CrossPlatform] window message 0x{msg:X4}: {e}");
             return DefWindowProcW(hwnd, msg, w, l);
         }
     }

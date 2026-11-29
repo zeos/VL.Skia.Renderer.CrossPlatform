@@ -4,9 +4,9 @@ using SkiaSharp;
 using Stride.Core.Mathematics;
 using VL.Lib.IO;
 using VL.Lib.IO.Notifications;
-using VL.Skia.CrossPlatform.Input;
+using VL.Skia.Renderer.CrossPlatform.Input;
 
-namespace VL.Skia.CrossPlatform.Linux;
+namespace VL.Skia.Renderer.CrossPlatform.Linux;
 
 /// <summary>
 /// A window on Linux: SDL 3 (X11, Wayland or KMS/DRM), drawn with Skia on the app's shared GL context (EGL, OpenGL ES 3),

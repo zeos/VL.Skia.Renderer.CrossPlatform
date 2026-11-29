@@ -1,10 +1,10 @@
 using System.Runtime.InteropServices;
 using SkiaSharp;
 using VL.Core;
-using VL.Skia.CrossPlatform.Interop;
-using static VL.Skia.CrossPlatform.Mac.ObjC;
+using VL.Skia.Renderer.CrossPlatform.Interop;
+using static VL.Skia.Renderer.CrossPlatform.Mac.ObjC;
 
-namespace VL.Skia.CrossPlatform.Mac;
+namespace VL.Skia.Renderer.CrossPlatform.Mac;
 
 /// <summary>
 /// The GPU context of an app on macOS: the system default Metal device, one command queue and Skia's GRContext on it.

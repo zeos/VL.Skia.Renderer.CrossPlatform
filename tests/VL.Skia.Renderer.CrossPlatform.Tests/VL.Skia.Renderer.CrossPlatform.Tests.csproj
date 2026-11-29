@@ -23,6 +23,6 @@
     <None Include="../../runtimes/**/*.so" Link="runtimes\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\VL.Skia.CrossPlatform.csproj" />
+    <ProjectReference Include="..\..\src\VL.Skia.Renderer.CrossPlatform.csproj" />
   </ItemGroup>
 </Project>

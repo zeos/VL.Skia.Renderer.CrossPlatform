@@ -7,7 +7,7 @@ using VL.Lib.IO;
 using VL.Lib.IO.Notifications;
 using VL.Model;
 
-namespace VL.Skia.CrossPlatform.Windows;
+namespace VL.Skia.Renderer.CrossPlatform.Windows;
 
 /// <summary>
 /// Renderer (Cross-Platform) on Windows without WinForms: a <see cref="Win32Window"/> on the app's VL.Skia render

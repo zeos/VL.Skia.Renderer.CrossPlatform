@@ -7,7 +7,7 @@ using VL.Lib.IO;
 using VL.Lib.IO.Notifications;
 using VL.Model;
 
-namespace VL.Skia.CrossPlatform.Linux;
+namespace VL.Skia.Renderer.CrossPlatform.Linux;
 
 /// <summary>
 /// Renderer (Cross-Platform) on Linux: a <see cref="LinuxWindow"/> (SDL 3, EGL, OpenGL ES 3) and its frame: pump the

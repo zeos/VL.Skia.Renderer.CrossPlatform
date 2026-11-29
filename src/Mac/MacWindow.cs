@@ -4,11 +4,11 @@ using SkiaSharp;
 using Stride.Core.Mathematics;
 using VL.Lib.IO;
 using VL.Lib.IO.Notifications;
-using VL.Skia.CrossPlatform.Input;
-using VL.Skia.CrossPlatform.Interop;
-using static VL.Skia.CrossPlatform.Mac.ObjC;
+using VL.Skia.Renderer.CrossPlatform.Input;
+using VL.Skia.Renderer.CrossPlatform.Interop;
+using static VL.Skia.Renderer.CrossPlatform.Mac.ObjC;
 
-namespace VL.Skia.CrossPlatform.Mac;
+namespace VL.Skia.Renderer.CrossPlatform.Mac;
 
 /// <summary>
 /// An NSWindow whose content view hosts a CAMetalLayer that Skia draws into through Metal. Lives on the main thread:

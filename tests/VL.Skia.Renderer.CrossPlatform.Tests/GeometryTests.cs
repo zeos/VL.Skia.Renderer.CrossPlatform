@@ -1,8 +1,8 @@
 using Stride.Core.Mathematics;
-using VL.Skia.CrossPlatform.Mac;
+using VL.Skia.Renderer.CrossPlatform.Mac;
 using Xunit;
 
-namespace VL.Skia.CrossPlatform.Tests;
+namespace VL.Skia.Renderer.CrossPlatform.Tests;
 
 public class GeometryTests
 {

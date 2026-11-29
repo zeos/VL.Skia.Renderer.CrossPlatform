@@ -1,0 +1,52 @@
+<Project>
+  <!-- NuGet imports this into every project that references VL.Skia.Renderer.CrossPlatform, so also into the project that vvvv's
+       export (the editor's Export dialog or vvvvc) builds for a patch. Exports from this repo get it through
+       tools/export/FromSource.targets. Nothing to set up per patch. -->
+  <PropertyGroup>
+    <_VLSkiaRendererCPBuildTargets>true</_VLSkiaRendererCPBuildTargets>
+    <_VLSkiaRendererCPPackageRoot Condition="'$(_VLSkiaRendererCPPackageRoot)' == ''">$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)..'))</_VLSkiaRendererCPPackageRoot>
+    <_VLSkiaRendererCPNonWindows Condition="'$(RuntimeIdentifier)' != '' And !$(RuntimeIdentifier.StartsWith('win'))">true</_VLSkiaRendererCPNonWindows>
+    <!-- macOS and Linux exports: no WinForms -->
+    <UseWindowsForms Condition="'$(_VLSkiaRendererCPNonWindows)' == 'true'">false</UseWindowsForms>
+  </PropertyGroup>
+
+  <!-- Every export gets the package's MIT license and the license of the bundled SDL 3 -->
+  <ItemGroup Condition="'$(RuntimeIdentifier)' != '' And '$(OutputType)' != 'Library'">
+    <None Include="$(_VLSkiaRendererCPPackageRoot)LICENSE" Condition="Exists('$(_VLSkiaRendererCPPackageRoot)LICENSE')"
+          Link="VL.Skia.Renderer.CrossPlatform-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(_VLSkiaRendererCPPackageRoot)THIRD-PARTY-NOTICES.md" Condition="Exists('$(_VLSkiaRendererCPPackageRoot)THIRD-PARTY-NOTICES.md')"
+          Link="VL.Skia.Renderer.CrossPlatform-THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Linux: libSDL3.so is built for linux-x64 and linux-arm64 only (NuGet copies runtimes/<rid>/native into the app) -->
+  <Target Name="_VLSkiaRendererCPCheckSdl" BeforeTargets="Build"
+          Condition="'$(OutputType)' != 'Library' And $([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('linux-'))
+                     And !Exists('$(_VLSkiaRendererCPPackageRoot)runtimes\$(RuntimeIdentifier)\native\libSDL3.so')">
+    <Error Text="VL.Skia.Renderer.CrossPlatform has no libSDL3.so for $(RuntimeIdentifier) (only linux-x64 and linux-arm64): export for linux-x64 or linux-arm64" />
+  </Target>
+
+  <!-- Temporary workaround for a VL.Skia issue (tools/winforms-standin): macOS and Linux exports get a stand-in
+       System.Windows.Forms.dll, or VL.Skia nodes that touch VL.Skia's adaptive helper struct cannot load there. As a
+       reference it is copied into the app and listed in <App>.deps.json, where the runtime finds it.
+       Off with <VLSkiaRendererCrossPlatformWinFormsStandIn>false</VLSkiaRendererCrossPlatformWinFormsStandIn> in <Patch>.props.
+       Skipped when the export has a System.Windows.Forms already (another package's stand-in, e.g. VL.WebRenderer's,
+       as a reference, a package assembly or a file copied into the app), so the two do not clash (NETSDK1152). Decided in a target,
+       after the package assets are known, whatever order the packages' targets are imported in. -->
+  <PropertyGroup Condition="'$(VLSkiaRendererCrossPlatformWinFormsStandIn)' == ''">
+    <VLSkiaRendererCrossPlatformWinFormsStandIn>$(_VLSkiaRendererCPPackageRoot)winforms-standin\System.Windows.Forms.dll</VLSkiaRendererCrossPlatformWinFormsStandIn>
+  </PropertyGroup>
+  <Target Name="_VLSkiaRendererCPWinFormsStandIn" BeforeTargets="ResolveAssemblyReferences" DependsOnTargets="ResolvePackageAssets"
+          Condition="'$(VLSkiaRendererCrossPlatformWinFormsStandIn)' != 'false' And '$(_VLSkiaRendererCPNonWindows)' == 'true' And '$(OutputType)' != 'Library'">
+    <ItemGroup>
+      <_VLSkiaRendererCPWinForms Include="@(Reference)" Condition="'%(Identity)' == 'System.Windows.Forms' Or $([System.String]::Copy('%(Identity)').StartsWith('System.Windows.Forms,')) Or $([System.String]::Copy('%(Reference.HintPath)').EndsWith('System.Windows.Forms.dll'))" />
+      <_VLSkiaRendererCPWinForms Include="@(RuntimeCopyLocalItems)" Condition="'%(RuntimeCopyLocalItems.Filename)%(RuntimeCopyLocalItems.Extension)' == 'System.Windows.Forms.dll'" />
+      <_VLSkiaRendererCPWinForms Include="@(ResolvedCompileFileDefinitions)" Condition="'%(ResolvedCompileFileDefinitions.Filename)%(ResolvedCompileFileDefinitions.Extension)' == 'System.Windows.Forms.dll'" />
+      <_VLSkiaRendererCPWinForms Include="@(None)" Condition="'%(None.CopyToOutputDirectory)' != '' And '%(None.CopyToOutputDirectory)' != 'Never' And ('%(None.Filename)%(None.Extension)' == 'System.Windows.Forms.dll' Or $([System.String]::Copy('%(None.Link)').EndsWith('System.Windows.Forms.dll')))" />
+      <_VLSkiaRendererCPWinForms Include="@(Content)" Condition="'%(Content.CopyToOutputDirectory)' != '' And '%(Content.CopyToOutputDirectory)' != 'Never' And ('%(Content.Filename)%(Content.Extension)' == 'System.Windows.Forms.dll' Or $([System.String]::Copy('%(Content.Link)').EndsWith('System.Windows.Forms.dll')))" />
+    </ItemGroup>
+    <ItemGroup Condition="'@(_VLSkiaRendererCPWinForms)' == ''">
+      <Reference Include="System.Windows.Forms" HintPath="$(VLSkiaRendererCrossPlatformWinFormsStandIn)" Private="true" />
+    </ItemGroup>
+    <Message Importance="normal" Condition="'@(_VLSkiaRendererCPWinForms)' != ''" Text="VL.Skia.Renderer.CrossPlatform: System.Windows.Forms is in the export already (@(_VLSkiaRendererCPWinForms)), the package's stand-in is left out" />
+  </Target>
+</Project>

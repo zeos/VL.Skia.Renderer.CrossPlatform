@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace VL.Skia.CrossPlatform.Mac;
+namespace VL.Skia.Renderer.CrossPlatform.Mac;
 
 [StructLayout(LayoutKind.Sequential)]
 internal struct CGPoint(double x, double y) { public double X = x, Y = y; }

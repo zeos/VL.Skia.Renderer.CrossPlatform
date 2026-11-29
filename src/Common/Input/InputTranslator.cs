@@ -3,7 +3,7 @@ using Stride.Core.Mathematics;
 using VL.Lib.IO;
 using VL.Lib.IO.Notifications;
 
-namespace VL.Skia.CrossPlatform.Input;
+namespace VL.Skia.Renderer.CrossPlatform.Input;
 
 /// <summary>
 /// Turns platform input (already in VL terms: pixels from the top left of the client area, VL buttons and keys) into

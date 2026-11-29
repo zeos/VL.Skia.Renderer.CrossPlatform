@@ -4,7 +4,7 @@ using VL.Lib.IO;
 using VL.Lib.IO.Notifications;
 using VL.Lib.Reactive;
 
-namespace VL.Skia.CrossPlatform;
+namespace VL.Skia.Renderer.CrossPlatform;
 
 /// <summary>
 /// The keys a renderer window handles before the layer, as VL.Skia's Renderer: first the patch's Commands, then (with

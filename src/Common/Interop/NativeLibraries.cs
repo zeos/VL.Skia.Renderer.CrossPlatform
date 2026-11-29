@@ -1,7 +1,7 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
 
-namespace VL.Skia.CrossPlatform.Interop;
+namespace VL.Skia.Renderer.CrossPlatform.Interop;
 
 /// <summary>
 /// The one DllImport resolver of this assembly (.NET allows one per assembly):

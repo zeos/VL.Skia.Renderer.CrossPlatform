@@ -15,7 +15,7 @@
       <Patch Id="RxrvDdUu4cvOBXbi4KngKc">
         <Canvas Id="PuJjSWeZNf5OSPyulV1tEs" CanvasType="Group">
           <Node Bounds="168,668,205,19" Id="Qh3TvN8wKc5RmZ2xLp7BdS">
-            <p:NodeReference LastCategoryFullName="Graphics.Skia" LastDependency="VL.Skia.CrossPlatform.dll">
+            <p:NodeReference LastCategoryFullName="Graphics.Skia" LastDependency="VL.Skia.Renderer.CrossPlatform.dll">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="Renderer (Cross-Platform)" />
             </p:NodeReference>
@@ -213,5 +213,5 @@
   <NugetDependency Id="VCZm9gqYh4TNWNPU7BmXgd" Location="VL.CoreLib" Version="2022.5.0-0252-gcdda516750" />
   <NugetDependency Id="GdteHj2fJaXPG9ZpnIzSOg" Location="VL.ImGui.Skia" Version="0.0.0.0" />
   <NugetDependency Id="G5uNvJj7sZOOCtalt7jSx4" Location="VL.Skia" Version="2022.5.0-0252-gcdda516750" />
-  <NugetDependency Id="Pw4KxM8tRb2NzH6cLv9QsD" Location="VL.Skia.CrossPlatform" />
+  <NugetDependency Id="Pw4KxM8tRb2NzH6cLv9QsD" Location="VL.Skia.Renderer.CrossPlatform" />
 </Document>

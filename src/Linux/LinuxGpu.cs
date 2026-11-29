@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using SkiaSharp;
 
-namespace VL.Skia.CrossPlatform.Linux;
+namespace VL.Skia.Renderer.CrossPlatform.Linux;
 
 /// <summary>
 /// The GPU context of an app on Linux: one OpenGL ES 3 context through EGL (SDL creates it, on X11, Wayland and KMS/DRM

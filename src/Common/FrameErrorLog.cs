@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 
-namespace VL.Skia.CrossPlatform;
+namespace VL.Skia.Renderer.CrossPlatform;
 
 /// <summary>
 /// A frame that cannot start (device removed, driver reset, no window surface, the context cannot be made current) is

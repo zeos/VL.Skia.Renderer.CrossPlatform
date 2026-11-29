@@ -1,4 +1,4 @@
-# VL.Skia.CrossPlatform
+# VL.Skia.Renderer.CrossPlatform
 
 GPU-accelerated Skia windows and off-screen rendering for vvvv gamma on Windows, macOS and Linux, in the editor and in
 exported apps.
@@ -9,11 +9,11 @@ exported apps.
 
 - Needs vvvv gamma 8.0 (preview 0392 or later). An exported app needs the .NET 10 runtime.
 - Install, for now as a source package:
-  1. Clone this repository into a folder of its own, for example `C:\vvvv-packages\VL.Skia.CrossPlatform`.
+  1. Clone this repository into a folder of its own, for example `C:\vvvv-packages\VL.Skia.Renderer.CrossPlatform`.
   2. Build it once: `dotnet build src -c Release`.
   3. Start vvvv with the parent folder as a package repository: `vvvv.exe --package-repositories "C:\vvvv-packages"`.
 - Later from vvvv's Package Manager (not available yet): open it with Ctrl+F3, choose Browse Packs, find
-  VL.Skia.CrossPlatform and click Add. vvvv then references it in the active document.
+  VL.Skia.Renderer.CrossPlatform and click Add. vvvv then references it in the active document.
 - Help patches are in the Help Browser (F1), for example HowTo_Skia3D.
 
 ## Usage
@@ -85,7 +85,7 @@ Export as a **Console application** (vvvv's Window application is WinForms, Wind
   scale it is drawn too large or too small.
 - VL.Skia nodes that use WinForms types need a stand-in System.Windows.Forms.dll in macOS and Linux exports: the
   package adds one to every macOS and Linux export (also of plain Skia patches), unless the export has one already
-  (e.g. from VL.WebRenderer). Off with `<VLSkiaCrossPlatformWinFormsStandIn>false</VLSkiaCrossPlatformWinFormsStandIn>`.
+  (e.g. from VL.WebRenderer). Off with `<VLSkiaRendererCrossPlatformWinFormsStandIn>false</VLSkiaRendererCrossPlatformWinFormsStandIn>`.
 
 ## Contributing
 

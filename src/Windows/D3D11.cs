@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
-namespace VL.Skia.CrossPlatform.Windows;
+namespace VL.Skia.Renderer.CrossPlatform.Windows;
 
 /// <summary>
 /// The few Direct3D 11 / DXGI calls of the Windows readback (<see cref="D3D11Readback"/>), as raw COM calls through the

@@ -5,12 +5,12 @@ using SkiaSharp;
 using Stride.Core.Mathematics;
 using VL.Lib.IO;
 using VL.Lib.IO.Notifications;
-using VL.Skia.CrossPlatform.Windows;
+using VL.Skia.Renderer.CrossPlatform.Windows;
 using VL.Skia.Egl;
 using Xunit;
-using static VL.Skia.CrossPlatform.Windows.Win32;
+using static VL.Skia.Renderer.CrossPlatform.Windows.Win32;
 
-namespace VL.Skia.CrossPlatform.Tests;
+namespace VL.Skia.Renderer.CrossPlatform.Tests;
 
 /// <summary>
 /// Our own Windows window (Win32 + an EGL window surface on a VL.Skia render context), hidden: nothing appears on the

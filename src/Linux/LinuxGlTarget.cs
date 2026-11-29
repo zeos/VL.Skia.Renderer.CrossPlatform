@@ -1,8 +1,8 @@
 using SkiaSharp;
-using VL.Skia.CrossPlatform.Gl;
-using VL.Skia.CrossPlatform.Offscreen;
+using VL.Skia.Renderer.CrossPlatform.Gl;
+using VL.Skia.Renderer.CrossPlatform.Offscreen;
 
-namespace VL.Skia.CrossPlatform.Linux;
+namespace VL.Skia.Renderer.CrossPlatform.Linux;
 
 /// <summary>
 /// The GPU target of Renderer (OffScreen Cross-Platform) on Linux: the GL ring (<see cref="GlTarget"/>, RGBA) on the

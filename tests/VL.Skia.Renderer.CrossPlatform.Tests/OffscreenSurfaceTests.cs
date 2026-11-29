@@ -4,7 +4,7 @@ using SkiaSharp;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace VL.Skia.CrossPlatform.Tests;
+namespace VL.Skia.Renderer.CrossPlatform.Tests;
 
 /// <summary>The public off-screen API: drawing, readback into the caller's memory, allocations and main-loop cost.</summary>
 [Collection("Win32")] // GL on one thread at a time, as the windows

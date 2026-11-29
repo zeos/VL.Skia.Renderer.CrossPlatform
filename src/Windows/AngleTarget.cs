@@ -1,12 +1,12 @@
 using System.Runtime.InteropServices;
 using SkiaSharp;
 using VL.Core;
-using VL.Skia.CrossPlatform.Offscreen;
+using VL.Skia.Renderer.CrossPlatform.Offscreen;
 using VL.Skia.Egl;
-using VL.Skia.CrossPlatform.Gl;
-using static VL.Skia.CrossPlatform.Gl.Gles;
+using VL.Skia.Renderer.CrossPlatform.Gl;
+using static VL.Skia.Renderer.CrossPlatform.Gl.Gles;
 
-namespace VL.Skia.CrossPlatform.Windows;
+namespace VL.Skia.Renderer.CrossPlatform.Windows;
 
 /// <summary>
 /// The GPU target on Windows: the GL ring (<see cref="GlTarget"/>, BGRA) on VL.Skia's own render context (ANGLE on

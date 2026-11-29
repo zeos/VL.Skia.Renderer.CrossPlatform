@@ -9,11 +9,11 @@ using VL.Lib.IO;
 using Microsoft.Extensions.Logging;
 using VL.Model;
 using VL.Lib.Reactive;
-using VL.Skia.CrossPlatform.Logging;
-using VL.Skia.CrossPlatform.Windows;
-using VL.Skia.CrossPlatform.Mac;
+using VL.Skia.Renderer.CrossPlatform.Logging;
+using VL.Skia.Renderer.CrossPlatform.Windows;
+using VL.Skia.Renderer.CrossPlatform.Mac;
 
-namespace VL.Skia.CrossPlatform;
+namespace VL.Skia.Renderer.CrossPlatform;
 
 /// <summary>
 /// Renders a Layer into a native window with the GPU (Metal on macOS, OpenGL ES on Linux, OpenGL ES on ANGLE (Direct3D 11) on Windows). The cross-platform counterpart of VL.Skia's

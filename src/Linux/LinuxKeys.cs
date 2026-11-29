@@ -1,6 +1,6 @@
 using VL.Lib.IO;
 
-namespace VL.Skia.CrossPlatform.Linux;
+namespace VL.Skia.Renderer.CrossPlatform.Linux;
 
 /// <summary>
 /// SDL keys to VL's (WinForms) key codes. Letters and digits follow the keyboard layout (SDL's keycode, so Z is Z on a

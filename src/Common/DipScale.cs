@@ -2,12 +2,12 @@ using System.Reflection;
 using Microsoft.Extensions.Logging;
 using VL.Core;
 using VL.Core.CompilerServices;
-using VL.Skia.CrossPlatform.Mac;
-using static VL.Skia.CrossPlatform.Mac.ObjC;
+using VL.Skia.Renderer.CrossPlatform.Mac;
+using static VL.Skia.Renderer.CrossPlatform.Mac.ObjC;
 
-[assembly: AssemblyInitializer(typeof(VL.Skia.CrossPlatform.Initialization))]
+[assembly: AssemblyInitializer(typeof(VL.Skia.Renderer.CrossPlatform.Initialization))]
 
-namespace VL.Skia.CrossPlatform;
+namespace VL.Skia.Renderer.CrossPlatform;
 
 /// <summary>At app start: <see cref="DipScale.Apply"/>, before any node of the app exists.</summary>
 public sealed class Initialization : AssemblyInitializer<Initialization>

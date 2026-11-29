@@ -1,10 +1,10 @@
 using VL.Lib.IO;
-using VL.Skia.CrossPlatform.Input;
+using VL.Skia.Renderer.CrossPlatform.Input;
 using Xunit;
 
 [assembly: CollectionBehavior(DisableTestParallelization = true)]
 
-namespace VL.Skia.CrossPlatform.Tests;
+namespace VL.Skia.Renderer.CrossPlatform.Tests;
 
 public class KeyMappingTests
 {

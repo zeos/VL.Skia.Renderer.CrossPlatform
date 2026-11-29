@@ -2,7 +2,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using SkiaSharp;
 
-namespace VL.Skia.CrossPlatform.Mac;
+namespace VL.Skia.Renderer.CrossPlatform.Mac;
 
 /// <summary>
 /// Skia's Metal backend from the net6.0 SkiaSharp 2.88.8 that vvvv loads. Its native library has Metal

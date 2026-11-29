@@ -1,6 +1,6 @@
 using Xunit;
 
-namespace VL.Skia.CrossPlatform.Tests;
+namespace VL.Skia.Renderer.CrossPlatform.Tests;
 
 /// <summary>Setting VL's DIP factor by reflection (macOS and Linux at app start), on stand-ins for VL's DIPHelpers.</summary>
 public class DipScaleTests

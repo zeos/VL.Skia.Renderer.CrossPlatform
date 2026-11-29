@@ -1,9 +1,9 @@
 using System.Runtime.InteropServices;
 using Microsoft.VisualStudio.Threading;
-using VL.Skia.CrossPlatform.Interop;
-using static VL.Skia.CrossPlatform.Mac.ObjC;
+using VL.Skia.Renderer.CrossPlatform.Interop;
+using static VL.Skia.Renderer.CrossPlatform.Mac.ObjC;
 
-namespace VL.Skia.CrossPlatform.Mac;
+namespace VL.Skia.Renderer.CrossPlatform.Mac;
 
 /// <summary>
 /// Keeps VL's mainloop running while AppKit runs one of its own loops (live resize, moving a window by its title bar,
@@ -130,7 +130,7 @@ internal static unsafe class ModalLoop
         }
         catch (Exception e)
         {
-            Console.Error.WriteLine($"[VL.Skia.CrossPlatform] frame during AppKit's loop: {e}");
+            Console.Error.WriteLine($"[VL.Skia.Renderer.CrossPlatform] frame during AppKit's loop: {e}");
         }
         finally
         {

@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
-using VL.Skia.CrossPlatform.Interop;
+using VL.Skia.Renderer.CrossPlatform.Interop;
 
-namespace VL.Skia.CrossPlatform.Linux;
+namespace VL.Skia.Renderer.CrossPlatform.Linux;
 
 /// <summary>
 /// The SDL 3 calls of the Linux window (libSDL3.so from the package, native/sdl3/build.sh). Event layouts and constants

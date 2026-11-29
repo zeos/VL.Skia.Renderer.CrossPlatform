@@ -1,4 +1,4 @@
-# VL.Skia.CrossPlatform: plan and status
+# VL.Skia.Renderer.CrossPlatform: plan and status
 
 The single record of what is decided, done and open. How things work: [development.md](development.md).
 
@@ -7,7 +7,9 @@ The single record of what is decided, done and open. How things work: [developme
 Native, GPU-accelerated Skia windows and off-screen rendering for vvvv gamma on Windows, macOS and Linux, in the
 editor and in exports; one console export per system, no WinForms. A package of its own, not part of VL.WebRenderer.
 
-- Package and repo: **VL.Skia.CrossPlatform**
+- Package: **VL.Skia.Renderer.CrossPlatform** (renamed from VL.Skia.CrossPlatform in 0.1.0-alpha.8, 2026-11-29, the
+  ".CrossPlatform" style of the cross-platform packs; nothing was published under the old name, no alias). The GitHub
+  repo and the local clone folder are renamed by hand (until then github.com/zeos/VL.Skia.CrossPlatform).
 - Nodes in Graphics.Skia: **Renderer (Cross-Platform)** (a Layer in a native window) and **Renderer (OffScreen
   Cross-Platform)** (a Layer into an SKImage on the GPU)
 
@@ -104,6 +106,10 @@ Next session (after the pause of 2026-11-28):
    on the Mac share as PkgTest-osx-arm64.zip and works on the M1 (the author, 2026-11-29). Not yet: an icon, publishing.
    0.1.0-alpha.7 (2026-11-29): the stand-in is left out of an export that has a System.Windows.Forms already (e.g.
    VL.WebRenderer's), so the two packages never clash; plain Skia exports on macOS/Linux get it from this package alone.
+   0.1.0-alpha.8 (2026-11-29): renamed to VL.Skia.Renderer.CrossPlatform (package ID, assembly, namespace, .vl
+   document, build targets, MSBuild properties VLSkiaRendererCrossPlatform*, log prefix); window title unchanged.
+   Checked on the Mac: build, 243 tests, pack, dotnet publish osx-arm64 / linux-x64 against the package (stand-in,
+   licenses, libSDL3.so, libSkiaSharp). Not yet: Windows editor load (start.bat), vvvvc exports, WSL.
 10. VL.WebRenderer: its LayerToImage becomes a hidden alias of Renderer (OffScreen Cross-Platform).
 11. vvvv: a branch for exporting VL.Skia on macOS/Linux is under way (forum.vvvv.org/t/25316); when it lands, check what
     it covers and drop the WinForms stand-in.

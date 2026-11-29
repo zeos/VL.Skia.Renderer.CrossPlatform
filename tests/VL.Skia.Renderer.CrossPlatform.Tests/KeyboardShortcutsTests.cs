@@ -5,7 +5,7 @@ using VL.Lib.IO;
 using VL.Lib.IO.Notifications;
 using Xunit;
 
-namespace VL.Skia.CrossPlatform.Tests;
+namespace VL.Skia.Renderer.CrossPlatform.Tests;
 
 public class KeyboardShortcutsTests
 {

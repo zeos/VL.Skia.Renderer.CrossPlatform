@@ -1,9 +1,9 @@
 using VL.Core;
 using System.Runtime.InteropServices;
-using VL.Skia.CrossPlatform.Interop;
-using static VL.Skia.CrossPlatform.Mac.ObjC;
+using VL.Skia.Renderer.CrossPlatform.Interop;
+using static VL.Skia.Renderer.CrossPlatform.Mac.ObjC;
 
-namespace VL.Skia.CrossPlatform.Mac;
+namespace VL.Skia.Renderer.CrossPlatform.Mac;
 
 /// <summary>
 /// The process's NSApplication, set up once on the main thread: a regular app (Dock icon, focus) with a small menu
@@ -107,7 +107,7 @@ internal static unsafe class MacApplication
         {
             var target = P(e, Sel.Window);
             if (s_debugEvents)
-                Console.Error.WriteLine($"[VL.Skia.CrossPlatform] event type {U(e, Sel.Type)} window {target:X}");
+                Console.Error.WriteLine($"[VL.Skia.Renderer.CrossPlatform] event type {U(e, Sel.Type)} window {target:X}");
             if (target != IntPtr.Zero)
             {
                 if (s_windows.TryGetValue(target, out var window))
@@ -245,7 +245,7 @@ internal static unsafe class MacApplication
                 }
                 catch (Exception e)
                 {
-                    Console.Error.WriteLine($"[VL.Skia.CrossPlatform] live resize: {e}");
+                    Console.Error.WriteLine($"[VL.Skia.Renderer.CrossPlatform] live resize: {e}");
                 }
                 break;
             }
@@ -262,7 +262,7 @@ internal static unsafe class MacApplication
             window.RequestQuit();
         try
         {
-            AppQuit.Request(AppHost.CurrentOrGlobal, message => Console.WriteLine("VL.Skia.CrossPlatform: " + message));
+            AppQuit.Request(AppHost.CurrentOrGlobal, message => Console.WriteLine("VL.Skia.Renderer.CrossPlatform: " + message));
         }
         catch (Exception)
         {

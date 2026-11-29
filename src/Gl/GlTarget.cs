@@ -1,9 +1,9 @@
 using SkiaSharp;
 using Stride.Core.Mathematics;
-using VL.Skia.CrossPlatform.Offscreen;
-using static VL.Skia.CrossPlatform.Gl.Gles;
+using VL.Skia.Renderer.CrossPlatform.Offscreen;
+using static VL.Skia.Renderer.CrossPlatform.Gl.Gles;
 
-namespace VL.Skia.CrossPlatform.Gl;
+namespace VL.Skia.Renderer.CrossPlatform.Gl;
 
 /// <summary>
 /// The GPU target on a GL context (Windows: ANGLE, VL.Skia's render context; Linux: the app's EGL/GLES context): a ring

@@ -1,4 +1,4 @@
-namespace VL.Skia.CrossPlatform;
+namespace VL.Skia.Renderer.CrossPlatform;
 
 /// <summary>
 /// The title of a Renderer (Cross-Platform) window whose Title pin is left at its default ("Skia", VL.Skia's default,

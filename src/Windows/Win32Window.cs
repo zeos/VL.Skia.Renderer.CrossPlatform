@@ -4,11 +4,11 @@ using SkiaSharp;
 using Stride.Core.Mathematics;
 using VL.Lib.IO;
 using VL.Lib.IO.Notifications;
-using VL.Skia.CrossPlatform.Input;
+using VL.Skia.Renderer.CrossPlatform.Input;
 using VL.Skia.Egl;
-using static VL.Skia.CrossPlatform.Windows.Win32;
+using static VL.Skia.Renderer.CrossPlatform.Windows.Win32;
 
-namespace VL.Skia.CrossPlatform.Windows;
+namespace VL.Skia.Renderer.CrossPlatform.Windows;
 
 /// <summary>
 /// A window on Windows without WinForms: a Win32 window (per-monitor DPI aware v2) drawn with Skia on the app's

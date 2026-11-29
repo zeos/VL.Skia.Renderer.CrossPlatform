@@ -5,10 +5,10 @@ using VL.Core;
 using VL.Lib.IO;
 using VL.Lib.IO.Notifications;
 using VL.Skia;
-using VL.Skia.CrossPlatform;
-using VL.Skia.CrossPlatform.Interop;
-using VL.Skia.CrossPlatform.Mac;
-using static VL.Skia.CrossPlatform.Mac.ObjC;
+using VL.Skia.Renderer.CrossPlatform;
+using VL.Skia.Renderer.CrossPlatform.Interop;
+using VL.Skia.Renderer.CrossPlatform.Mac;
+using static VL.Skia.Renderer.CrossPlatform.Mac.ObjC;
 
 namespace TestHost;
 

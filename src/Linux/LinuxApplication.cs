@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace VL.Skia.CrossPlatform.Linux;
+namespace VL.Skia.Renderer.CrossPlatform.Linux;
 
 /// <summary>
 /// SDL's video subsystem for the process and the one event pump all Linux windows share. vvvv's console export runs

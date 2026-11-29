@@ -1,6 +1,6 @@
 using Stride.Core.Mathematics;
 
-namespace VL.Skia.CrossPlatform;
+namespace VL.Skia.Renderer.CrossPlatform;
 
 /// <summary>
 /// Save Bounds as VL.Skia's Renderer has it: in the editor, the window's bounds go into the node's Bounds pin in the

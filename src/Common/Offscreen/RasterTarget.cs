@@ -1,7 +1,7 @@
 using SkiaSharp;
 using Stride.Core.Mathematics;
 
-namespace VL.Skia.CrossPlatform.Offscreen;
+namespace VL.Skia.Renderer.CrossPlatform.Offscreen;
 
 /// <summary>
 /// The CPU fallback (no GPU context, or VL_SKIA_OFFSCREEN_CPU=1): raster surfaces. A raster image must not change after

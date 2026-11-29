@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Document xmlns:p="property" xmlns:r="reflection" Id="Ns4KpX8vRt2WqC6mHz9LbD" LanguageVersion="2026.8.0-0399-g91d5a57ede" Version="0.128">
-  <NugetDependency Id="Rb7TmQ3xKw9NcV5hLs2PzF" Location="VL.Skia.CrossPlatform" Version="0.0.0" />
+  <NugetDependency Id="Rb7TmQ3xKw9NcV5hLs2PzF" Location="VL.Skia.Renderer.CrossPlatform" Version="0.0.0" />
   <Patch Id="Tc9LwB4nXs7KqR2vHm6DzP">
     <Canvas Id="Vd3QzM8kRw5NtX2bLc7HsF" DefaultCategory="Main" BordersChecked="false" CanvasType="FullCategory" />
     <!--
@@ -416,7 +416,7 @@
             </p:TypeAnnotation>
           </Pad>
           <Node Bounds="271,1020,205,19" Id="Wc5RnK8pXzT2vLq7HdM4bF">
-            <p:NodeReference LastCategoryFullName="Graphics.Skia" LastDependency="VL.Skia.CrossPlatform.dll">
+            <p:NodeReference LastCategoryFullName="Graphics.Skia" LastDependency="VL.Skia.Renderer.CrossPlatform.dll">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="Renderer (Cross-Platform)" />
             </p:NodeReference>
@@ -441,7 +441,7 @@
             <Pin Id="O4Bpv9a6PbXMEVyV4Ifquc" Name="Log To Console" Kind="InputPin" IsHidden="true" />
             <Pin Id="LuxhuwirgYsMw5m19Q9Exq" Name="Client Bounds" Kind="OutputPin" />
           </Node>
-          <Pad Id="Mx2CqT6vNs9KwB4hRz7LdP" Bounds="934,731,326,127" ShowValueBox="true" isIOBox="true" Value="Skia3d scene in a native window: Renderer (Cross-Platform) from VL.Skia.CrossPlatform. Drag to orbit, wheel to zoom.">
+          <Pad Id="Mx2CqT6vNs9KwB4hRz7LdP" Bounds="934,731,326,127" ShowValueBox="true" isIOBox="true" Value="Skia3d scene in a native window: Renderer (Cross-Platform) from VL.Skia.Renderer.CrossPlatform. Drag to orbit, wheel to zoom.">
             <p:TypeAnnotation LastCategoryFullName="Primitive" LastDependency="VL.CoreLib.vl">
               <Choice Kind="TypeFlag" Name="String" />
             </p:TypeAnnotation>
@@ -556,7 +556,7 @@
             </p:ValueBoxSettings>
           </Pad>
           <Node Bounds="244,1200,185,19" Id="HNTn5gU3BEEODjmtS9iR7a">
-            <p:NodeReference LastCategoryFullName="Graphics.Skia" LastDependency="VL.Skia.CrossPlatform.vl">
+            <p:NodeReference LastCategoryFullName="Graphics.Skia" LastDependency="VL.Skia.Renderer.CrossPlatform.vl">
               <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
               <Choice Kind="ProcessAppFlag" Name="Renderer (OffScreen Cross-Platform)" />
             </p:NodeReference>

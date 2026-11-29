@@ -1,10 +1,10 @@
 using SkiaSharp;
 using Stride.Core.Mathematics;
-using VL.Skia.CrossPlatform.Interop;
-using VL.Skia.CrossPlatform.Offscreen;
-using static VL.Skia.CrossPlatform.Mac.ObjC;
+using VL.Skia.Renderer.CrossPlatform.Interop;
+using VL.Skia.Renderer.CrossPlatform.Offscreen;
+using static VL.Skia.Renderer.CrossPlatform.Mac.ObjC;
 
-namespace VL.Skia.CrossPlatform.Mac;
+namespace VL.Skia.Renderer.CrossPlatform.Mac;
 
 /// <summary>
 /// The GPU target on macOS: a ring of Metal textures on the app's shared GRContext, each wrapped once into a surface

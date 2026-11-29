@@ -7,10 +7,10 @@ using VL.Core.Import;
 using VL.Model;
 using VL.Lib.IO;
 using VL.Lib.IO.Notifications;
-using VL.Skia.CrossPlatform.Logging;
-using VL.Skia.CrossPlatform.Offscreen;
+using VL.Skia.Renderer.CrossPlatform.Logging;
+using VL.Skia.Renderer.CrossPlatform.Offscreen;
 
-namespace VL.Skia.CrossPlatform;
+namespace VL.Skia.Renderer.CrossPlatform;
 
 /// <summary>How Renderer (OffScreen Cross-Platform) hands its image to the CPU.</summary>
 public enum OffScreenReadback

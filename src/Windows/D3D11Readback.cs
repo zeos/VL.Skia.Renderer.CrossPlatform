@@ -1,10 +1,10 @@
 using System.Runtime.Versioning;
 using SkiaSharp;
-using VL.Skia.CrossPlatform.Offscreen;
+using VL.Skia.Renderer.CrossPlatform.Offscreen;
 using VL.Skia.Egl;
-using static VL.Skia.CrossPlatform.Gl.Gles;
+using static VL.Skia.Renderer.CrossPlatform.Gl.Gles;
 
-namespace VL.Skia.CrossPlatform.Windows;
+namespace VL.Skia.Renderer.CrossPlatform.Windows;
 
 /// <summary>
 /// Readback on Windows off the main thread (as VL.WebRenderer's GpuReadback): the frame is copied on the GPU (a GL

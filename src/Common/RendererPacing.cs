@@ -2,7 +2,7 @@ using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using VL.Lib.Animation;
 
-namespace VL.Skia.CrossPlatform;
+namespace VL.Skia.Renderer.CrossPlatform;
 
 /// <summary>
 /// The mainloop pacing of one renderer window, platform independent: Background FPS (<see cref="BackgroundPacer"/>)

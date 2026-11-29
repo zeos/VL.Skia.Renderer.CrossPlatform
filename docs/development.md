@@ -3,9 +3,9 @@
 ## Layout
 
 ```
-VL.Skia.CrossPlatform.vl   the package document (references lib/net10.0/VL.Skia.CrossPlatform.dll)
+VL.Skia.Renderer.CrossPlatform.vl   the package document (references lib/net10.0/VL.Skia.Renderer.CrossPlatform.dll)
 help/                      HowTo_Skia3D.vl (+ .targets for exports from source)
-src/                       VL.Skia.CrossPlatform.csproj -> lib/net10.0/VL.Skia.CrossPlatform.dll
+src/                       VL.Skia.Renderer.CrossPlatform.csproj -> lib/net10.0/VL.Skia.Renderer.CrossPlatform.dll
   Common/                  platform independent: the two nodes, SkiaWindow, RendererInfo, RendererPacing
                            (Background FPS, timer catch-up, phase lock), FrameLog, Input/ (key mapping, input
                            translator with the touch cancel rule), Logging/, Offscreen/ (target base, CPU raster)
@@ -14,11 +14,11 @@ src/                       VL.Skia.CrossPlatform.csproj -> lib/net10.0/VL.Skia.C
                            context, Skia Metal interop, MetalTarget, AppKit modal loops, ObjC runtime
   Linux/                   LinuxRenderer, SDL 3 window and event pump, EGL/GLES context, LinuxGlTarget
   Windows/                 WindowsRenderer, Win32 window, message pump and modal loops, Win32 calls, AngleTarget
-tests/VL.Skia.CrossPlatform.Tests/   xunit tests (dotnet test)
+tests/VL.Skia.Renderer.CrossPlatform.Tests/   xunit tests (dotnet test)
 tests/vvvv/                ImGui_Input.vl (input test patch), Two_Windows.vl (+ .targets): two windows in a console export
 samples/TestHost/          the node under VL's console export host, with a C# test layer
 native/sdl3/build.sh       builds libSDL3.so for linux-x64 and linux-arm64 into runtimes/
-build/                     VL.Skia.CrossPlatform.targets: what NuGet imports into every export (licenses, stand-in, SDL check)
+build/                     VL.Skia.Renderer.CrossPlatform.targets: what NuGet imports into every export (licenses, stand-in, SDL check)
 tools/export/              FromSource.targets: exports of patches here build the node from src
 tools/winforms-standin/    stand-in System.Windows.Forms.dll for macOS/Linux exports (a VL.Skia issue)
 tools/MainThreadProbe/     VL's console host with a probe: which thread the mainloop runs on
@@ -51,14 +51,14 @@ SkiaSharp.NativeAssets.macOS and .Linux are real dependencies, so macOS and Linu
 ## Build and test
 
     dotnet build src
-    dotnet test tests/VL.Skia.CrossPlatform.Tests
+    dotnet test tests/VL.Skia.Renderer.CrossPlatform.Tests
     dotnet run --project samples/TestHost -c Release -- [options]
 
 The tests run on every system; platform tests return early elsewhere. On Windows they use hidden windows. On Linux
 they use SDL's offscreen driver (`SDL_VIDEO_DRIVER=offscreen` for the test host without a display).
 
 Edit the help patch in vvvv (Windows): close vvvv (it locks the DLL), then run `start.bat` (or
-`start.bat nobuild other.vl`). It builds `src`, makes `%LOCALAPPDATA%\VL.Skia.CrossPlatform\package-repository` (a
+`start.bat nobuild other.vl`). It builds `src`, makes `%LOCALAPPDATA%\VL.Skia.Renderer.CrossPlatform\package-repository` (a
 junction to this repo) and starts the latest vvvv gamma with the patch and that package repository.
 
 ### Test host
@@ -195,7 +195,7 @@ proper fix is upstream: VL.ImGui.Skia using `caller.Scaling` (plan item 17).
 A `<Patch>.targets` next to the patch that imports `tools/export/FromSource.targets` (as `help/` has) makes vvvvc
 build the node from `src` instead of looking for a package, and adds the WinForms stand-in for macOS and Linux:
 
-    vvvvc.exe help\HowTo_Skia3D.vl --package-repositories <folder with a junction VL.Skia.CrossPlatform -> this repo>
+    vvvvc.exe help\HowTo_Skia3D.vl --package-repositories <folder with a junction VL.Skia.Renderer.CrossPlatform -> this repo>
               --rid osx-arm64 --output-type Exe --self-contained false --output-directory artifacts\export\osx-arm64
 
 The same with `--rid win-x64`, `linux-x64` or `linux-arm64`. For the Mac, `python tools/zip-mac.py <app folder> <zip>
@@ -205,9 +205,9 @@ The same with `--rid win-x64`, `linux-x64` or `linux-arm64`. For the Mac, `pytho
 
     dotnet pack src -c Release -o artifacts\pack
 
-makes `artifacts\pack\VL.Skia.CrossPlatform.<version>.nupkg` (version in the csproj). Contents: the .vl document, README,
+makes `artifacts\pack\VL.Skia.Renderer.CrossPlatform.<version>.nupkg` (version in the csproj). Contents: the .vl document, README,
 LICENSE, THIRD-PARTY-NOTICES at the root, `lib/net10.0` (dll and xml docs), `help/`, `runtimes/linux-*/native/libSDL3.so`,
-`build/` and `buildTransitive/VL.Skia.CrossPlatform.targets`, `winforms-standin/System.Windows.Forms.dll`. Not docs,
+`build/` and `buildTransitive/VL.Skia.Renderer.CrossPlatform.targets`, `winforms-standin/System.Windows.Forms.dll`. Not docs,
 tests, samples, tools or native sources. Dependencies: SkiaSharp.NativeAssets.macOS and .Linux 2.88.8 only (vvvv brings
 VL.Skia, as for vvvv's own packs). The build targets put the licenses into every export, the stand-in into macOS and
 Linux exports, and stop a Linux export for a RID without libSDL3.so; `FromSource.targets` imports the same file. Not
@@ -217,16 +217,16 @@ The stand-in (a Reference, so it is copied and listed in `<App>.deps.json`) is d
 ResolveAssemblyReferences, after the package assets: it is left out when the export already has a
 System.Windows.Forms, as a Reference, a package assembly (RuntimeCopyLocalItems) or a None/Content file copied to the
 output (e.g. VL.WebRenderer's stand-in), so two packages never put two of them into one app (NETSDK1152), in whatever
-order their targets are imported. `VLSkiaCrossPlatformWinFormsStandIn` is `false` (off) or a path to another stand-in.
+order their targets are imported. `VLSkiaRendererCrossPlatformWinFormsStandIn` is `false` (off) or a path to another stand-in.
 Checked with `dotnet publish` of a test app against the local package (2026-11-29, Mac): osx-arm64 and linux-x64 get
 the stand-in and a deps.json entry, a second System.Windows.Forms.dll as a Reference or a copied file wins and ours is
 left out (no error), `false` and win-x64 get none.
 
-Help patches reference the package as vvvv's own packs do, `<NugetDependency Location="VL.Skia.CrossPlatform"
+Help patches reference the package as vvvv's own packs do, `<NugetDependency Location="VL.Skia.Renderer.CrossPlatform"
 Version="0.0.0" />`: vvvv resolves that to the package the help patch is in. Without a version vvvv 0439 reports "No
 version was provided" and finds none of the nodes. A user's patch gets the installed version (vvvv writes it when the
 package is added). vvvv 0439 installs packages into the global NuGet folder (`%USERPROFILE%\.nuget\packages`) and
-precompiles them into `data\build\VL.Skia.CrossPlatform`.
+precompiles them into `data\build\VL.Skia.Renderer.CrossPlatform`.
 
 To try a package before publishing: put it into the global folder by restoring any project that references it with
 `artifacts\pack` as a source, open `%USERPROFILE%\.nuget\packages\vl.skia.crossplatform\<version>\help\HowTo_Skia3D.vl`
@@ -238,8 +238,8 @@ a relative patch path fails with UriFormatException). Delete that version folder
 Keep a clone on the Linux file system, sync from Windows and run there (git and pushes stay on Windows):
 
     rsync -a --delete --exclude bin --exclude obj --exclude .git --exclude artifacts --exclude lib --exclude runtimes \
-      /mnt/c/<path to this repo>/ ~/VL.Skia.CrossPlatform/
+      /mnt/c/<path to this repo>/ ~/VL.Skia.Renderer.CrossPlatform/
     export GALLIUM_DRIVER=d3d12
-    cd ~/VL.Skia.CrossPlatform && dotnet test tests/VL.Skia.CrossPlatform.Tests
+    cd ~/VL.Skia.Renderer.CrossPlatform && dotnet test tests/VL.Skia.Renderer.CrossPlatform.Tests
 
 From Git Bash, call `wsl` with `MSYS_NO_PATHCONV=1`. Rebuild SDL with `ZIG=<zig> bash native/sdl3/build.sh linux-x64`.

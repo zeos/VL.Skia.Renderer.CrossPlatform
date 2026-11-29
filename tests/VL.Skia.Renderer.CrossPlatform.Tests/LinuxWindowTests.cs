@@ -3,10 +3,10 @@ using SkiaSharp;
 using Stride.Core.Mathematics;
 using VL.Lib.IO;
 using VL.Lib.IO.Notifications;
-using VL.Skia.CrossPlatform.Linux;
+using VL.Skia.Renderer.CrossPlatform.Linux;
 using Xunit;
 
-namespace VL.Skia.CrossPlatform.Tests;
+namespace VL.Skia.Renderer.CrossPlatform.Tests;
 
 /// <summary>Key mapping of the Linux window (any system).</summary>
 public class LinuxKeysTests

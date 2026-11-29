@@ -1,6 +1,6 @@
 using Xunit;
 
-namespace VL.Skia.CrossPlatform.Tests;
+namespace VL.Skia.Renderer.CrossPlatform.Tests;
 
 /// <summary>Quit in an export lets go of the host's keep-alives (VL's private count), on stand-ins for the host.</summary>
 public class AppQuitTests

@@ -3,9 +3,9 @@
     <Project Path="samples/TestHost/TestHost.csproj" />
   </Folder>
   <Folder Name="/src/">
-    <Project Path="src/VL.Skia.CrossPlatform.csproj" />
+    <Project Path="src/VL.Skia.Renderer.CrossPlatform.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/VL.Skia.CrossPlatform.Tests/VL.Skia.CrossPlatform.Tests.csproj" />
+    <Project Path="tests/VL.Skia.Renderer.CrossPlatform.Tests/VL.Skia.Renderer.CrossPlatform.Tests.csproj" />
   </Folder>
 </Solution>

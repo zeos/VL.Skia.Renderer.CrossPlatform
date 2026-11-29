@@ -1,7 +1,7 @@
 using System.Reflection;
 using VL.Core;
 
-namespace VL.Skia.CrossPlatform;
+namespace VL.Skia.Renderer.CrossPlatform;
 
 /// <summary>
 /// Quit the whole exported app (macOS: Cmd+Q, the app menu's or the Dock's Quit). An exported app runs while anything
@@ -65,10 +65,10 @@ internal static class AppQuit
         var thread = new Thread(() =>
         {
             Thread.Sleep(timeout);
-            Console.Error.WriteLine($"VL.Skia.CrossPlatform: Quit: the app did not end within {timeout.TotalSeconds:0.#} s, ending the process");
+            Console.Error.WriteLine($"VL.Skia.Renderer.CrossPlatform: Quit: the app did not end within {timeout.TotalSeconds:0.#} s, ending the process");
             Environment.Exit(0);
         })
-        { IsBackground = true, Name = "VL.Skia.CrossPlatform quit watchdog" };
+        { IsBackground = true, Name = "VL.Skia.Renderer.CrossPlatform quit watchdog" };
         thread.Start();
     }
 

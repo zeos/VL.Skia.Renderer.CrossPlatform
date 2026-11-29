@@ -1,6 +1,6 @@
 using VL.Lib.IO;
 
-namespace VL.Skia.CrossPlatform.Input;
+namespace VL.Skia.Renderer.CrossPlatform.Input;
 
 /// <summary>
 /// macOS virtual key codes (Carbon kVK_*, the same on every Mac keyboard) and modifier flags to VL's <see cref="Keys"/>

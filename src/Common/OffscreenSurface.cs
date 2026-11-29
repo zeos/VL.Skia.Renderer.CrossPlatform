@@ -4,10 +4,10 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SkiaSharp;
 using Stride.Core.Mathematics;
 using VL.Core;
-using VL.Skia.CrossPlatform.Offscreen;
-using static VL.Skia.CrossPlatform.Mac.ObjC;
+using VL.Skia.Renderer.CrossPlatform.Offscreen;
+using static VL.Skia.Renderer.CrossPlatform.Mac.ObjC;
 
-namespace VL.Skia.CrossPlatform;
+namespace VL.Skia.Renderer.CrossPlatform;
 
 /// <summary>
 /// Off-screen rendering for code (not a node): draw into a GPU surface of any size and get its image, optionally read

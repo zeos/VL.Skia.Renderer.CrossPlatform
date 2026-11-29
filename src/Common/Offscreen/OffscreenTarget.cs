@@ -1,7 +1,7 @@
 using SkiaSharp;
 using Stride.Core.Mathematics;
 
-namespace VL.Skia.CrossPlatform.Offscreen;
+namespace VL.Skia.Renderer.CrossPlatform.Offscreen;
 
 /// <summary>
 /// Where Renderer (OffScreen Cross-Platform) draws: a small ring of surfaces of one size, each with the image that

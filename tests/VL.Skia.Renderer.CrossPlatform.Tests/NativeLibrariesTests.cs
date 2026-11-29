@@ -1,8 +1,8 @@
 using System.Runtime.InteropServices;
-using VL.Skia.CrossPlatform.Interop;
+using VL.Skia.Renderer.CrossPlatform.Interop;
 using Xunit;
 
-namespace VL.Skia.CrossPlatform.Tests;
+namespace VL.Skia.Renderer.CrossPlatform.Tests;
 
 public class NativeLibrariesTests
 {

@@ -2,7 +2,7 @@ using Stride.Core.Mathematics;
 using VL.Lib.IO;
 using VL.Lib.IO.Notifications;
 
-namespace VL.Skia.CrossPlatform;
+namespace VL.Skia.Renderer.CrossPlatform;
 
 /// <summary>
 /// A native window that shows a Skia layer: the Window output of Renderer (Cross-Platform). Bounds are in DIP (points

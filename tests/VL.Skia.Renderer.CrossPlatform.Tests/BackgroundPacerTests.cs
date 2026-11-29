@@ -4,7 +4,7 @@ using Stride.Core.Mathematics;
 using VL.Core.Import;
 using Xunit;
 
-namespace VL.Skia.CrossPlatform.Tests;
+namespace VL.Skia.Renderer.CrossPlatform.Tests;
 
 public class BackgroundPacerTests
 {

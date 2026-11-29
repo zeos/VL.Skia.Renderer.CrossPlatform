@@ -1,11 +1,11 @@
-# What VL.Skia.CrossPlatform has to match in VL.Skia (vvvv gamma 2026.8.0-0392)
+# What VL.Skia.Renderer.CrossPlatform has to match in VL.Skia (vvvv gamma 2026.8.0-0392)
 
 Research from before the package; see the [README](../README.md) for what it does. Research from 2026-11-26; what came of
 it is in [plan.md](plan.md). Since then Linux uses SDL 3, and Windows uses VL.Skia's own ANGLE render context with a
 Win32 window of the package.
 
 Read from VL.Skia.vl, VL.Skia.dll (net10.0 and net10.0-windows), VL.Core.Skia, VL.Core.Skia.Windows and VL.ImGui.Skia
-of build 0392 (decompiled and parsed, nothing run). "Need" means what VL.Skia.CrossPlatform should offer:
+of build 0392 (decompiled and parsed, nothing run). "Need" means what VL.Skia.Renderer.CrossPlatform should offer:
 **must** for a first version, **nice** later, **no** not needed.
 
 ## The one structural finding
@@ -14,13 +14,13 @@ VL.Skia's GPU context is EGL/ANGLE on Direct3D 11 only. `VL.Skia.RenderContext` 
 around an `EglContext`, created per app and thread by `AppHostExtensions.GetRenderContextProvider` from an
 `EglContextProvider`. Nothing in it can be replaced by a Metal or desktop-GL context. So everything that asks for
 `RenderContext` fails on macOS and Linux: the Renderer, Renderer (OffScreen), the GPU video nodes, FromSharedHandle, and
-the read-back helper for texture-backed images. VL.Skia.CrossPlatform needs its own GPU context per app (Metal on macOS,
+the read-back helper for texture-backed images. VL.Skia.Renderer.CrossPlatform needs its own GPU context per app (Metal on macOS,
 GL on Linux, ANGLE on Windows) and must pass it to layers through the public `CallerInfo.InRenderer(width, height,
 surface, grContext, scaling)`, which is what layers actually use.
 
 ## Windows-only parts of VL.Skia
 
-| VL.Skia node or type | What it does | Why it is Windows-only | Need | VL.Skia.CrossPlatform |
+| VL.Skia node or type | What it does | Why it is Windows-only | Need | VL.Skia.Renderer.CrossPlatform |
 |---|---|---|---|---|
 | **Renderer** (Graphics.Skia) | Window for a Layer. Pins: Bounds, Save Bounds, Bound to Document, Dialog If Document Changed, Always On Top, Extend Into Title Bar, Input, Title, Title Bar Interaction Width, Color, Clear, Space, Show Cursor, VSync, Commands, Enable Keyboard Shortcuts, Enabled; outputs Form, ClientBounds, Render Time, Form Bounds Notifications | `SkiaRendererNode` / `SkiaRenderer` are WinForms forms (only in the net10.0-windows VL.Skia.dll), drawing through ANGLE | must | **Renderer (Cross-Platform)** with the same pins where they make sense. Form output becomes a window object of our own. Editor-only pins (Save Bounds, Bound to Document, Dialog If Document Changed) are not offered (yet) |
 | **Renderer (OffScreen)** | Layer → SKImage without a window, with Mouse/Keyboard inputs forwarded to the layer | `OffScreenRenderer` uses `RenderContextProvider` → EGL/ANGLE | must | **Renderer (OffScreen Cross-Platform)**: Metal/GL/ANGLE, CPU fallback. Successor of VL.WebRenderer's LayerToImage |
@@ -54,7 +54,7 @@ ImageReader):
 | ImGui | VL.ImGui.Skia: ToSkiaLayer, Fullscreen Window, Add Fullscreen Window (no WinForms in VL.ImGui.Skia) |
 | Input types | IMouse, IKeyboard, ITouchDevice and the notifications (VL.CoreLib): the types are cross-platform, only their Win32 implementation in VL.Core.Skia.Windows is not |
 
-## Order for VL.Skia.CrossPlatform
+## Order for VL.Skia.Renderer.CrossPlatform
 
 1. to 3. done: GPU context per app, Renderer (Cross-Platform) with input, full screen and bounds, Renderer (OffScreen
    Cross-Platform) with readback, touch.

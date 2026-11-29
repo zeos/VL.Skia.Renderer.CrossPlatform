@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using VL.Skia.CrossPlatform.Logging;
+using VL.Skia.Renderer.CrossPlatform.Logging;
 using Xunit;
 
-namespace VL.Skia.CrossPlatform.Tests;
+namespace VL.Skia.Renderer.CrossPlatform.Tests;
 
 public class ConsoleMirrorLoggerTests
 {
@@ -17,7 +17,7 @@ public class ConsoleMirrorLoggerTests
         b.Enabled = false; // the second renderer's Log To Console off
         a.LogInformation("from a");
         b.LogInformation("from b");
-        Assert.Equal("VL.Skia.CrossPlatform information: from a" + Environment.NewLine, first.ToString());
+        Assert.Equal("VL.Skia.Renderer.CrossPlatform information: from a" + Environment.NewLine, first.ToString());
         Assert.Empty(second.ToString());
         a.LogDebug("below information");
         Assert.DoesNotContain("below", first.ToString());

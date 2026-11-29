@@ -3,7 +3,7 @@ using System.Text;
 using SkiaSharp;
 using Stride.Core.Mathematics;
 
-namespace VL.Skia.CrossPlatform;
+namespace VL.Skia.Renderer.CrossPlatform;
 
 /// <summary>
 /// What Renderer (Cross-Platform) runs on: platform, windowing, graphics backend and GPU, sizes, color format, VSync,

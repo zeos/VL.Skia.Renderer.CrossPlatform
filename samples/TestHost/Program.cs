@@ -4,8 +4,8 @@ using TestHost;
 using VL.App.ConsoleHost;
 using VL.Core;
 using VL.Skia;
-using VL.Skia.CrossPlatform;
-using VL.Skia.CrossPlatform.Mac;
+using VL.Skia.Renderer.CrossPlatform;
+using VL.Skia.Renderer.CrossPlatform.Mac;
 
 // Same as Program.Main of a vvvv console export, with a C# "patch" that uses Renderer (Cross-Platform).
 // Options:
@@ -205,8 +205,8 @@ sealed class Patch : IDisposable
         {
             _deactivated = true;
             Out.Log("deactivating the app");
-            VL.Skia.CrossPlatform.Mac.ObjC.V(VL.Skia.CrossPlatform.Mac.ObjC.P(VL.Skia.CrossPlatform.Mac.ObjC.Class("NSApplication"),
-                VL.Skia.CrossPlatform.Mac.Sel.SharedApplication), VL.Skia.CrossPlatform.Mac.ObjC.sel_registerName("deactivate"));
+            VL.Skia.Renderer.CrossPlatform.Mac.ObjC.V(VL.Skia.Renderer.CrossPlatform.Mac.ObjC.P(VL.Skia.Renderer.CrossPlatform.Mac.ObjC.Class("NSApplication"),
+                VL.Skia.Renderer.CrossPlatform.Mac.Sel.SharedApplication), VL.Skia.Renderer.CrossPlatform.Mac.ObjC.sel_registerName("deactivate"));
         }
 
         _selfTest?.Update(_frames);
@@ -303,7 +303,7 @@ sealed class WindowPatch : IDisposable
         if (_options.Quit && _frames == 60)
         {
             _renderer.Window?.Close(); // the window closes as on Cmd+Q; the server keeps the app alive
-            Out.Log("quit: " + (VL.Skia.CrossPlatform.AppQuit.Request(VL.Core.AppHost.CurrentOrGlobal, m => Out.Log(m)) ? "requested" : "not requested"));
+            Out.Log("quit: " + (VL.Skia.Renderer.CrossPlatform.AppQuit.Request(VL.Core.AppHost.CurrentOrGlobal, m => Out.Log(m)) ? "requested" : "not requested"));
         }
         if (_frames >= 120)
             _alloc += GC.GetAllocatedBytesForCurrentThread() - before;
@@ -355,19 +355,19 @@ sealed class WindowPatch : IDisposable
     double _menuOpenedTime;
     void WindowsMenuTest()
     {
-        if (_renderer.Window is not VL.Skia.CrossPlatform.Windows.Win32Window window)
+        if (_renderer.Window is not VL.Skia.Renderer.CrossPlatform.Windows.Win32Window window)
             return;
         if (_frames == 60)
         {
-            _modalBefore = VL.Skia.CrossPlatform.Windows.WindowsApplication.DrainsInModalLoop;
+            _modalBefore = VL.Skia.Renderer.CrossPlatform.Windows.WindowsApplication.DrainsInModalLoop;
             Out.Log("opening the system menu");
             PostMessageW(window.Handle, 0x0112 /* WM_SYSCOMMAND */, 0xF100 /* SC_KEYMENU */, ' ');
             _menuOpenedAt = _frames;
             _menuOpenedTime = _clock.Elapsed.TotalSeconds;
         }
-        else if (_menuOpenedAt > 0 && VL.Skia.CrossPlatform.Windows.WindowsApplication.InModalLoop && _frames - _menuOpenedAt >= 60)
+        else if (_menuOpenedAt > 0 && VL.Skia.Renderer.CrossPlatform.Windows.WindowsApplication.InModalLoop && _frames - _menuOpenedAt >= 60)
         {
-            var inLoop = VL.Skia.CrossPlatform.Windows.WindowsApplication.DrainsInModalLoop - _modalBefore;
+            var inLoop = VL.Skia.Renderer.CrossPlatform.Windows.WindowsApplication.DrainsInModalLoop - _modalBefore;
             var seconds = _clock.Elapsed.TotalSeconds - _menuOpenedTime;
             Out.Log($"modal menu: {_frames - _menuOpenedAt} frames in {seconds:F2} s ({(_frames - _menuOpenedAt) / seconds:F0} fps), {inLoop} drains; closing the menu");
             EndMenu();

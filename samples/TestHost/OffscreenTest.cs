@@ -5,7 +5,7 @@ using VL.Core;
 using VL.Lib.IO;
 using VL.Lib.IO.Notifications;
 using VL.Skia;
-using VL.Skia.CrossPlatform;
+using VL.Skia.Renderer.CrossPlatform;
 
 namespace TestHost;
 

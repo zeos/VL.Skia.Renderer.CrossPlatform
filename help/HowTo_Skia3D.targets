@@ -1,5 +1,5 @@
 <Project>
-  <!-- vvvv's export imports this: VL.Skia.CrossPlatform from this repo (tools/export/FromSource.targets), only when the
+  <!-- vvvv's export imports this: VL.Skia.Renderer.CrossPlatform from this repo (tools/export/FromSource.targets), only when the
        repo's src is there (a package installed from NuGet exports with its own reference) -->
-  <Import Project="..\tools\export\FromSource.targets" Condition="Exists('$(MSBuildThisFileDirectory)..\src\VL.Skia.CrossPlatform.csproj')" />
+  <Import Project="..\tools\export\FromSource.targets" Condition="Exists('$(MSBuildThisFileDirectory)..\src\VL.Skia.Renderer.CrossPlatform.csproj')" />
 </Project>

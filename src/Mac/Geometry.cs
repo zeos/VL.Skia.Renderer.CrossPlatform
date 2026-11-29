@@ -1,6 +1,6 @@
 using Stride.Core.Mathematics;
 
-namespace VL.Skia.CrossPlatform.Mac;
+namespace VL.Skia.Renderer.CrossPlatform.Mac;
 
 /// <summary>Coordinate conversions between AppKit (points, origin bottom left) and VL (top left). Pure functions.</summary>
 internal static class Geometry

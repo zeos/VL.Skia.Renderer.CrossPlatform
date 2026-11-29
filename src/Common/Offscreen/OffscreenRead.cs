@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using SkiaSharp;
 
-namespace VL.Skia.CrossPlatform.Offscreen;
+namespace VL.Skia.Renderer.CrossPlatform.Offscreen;
 
 /// <summary>Tokens of readbacks: unique in the process, never 0.</summary>
 internal static class ReadTokens
@@ -120,7 +120,7 @@ internal static class ReadWorker
         {
             if (s_thread == null)
             {
-                s_thread = new Thread(Run) { IsBackground = true, Name = "VL.Skia.CrossPlatform readback" };
+                s_thread = new Thread(Run) { IsBackground = true, Name = "VL.Skia.Renderer.CrossPlatform readback" };
                 s_thread.Start();
             }
             s_queue.Enqueue(slot);
