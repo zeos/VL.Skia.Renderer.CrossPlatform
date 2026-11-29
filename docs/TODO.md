@@ -53,10 +53,12 @@ The short list for users is the TODO in the [README](../README.md); this is the 
 - [x] Frame timing tuned to the display (phase lock) on Windows and macOS; Background FPS (Windows timings to
       remeasure, see Testing)
 - [ ] Frame timing tuned to the display on Linux (VSync works; no phase lock yet)
-- [ ] macOS: the occasional late frame. Measured on an M1 at 60 Hz (TestHost, 2026-11-29): the timer and the phase
-      lock are exact (ticks within 1 ms of the wanted phase); the late frames were presented on time and the window
-      server showed them a refresh late (0 to 5 per minute, bursts while other apps draw). Not helped by an earlier
-      phase (3 ms) or by turning App Nap and timer coalescing off. Next: full screen (direct to the display)
+- 🔴 macOS, in a window: the occasional late frame comes from the window server, not from our timing. Measured on
+      an M1 at 60 Hz (TestHost, 2026-11-29): ticks within 1 ms of the wanted phase; in a window, frames presented on time
+      were shown a refresh late (0 to 34 per minute, more while other apps draw); not helped by an earlier phase (3 ms)
+      or by turning App Nap and timer coalescing off. Full screen (TestHost --fullscreen, 2 × 2 min against 2 × 2 min in
+      a window right after): 0.5 and 2 late frames per minute against 34 and 16, none of them presented on time (two
+      frames with 8-9 ms in Update, three timer ticks 8 ms late)
 - [ ] Test on a 120 Hz display. Max FPS 120 on a 60 Hz display (tested): 60 fps paced by the display, but 64 ms
       latency (three drawables queued); two drawables gave 47 ms (not adopted: less throughput for heavy frames)
 - [x] Frames keep running while a window is moved or resized (Windows, macOS)

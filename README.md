@@ -111,6 +111,8 @@ flowchart LR
 - Linux: VSync works, but frame timing is not yet tuned to the display as on Windows and macOS, so now and then a
   frame can come a refresh late.
 - macOS: accents and input methods (dead keys, CJK) don't compose.
+- macOS, in a window (not full screen): now and then the system shows a frame a refresh late although it came in
+  time, more often while other apps draw. Full screen avoids it.
 - Wayland: no always on top, and the system places the window. Starting the app with `SDL_VIDEO_DRIVER=x11` runs it
   through XWayland, where both should work, but the window is not sharp on a scaled screen and ImGui stays at scale 1
   (not yet tested on a Wayland desktop).
@@ -141,8 +143,7 @@ Workarounds the package relies on:
 - WSLg: the window-edge resize cursors are still double size.
 - Linux: tune frame timing to the display, as on Windows and macOS.
 - macOS text input: dead keys and input methods.
-- macOS: now and then the window server shows a frame a refresh late although it was presented on time (0 to 5 per
-  minute on an M1, more while other apps draw); test on a 120 Hz display.
+- Test on a 120 Hz display.
 - Remeasure Windows frame timings.
 - Test moving windows between screens with different DPI.
 - Test on real touch screens.

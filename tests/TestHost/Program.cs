@@ -22,6 +22,7 @@ using VL.Skia.Renderer.CrossPlatform.Mac;
 //                       (Windows, Linux: without a window, only the off-screen renderer)
 //   --twowindows        (macOS) a second window: shared GRContext, input per window, pacing, handover
 //   --deactivate N      (macOS) the app becomes inactive after N seconds; pacing must not change
+//   --fullscreen        (macOS) full screen from frame 30 until 3 s before --seconds ends
 //   --shortcuts         (macOS) Cmd+2 and F2 posted into the app's queue: a PNG of the window's size, the meter drawn
 //   --empty             draw nothing and log the managed allocations per frame of the renderer itself
 //   --space NAME        Normalized (default), DIP, DIPTopLeft, PixelTopLeft
@@ -54,11 +55,11 @@ using (var host = new ConsoleAppHost(c => new Patch(c, options), s => { ((Patch)
 Out.Log($"host ended: exit code {Patch.ExitCode}");
 return Patch.ExitCode;
 
-sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool SelfTest, bool Lifecycle, bool Empty, CommonSpace Space, RectangleF Bounds, string? Modal, string? Offscreen, double Deactivate, bool TwoWindows = false, string Title = "Renderer (Cross-Platform) test", bool Quit = false, double ToggleFullScreen = 0, double CloseEvent = 0, double SlowExit = 0, double KeepAlive = 0, bool Shortcuts = false)
+sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool SelfTest, bool Lifecycle, bool Empty, CommonSpace Space, RectangleF Bounds, string? Modal, string? Offscreen, double Deactivate, bool TwoWindows = false, string Title = "Renderer (Cross-Platform) test", bool Quit = false, double ToggleFullScreen = 0, double CloseEvent = 0, double SlowExit = 0, double KeepAlive = 0, bool Shortcuts = false, bool FullScreen = false)
 {
     public static Options Parse(string[] args)
     {
-        double maxFps = 60, seconds = 0, deactivate = 0; string? shot = null; bool self = false, life = false, empty = false, two = false; string? modal = null, offscreen = null; var title = "Renderer (Cross-Platform) test"; var quit = false; var shortcuts = false; double toggle = 0, closeEvent = 0, slowExit = 0, keepAlive = 0;
+        double maxFps = 60, seconds = 0, deactivate = 0; string? shot = null; bool self = false, life = false, empty = false, two = false; string? modal = null, offscreen = null; var title = "Renderer (Cross-Platform) test"; var quit = false; var shortcuts = false; var fullScreen = false; double toggle = 0, closeEvent = 0, slowExit = 0, keepAlive = 0;
         var space = CommonSpace.Normalized; var bounds = default(RectangleF);
         for (int i = 0; i < args.Length; i++)
         {
@@ -76,6 +77,7 @@ sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool Se
                 case "--lifecycle": life = true; break;
                 case "--quit": quit = true; break;
                 case "--shortcuts": shortcuts = true; break;
+                case "--fullscreen": fullScreen = true; break;
                 case "--togglefullscreen": toggle = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--closeevent": closeEvent = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--slowexit": slowExit = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); break;
@@ -88,7 +90,7 @@ sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool Se
                     break;
             }
         }
-        return new(maxFps, seconds, shot, self, life, empty, space, bounds, modal, offscreen, deactivate, two, title, quit, toggle, closeEvent, slowExit, keepAlive, shortcuts);
+        return new(maxFps, seconds, shot, self, life, empty, space, bounds, modal, offscreen, deactivate, two, title, quit, toggle, closeEvent, slowExit, keepAlive, shortcuts, fullScreen);
     }
 
     /// <summary>The options given that this system's test patch does not have (null: none), instead of ignoring them.</summary>
@@ -102,6 +104,8 @@ sealed record Options(double MaxFps, double Seconds, string? Screenshot, bool Se
             if (Modal is "resize" or "move" or "simulated") names.Add($"--modal {Modal}");
             if (Deactivate > 0) names.Add("--deactivate");
             if (TwoWindows) names.Add("--twowindows");
+            if (Shortcuts) names.Add("--shortcuts");
+            if (FullScreen) names.Add("--fullscreen");
         }
         else
         {
@@ -245,6 +249,18 @@ sealed class Patch : IDisposable
         {
             _closed = true;
             _renderer.Window!.Close();
+        }
+
+        // --fullscreen: full screen at frame 30 and back 3 s before --seconds ends (the frame log shows both)
+        if (_options.FullScreen && _frames == 30)
+        {
+            Out.Log("full screen on");
+            _renderer.Window!.FullScreen = true;
+        }
+        if (_options.FullScreen && _options.Seconds > 0 && t > _options.Seconds - 3 && _renderer.Window!.FullScreen)
+        {
+            Out.Log("full screen off");
+            _renderer.Window!.FullScreen = false;
         }
 
         if (_options.Seconds > 0 && t > _options.Seconds && !_closed)

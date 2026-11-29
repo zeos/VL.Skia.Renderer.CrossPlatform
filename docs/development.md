@@ -98,6 +98,7 @@ wheel, type text. An option this system's test patch does not have ends the host
 | `--modal simulated` | macOS: a deferred mouse-down runs a tracking loop like a live resize; frames must keep running |
 | `--twowindows` | macOS: a second window: shared GRContext, input per window (the mouse-up stays behind a deferred mouse-down), pacing handed over |
 | `--deactivate N` | macOS: the app becomes inactive after N s; pacing must not change |
+| `--fullscreen` | macOS: full screen from frame 30 until 3 s before `--seconds` ends (with VL_SKIA_FRAME_LOG: late frames in full screen) |
 | `--shortcuts` | macOS: Cmd+2 and F2 posted into the app's own queue; a PNG of the drawable's size in Pictures, the meter drawn (Metal, M1, 2026-11-29: passed) |
 | `--modal resize\|move` | macOS: a synthetic drag on the window's corner or title bar; frames must keep running in AppKit's loop |
 | `--title TEXT` | the Title pin ("Skia": the descriptive default title) |
