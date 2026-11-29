@@ -155,7 +155,6 @@ Workarounds the package relies on:
 - Test on real touch screens.
 - Extend Into Title Bar, as in vvvv's Skia Renderer.
 - macOS: raw trackpad touches and touchscreen Macs as touch input.
-- Package icon.
 - macOS: ship exports as a proper app (.app in a .dmg or .pkg), code-signed and notarized, instead of a zip that
   Gatekeeper quarantines.
 
