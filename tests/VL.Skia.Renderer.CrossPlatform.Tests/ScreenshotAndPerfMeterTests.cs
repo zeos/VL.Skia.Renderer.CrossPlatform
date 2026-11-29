@@ -58,6 +58,35 @@ public class ScreenshotAndPerfMeterTests
         Assert.False(keys.Handle(window, new KeyDownNotification(Keys.F2, Keys.None, window), true));
     }
 
+    sealed class Service : VL.Core.IScreenshotService
+    {
+        public IntPtr Handle;
+        public bool Throw;
+        public void ScreenshotHandle(IntPtr hWnd)
+        {
+            if (Throw)
+                throw new InvalidOperationException("no clipboard");
+            Handle = hWnd;
+        }
+    }
+
+    [Fact]
+    public void Ctrl2SavesAPngAndOnWindowsAlsoUsesTheEditorsService()
+    {
+        var logger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+        var service = new Service();
+        var capture = new FrameCapture();
+        RendererNode.Screenshot(new IntPtr(42), service, capture, logger); // Windows editor: clipboard and PNG
+        Assert.Equal(new IntPtr(42), service.Handle);
+        Assert.True(capture.Requested);
+        capture = new FrameCapture();
+        RendererNode.Screenshot(IntPtr.Zero, null, capture, logger);       // macOS, Linux, exports: PNG
+        Assert.True(capture.Requested);
+        capture = new FrameCapture();
+        RendererNode.Screenshot(new IntPtr(42), new Service { Throw = true }, capture, logger); // a failing service
+        Assert.True(capture.Requested);                                                       // still the PNG
+    }
+
     [Fact]
     public void ScreenshotFileNamesAreSafeOnEverySystem()
     {

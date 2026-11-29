@@ -244,9 +244,9 @@ Tests: ImGuiFontHookTests, against a stand-in assembly made at test time with th
   directly.
 - **Ctrl+S** does not save, as in VL.Skia's Renderer: the editor's command list has only the quad menu's shortcuts
   (Ctrl+Alt+S saves all); Save is in the active document's menu, which only the editor's own windows handle.
-- **Ctrl+2 and F2** as VL.Skia's Renderer (VL.StandardLibs, SkiaRendererNode): Ctrl+2 calls the editor's
-  `IScreenshotService.ScreenshotHandle(hwnd)` on Windows; where there is none (macOS, Linux, exports) the next frame goes
-  to a PNG in the Pictures folder. F2 shows a performance meter of our own over the layer (VL.Skia draws its PerfMeter
+- **Ctrl+2 and F2** as VL.Skia's Renderer (VL.StandardLibs, SkiaRendererNode): Ctrl+2 saves the next frame
+  as a PNG in the Pictures folder everywhere (home without one), and on Windows in the editor also calls
+  `IScreenshotService.ScreenshotHandle(hwnd)` as VL.Skia's Renderer does (VL.UI.Forms copies the window to the clipboard). F2 shows a performance meter of our own over the layer (VL.Skia draws its PerfMeter
   on the patch side, not reachable from a C# renderer).
 - **Upstream.** VL.ImGui.Skia's ToSkiaLayer should take font atlas scale, ScaleAllSizes and ImGuiConversion from
   `caller.Scaling` per caller (DisplaySize = ViewportBounds / Scaling) instead of `DIPHelpers.DIPFactor()`; then the DIP

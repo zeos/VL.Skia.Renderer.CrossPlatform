@@ -38,6 +38,15 @@ Both are in **Graphics.Skia** and replace vvvv's Skia Renderer and Renderer (Off
 Main pins: Input, Bounds, Title, Color, Space; outputs Mouse, Keyboard, Window, Info.
 Leave Title at "Skia" and the window tells you what it runs on.
 
+Shortcuts in its window (with Enable Keyboard Shortcuts on; Cmd instead of Ctrl on macOS):
+
+- **Ctrl+2** saves a PNG of the window, named after the window title and the time, on Windows, macOS and Linux:
+  in your Pictures folder (Windows `%USERPROFILE%\Pictures`, macOS `~/Pictures`, Linux your XDG pictures folder or
+  `~/Pictures`), or in your home folder if there is none (e.g. under WSL). In the vvvv editor on Windows it also goes
+  to the clipboard, as with vvvv's Skia Renderer.
+- **F2** shows or hides the performance meter.
+- **F11** or **Alt+Enter** full screen, **Ctrl+T** always on top, **Ctrl+1** shows the patch (editor).
+
 **Renderer (OffScreen Cross-Platform)** draws your layer into an image.
 Main pins: Input, Width, Height, Mouse, Keyboard, Readback; outputs Result, Raster Image.
 

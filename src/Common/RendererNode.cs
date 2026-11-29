@@ -89,15 +89,11 @@ public sealed class RendererNode : IDisposable
             if (Shortcuts is { } keys && PerfMeter is { } meter && Capture is { } capture)
             {
                 keys.TogglePerfMeter = () => meter.Visible = !meter.Visible;
-                // Ctrl+2 as VL.Skia's Renderer: the editor's screenshot service with the window's handle (Windows); where
-                // there is none (macOS, Linux, exports) the next frame goes to a PNG in the Pictures folder
-                keys.Screenshot = () =>
-                {
-                    if (_windows?.Window is { } win32 && _appHost.Services.GetService(typeof(IScreenshotService)) is IScreenshotService service)
-                        service.ScreenshotHandle(win32.Handle);
-                    else
-                        capture.Request();
-                };
+                // Ctrl+2: the next frame as a PNG in the Pictures folder, everywhere; on Windows in the editor also, as
+                // VL.Skia's Renderer, the editor's screenshot service with the window's handle (it copies to the clipboard)
+                keys.Screenshot = () => Screenshot(
+                    _windows?.Window is { } win32 ? win32.Handle : IntPtr.Zero,
+                    _appHost.Services.GetService(typeof(IScreenshotService)) as IScreenshotService, capture, _logger);
             }
             if (Shortcuts is { } shortcuts && !_appHost.IsExported)
             {
@@ -143,6 +139,27 @@ public sealed class RendererNode : IDisposable
     public RendererInfo Info => _mac?.Info ?? _windows?.Info ?? _linux?.Info ?? RendererInfo.None;
 
     KeyboardShortcuts? Shortcuts => _mac?.Shortcuts ?? _linux?.Shortcuts ?? _windows?.Shortcuts;
+
+    /// <summary>
+    /// Ctrl+2: the editor's screenshot service gets the Win32 window (clipboard, as VL.Skia's Renderer) when there is
+    /// both; the next frame is saved as a PNG in any case (<see cref="FrameCapture"/> logs the path).
+    /// </summary>
+    internal static void Screenshot(IntPtr windowHandle, IScreenshotService? service, FrameCapture capture, ILogger logger)
+    {
+        if (windowHandle != IntPtr.Zero && service != null)
+        {
+            try
+            {
+                service.ScreenshotHandle(windowHandle);
+                logger.LogInformation("Screenshot copied to the clipboard (vvvv's screenshot service)");
+            }
+            catch (Exception e)
+            {
+                logger.LogWarning(e, "vvvv's screenshot service failed: {Reason}", e.Message);
+            }
+        }
+        capture.Request();
+    }
 
     /// <summary>The F2 performance meter (null without a window).</summary>
     internal PerfMeterOverlay? PerfMeter => _mac?.PerfMeter ?? _linux?.PerfMeter ?? _windows?.PerfMeter;
