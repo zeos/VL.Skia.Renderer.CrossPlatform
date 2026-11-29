@@ -36,6 +36,15 @@ public class LinuxKeysTests
     public void MapsKeys(uint keycode, uint scancode, Keys expected) => Assert.Equal(expected, LinuxKeys.FromSdl(keycode, scancode));
 
     [Theory]
+    [InlineData(true, true, null, "12")]    // WSLg on Wayland: half size, WSLg shows the scaled buffer as it is
+    [InlineData(true, true, "", "12")]
+    [InlineData(true, true, "32", null)]    // the user's size wins
+    [InlineData(false, true, null, null)]   // WSLg on X11: unchanged
+    [InlineData(true, false, null, null)]   // a real Wayland desktop: unchanged
+    public void HalvesTheCursorOnlyUnderWslgOnWayland(bool wayland, bool wsl, string? user, string? expected) =>
+        Assert.Equal(expected, LinuxApplication.WslCursorSize(wayland, wsl, user));
+
+    [Theory]
     [InlineData(null, null, "wayland-0", "wayland,x11")] // a Wayland session (also WSLg): Wayland first, X11 if it fails
     [InlineData(null, null, null, null)]                 // X11 only or no display server: SDL's order (ends at KMS/DRM)
     [InlineData(null, null, "", null)]

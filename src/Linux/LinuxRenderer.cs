@@ -142,6 +142,8 @@ internal sealed class LinuxRenderer : IDisposable
     /// <summary>Test hook: called with the frame's surface after the layer drew into it, before it is presented.</summary>
     internal Action<SKSurface>? AfterRender { get; set; }
 
+    static bool s_cursorNoteLogged;
+
     // A new RendererInfo only when something it shows changed: no allocation per frame
     void UpdateInfo(bool vSync)
     {
@@ -157,7 +159,14 @@ internal sealed class LinuxRenderer : IDisposable
         _info = new RendererInfo(RendererInfo.OperatingSystemName(), $"SDL {Sdl.Version()} ({LinuxApplication.VideoDriver})",
             $"{gpu.Api} (EGL), {gpu.Version}", gpu.Renderer, pixels, size, scale, "RGB 8 bit", "sRGB", vSync, hz, RendererInfo.SkiaVersions());
         if (ReferenceEquals(i, RendererInfo.None))
+        {
             _logger.LogInformation("Window \"{Title}\" opened: {Info}", _window.Title, _info.ToString().Replace(Environment.NewLine, "; "));
+            if (LinuxApplication.CursorNote is { } note && !s_cursorNoteLogged)
+            {
+                s_cursorNoteLogged = true;
+                _logger.LogInformation("Cursor: {Note}", note);
+            }
+        }
         else if (scale != i.Scaling || hz != i.RefreshRate)
             _logger.LogInformation("Screen changed: scale {Scale}, {Hz} Hz, {Width} x {Height} px", scale, hz, pixels.X, pixels.Y);
         else if (vSync != i.VSync)

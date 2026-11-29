@@ -113,6 +113,8 @@ internal static unsafe class Sdl
     public static string Error() => Marshal.PtrToStringUTF8((IntPtr)SDL_GetError()) ?? "";
 
     [DllImport(Lib)] public static extern byte* SDL_GetHint(byte* name);
+    [DllImport(Lib)] public static extern IntPtr SDL_GetEnvironment();
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool SDL_SetEnvironmentVariable(IntPtr env, byte* name, byte* value, [MarshalAs(UnmanagedType.U1)] bool overwrite);
 
     /// <summary>A hint's value (set in the process or from the environment variable of the same name), null when unset.</summary>
     public static string? GetHint(string name)

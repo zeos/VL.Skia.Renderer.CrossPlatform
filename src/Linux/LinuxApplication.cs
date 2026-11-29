@@ -42,6 +42,15 @@ internal static unsafe class LinuxApplication
             throw new InvalidOperationException($"SDL_Init(VIDEO) failed: {Sdl.Error()}");
         VideoDriver = Marshal.PtrToStringUTF8((IntPtr)Sdl.SDL_GetCurrentVideoDriver()) ?? "";
         IsWayland = VideoDriver == "wayland";
+        var cursorSize = WslCursorSize(IsWayland, Directory.Exists("/mnt/wslg") || Environment.GetEnvironmentVariable("WSL_DISTRO_NAME") != null,
+            Environment.GetEnvironmentVariable("XCURSOR_SIZE"));
+        if (cursorSize != null)
+        {
+            // SDL reads XCURSOR_SIZE from its own copy of the environment when it loads the first cursor
+            fixed (byte* n = Sdl.Utf8("XCURSOR_SIZE"), v = Sdl.Utf8(cursorSize))
+                Sdl.SDL_SetEnvironmentVariable(Sdl.SDL_GetEnvironment(), n, v, false);
+            CursorNote = $"XCURSOR_SIZE {cursorSize} under WSLg on Wayland (WSLg shows SDL's cursor buffer at its full, scaled size)";
+        }
         s_started = true;
     }
 
@@ -55,6 +64,18 @@ internal static unsafe class LinuxApplication
         !string.IsNullOrEmpty(driverHint) || !string.IsNullOrEmpty(legacyDriverVariable) || string.IsNullOrEmpty(waylandDisplay)
             ? null
             : "wayland,x11";
+
+    /// <summary>What was set for the cursor at start (for the log), null when nothing.</summary>
+    public static string? CursorNote { get; private set; }
+
+    /// <summary>
+    /// The cursor size to ask SDL for under WSLg on Wayland, null to leave it. SDL loads the Xcursor theme at size x
+    /// window scale (48 px at 24 and scale 2) and asks the compositor through a viewport to show it at 24; WSLg sends
+    /// the cursor buffer to Windows as it is, so the cursor came out twice as large (and Windows scales it again).
+    /// Half of the default 24 gives a 24 px buffer: the size the cursor has on X11. A size set by the user wins.
+    /// </summary>
+    internal static string? WslCursorSize(bool wayland, bool wsl, string? userCursorSize) =>
+        wayland && wsl && string.IsNullOrEmpty(userCursorSize) ? "12" : null;
 
     public static void Register(LinuxWindow window)
     {
