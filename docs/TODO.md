@@ -58,6 +58,20 @@ The short list for users is the TODO in the [README](../README.md); this is the 
       helper is not needed
 - [ ] Drop the WinForms stand-in once VL.Skia's RenderWindow (Upcoming Experimental) no longer uses FormClosingEventArgs
 
+## Shipping
+
+- [ ] macOS: ship exports as a proper app (.app bundle in a .dmg or .pkg), code-signed with a Developer ID and
+      notarized, so no Gatekeeper quarantine workaround (xattr) is needed. To find out:
+  - [ ] the .app bundle layout for a vvvv console export: Contents/MacOS (executable bits), Contents/Resources,
+        Info.plist, icon
+  - [ ] hardened runtime and the entitlements .NET needs (JIT: com.apple.security.cs.allow-jit,
+        allow-unsigned-executable-memory)
+  - [ ] codesign every dylib and the app (libSkiaSharp, libcimgui, the .NET host)
+  - [ ] notarize with notarytool, then staple the ticket
+  - [ ] build the .dmg (hdiutil) or .pkg (pkgbuild)
+  - [ ] cost: the Apple Developer Program membership
+- [ ] Publish the package on NuGet; package icon
+
 ## Not taken over
 
 - ⚪ RenderWindow (Upcoming Experimental): vvvv's own WinForms window patch; its behaviour (Alt+Enter, bounds) is in

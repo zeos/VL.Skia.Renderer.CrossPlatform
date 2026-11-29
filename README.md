@@ -125,6 +125,8 @@ Workarounds the package relies on:
 - Drop the WinForms stand-in once VL.Skia's document no longer references WinForms (its RenderWindow (Upcoming
   Experimental) node uses FormClosingEventArgs).
 - Package icon.
+- macOS: ship exports as a proper app (.app in a .dmg or .pkg), code-signed and notarized, instead of a zip that
+  Gatekeeper quarantines.
 
 The detailed checklist against vvvv's Skia Renderer: [docs/TODO.md](docs/TODO.md).
 
