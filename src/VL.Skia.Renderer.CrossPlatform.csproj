@@ -24,6 +24,7 @@
     <PackageTags>VL, skia, renderer, cross-platform, macos, linux, metal, opengl</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
     <PackageProjectUrl>https://github.com/zeos/VL.Skia.Renderer.CrossPlatform</PackageProjectUrl>
     <RepositoryUrl>https://github.com/zeos/VL.Skia.Renderer.CrossPlatform</RepositoryUrl>
     <IncludeSymbols>false</IncludeSymbols>
@@ -54,6 +55,7 @@
     <!-- README.md as made for nuget.org by GenerateNuGetReadme below -->
     <None Include="$(NuGetReadme)" Pack="true" PackagePath="\README.md" Visible="false" />
     <None Include="..\LICENSE" Pack="true" PackagePath="\" />
+    <None Include="..\docs\images\icon.png" Pack="true" PackagePath="\" Visible="false" />
     <None Include="..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="\" />
     <!-- Imported by NuGet into every export of a patch that uses the package: licenses, the stand-in, the SDL check -->
     <None Include="..\build\VL.Skia.Renderer.CrossPlatform.targets" Pack="true" PackagePath="build\;buildTransitive\" />
