@@ -1,10 +1,22 @@
 # Development
 
+## Use from source
+
+Until the package is on NuGet, use it as a source package:
+
+1. Clone https://github.com/zeos/VL.Skia.Renderer.CrossPlatform into a folder named `VL.Skia.Renderer.CrossPlatform`
+   inside a folder of its own, for example `C:\vvvv-packages\VL.Skia.Renderer.CrossPlatform`.
+2. Build it once: `dotnet build src -c Release`.
+3. Start vvvv with the parent folder as a package repository: `vvvv.exe --package-repositories "C:\vvvv-packages"`.
+   The help patches are then in the Help Browser (F1).
+
+Exports of patches in this repository build the node from `src` (see "Exports from this repository" below).
+
 ## Layout
 
 ```
 VL.Skia.Renderer.CrossPlatform.vl   the package document (references lib/net10.0/VL.Skia.Renderer.CrossPlatform.dll)
-help/                      HowTo_Skia3D.vl (+ .targets for exports from source)
+help/                      HowTo_Skia3D.vl, Demo_CrossPlatform.vl (+ .targets for exports from source)
 src/                       VL.Skia.Renderer.CrossPlatform.csproj -> lib/net10.0/VL.Skia.Renderer.CrossPlatform.dll
   Common/                  platform independent: the two nodes, SkiaWindow, RendererInfo, RendererPacing
                            (Background FPS, timer catch-up, phase lock), FrameLog, Input/ (key mapping, input

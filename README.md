@@ -42,7 +42,8 @@ box as they run on Windows.
 
 Needs vvvv gamma 8.0 or later, on .NET 10. In the document's References or the Package Manager (Ctrl+F3), switch to
 **Browse Packs**, search for VL.Skia.Renderer.CrossPlatform and click **Add**. Then open the help patches from the
-Help Browser (F1). To use the package from source instead, see [docs/development.md](docs/development.md).
+Help Browser (F1). To use the package from source instead, see
+[docs/development.md](docs/development.md#use-from-source).
 
 <!-- <img src="docs/images/install.png" width="820" alt="Adding the package in the Package Manager"> -->
 
