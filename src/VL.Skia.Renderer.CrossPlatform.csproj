@@ -56,7 +56,7 @@
   <!-- Temporary: the stand-in System.Windows.Forms.dll that build/VL.Skia.Renderer.CrossPlatform.targets puts into macOS and Linux
        exports (built with the project) -->
   <ItemGroup>
-    <ProjectReference Include="..\tools\winforms-standin\System.Windows.Forms.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="..\build\winforms-standin\System.Windows.Forms.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <None Include="..\artifacts\winforms-standin\System.Windows.Forms.dll" Pack="true" PackagePath="winforms-standin\" Visible="false" />
   </ItemGroup>
   <ItemGroup>

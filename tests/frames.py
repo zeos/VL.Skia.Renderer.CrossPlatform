@@ -1,4 +1,4 @@
-"""Summary of a VL_SKIA_FRAME_LOG csv: python3 tools/frames.py frames.csv [more.csv ...]"""
+"""Summary of a VL_SKIA_FRAME_LOG csv: python3 tests/frames.py frames.csv [more.csv ...]"""
 import csv, statistics as st, sys
 
 def num(r, k):

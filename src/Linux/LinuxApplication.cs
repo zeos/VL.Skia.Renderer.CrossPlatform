@@ -4,7 +4,7 @@ namespace VL.Skia.Renderer.CrossPlatform.Linux;
 
 /// <summary>
 /// SDL's video subsystem for the process and the one event pump all Linux windows share. vvvv's console export runs
-/// the mainloop on the main thread (checked with tools/MainThreadProbe on Linux) and nothing else pumps SDL there, so
+/// the mainloop on the main thread (checked with tests/MainThreadProbe on Linux) and nothing else pumps SDL there, so
 /// window nodes call <see cref="Pump"/> from their Update: it drains the waiting events without blocking and hands each
 /// to the window it belongs to. Main thread only.
 /// </summary>

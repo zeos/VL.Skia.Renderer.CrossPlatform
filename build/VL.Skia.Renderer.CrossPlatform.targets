@@ -1,7 +1,7 @@
 <Project>
   <!-- NuGet imports this into every project that references VL.Skia.Renderer.CrossPlatform, so also into the project that vvvv's
        export (the editor's Export dialog or vvvvc) builds for a patch. Exports from this repo get it through
-       tools/export/FromSource.targets. Nothing to set up per patch. -->
+       build/FromSource.targets. Nothing to set up per patch. -->
   <PropertyGroup>
     <_VLSkiaRendererCPBuildTargets>true</_VLSkiaRendererCPBuildTargets>
     <_VLSkiaRendererCPPackageRoot Condition="'$(_VLSkiaRendererCPPackageRoot)' == ''">$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)..'))</_VLSkiaRendererCPPackageRoot>
@@ -25,7 +25,7 @@
     <Error Text="VL.Skia.Renderer.CrossPlatform has no libSDL3.so for $(RuntimeIdentifier) (only linux-x64 and linux-arm64): export for linux-x64 or linux-arm64" />
   </Target>
 
-  <!-- Temporary workaround for a VL.Skia issue (tools/winforms-standin): macOS and Linux exports get a stand-in
+  <!-- Temporary workaround for a VL.Skia issue (build/winforms-standin): macOS and Linux exports get a stand-in
        System.Windows.Forms.dll, or VL.Skia nodes that touch VL.Skia's adaptive helper struct cannot load there. As a
        reference it is copied into the app and listed in <App>.deps.json, where the runtime finds it.
        Off with <VLSkiaRendererCrossPlatformWinFormsStandIn>false</VLSkiaRendererCrossPlatformWinFormsStandIn> in <Patch>.props.

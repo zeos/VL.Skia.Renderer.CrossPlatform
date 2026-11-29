@@ -31,11 +31,12 @@ tests/vvvv/                ImGui_Input.vl (input test patch), Two_Windows.vl (+ 
 tests/TestHost/            the node under VL's console export host, with a C# test layer
 native/sdl3/build.sh       builds libSDL3.so for linux-x64 and linux-arm64 into runtimes/
 build/                     VL.Skia.Renderer.CrossPlatform.targets: what NuGet imports into every export (licenses, stand-in, SDL check)
-tools/export/              FromSource.targets: exports of patches here build the node from src
-tools/winforms-standin/    stand-in System.Windows.Forms.dll for macOS/Linux exports (a VL.Skia issue)
-tools/MainThreadProbe/     VL's console host with a probe: which thread the mainloop runs on
-tools/frames.py            summary of a VL_SKIA_FRAME_LOG csv
-tools/zip-mac.py           zips an export for the Mac with the executable bits kept
+build/FromSource.targets   exports of patches here build the node from src
+build/winforms-standin/    stand-in System.Windows.Forms.dll for macOS/Linux exports (a VL.Skia issue)
+build/find-vvvv.ps1        the newest installed vvvv gamma, for start.bat
+tests/MainThreadProbe/     VL's console host with a probe: which thread the mainloop runs on
+tests/frames.py            summary of a VL_SKIA_FRAME_LOG csv
+tests/zip-mac.py           zips an export for the Mac with the executable bits kept
 docs/                      development.md (this file), TODO.md (the VL.Skia parity checklist), images/ (README pictures)
 ```
 
@@ -97,7 +98,7 @@ wheel, type text. An option this system's test patch does not have ends the host
 
 | Variable | |
 |---|---|
-| `VL_SKIA_FRAME_LOG=path.csv` | per-frame timing of each window (interval, update, drawable, render, present, display time, GCs), written when the window closes or after `VL_SKIA_FRAME_LOG_SECONDS`. `python tools/frames.py path.csv` summarizes it |
+| `VL_SKIA_FRAME_LOG=path.csv` | per-frame timing of each window (interval, update, drawable, render, present, display time, GCs), written when the window closes or after `VL_SKIA_FRAME_LOG_SECONDS`. `python tests/frames.py path.csv` summarizes it |
 | `VL_SKIA_DEBUG_EVENTS=1` or a path | macOS: every AppKit event the pump sees. Windows: keyboard, focus and activation messages as the loop takes them and as the window gets them |
 | `VL_SKIA_CATCHUP=0` | no timer catch-up |
 | `VL_SKIA_PHASE=off` or ms | no phase lock, or the phase in ms after the vsync (default half a period) |
@@ -238,7 +239,7 @@ Tests: ImGuiFontHookTests, against a stand-in assembly made at test time with th
   `VL.App.ConsoleHost.ConsoleAppHost`, Window application → WinForms (net10.0-windows only). ConsoleAppHost runs the
   mainloop on the thread that calls Main (a SingleThreadedSynchronizationContext), so patch Update runs on the process
   main thread where AppKit needs it; nothing else pumps the run loop, so the window node pumps events from its Update
-  (checked with tools/MainThreadProbe, vvvv 0392). An export ends after the first frame unless something holds
+  (checked with tests/MainThreadProbe, vvvv 0392). An export ends after the first frame unless something holds
   `AppHost.KeepAlive()`. VL's host replaces Console.Out with a writer that loses line breaks: logging writes to stdout
   directly.
 - **Ctrl+S** does not save, as in VL.Skia's Renderer: the editor's command list has only the quad menu's shortcuts
@@ -266,13 +267,13 @@ the detailed one [TODO.md](TODO.md).
 
 ## Exports from this repository
 
-A `<Patch>.targets` next to the patch that imports `tools/export/FromSource.targets` (as `help/` has) makes vvvvc
+A `<Patch>.targets` next to the patch that imports `build/FromSource.targets` (as `help/` has) makes vvvvc
 build the node from `src` instead of looking for a package, and adds the WinForms stand-in for macOS and Linux:
 
     vvvvc.exe help\HowTo_Skia3D.vl --package-repositories <folder with a junction VL.Skia.Renderer.CrossPlatform -> this repo>
               --rid osx-arm64 --output-type Exe --self-contained false --output-directory artifacts\export\osx-arm64
 
-The same with `--rid win-x64`, `linux-x64` or `linux-arm64`. For the Mac, `python tools/zip-mac.py <app folder> <zip>
+The same with `--rid win-x64`, `linux-x64` or `linux-arm64`. For the Mac, `python tests/zip-mac.py <app folder> <zip>
 <AppName>` keeps the executable bits.
 
 ## NuGet package
