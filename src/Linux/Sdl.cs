@@ -80,6 +80,7 @@ internal static unsafe class Sdl
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool SDL_RaiseWindow(IntPtr window);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool SDL_SetWindowFullscreen(IntPtr window, [MarshalAs(UnmanagedType.U1)] bool fullscreen);
     [DllImport(Lib)] public static extern ulong SDL_GetWindowFlags(IntPtr window);
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool SDL_SyncWindow(IntPtr window);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool SDL_SetWindowBordered(IntPtr window, [MarshalAs(UnmanagedType.U1)] bool bordered);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool SDL_SetWindowAlwaysOnTop(IntPtr window, [MarshalAs(UnmanagedType.U1)] bool onTop);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool SDL_GetWindowSize(IntPtr window, int* w, int* h);

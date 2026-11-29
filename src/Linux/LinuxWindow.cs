@@ -201,6 +201,10 @@ internal sealed unsafe class LinuxWindow : SkiaWindow
             return;
         _open = false;
         Sdl.SDL_HideWindow(_window);
+        // Wayland: the unmap is only queued in the client; nothing flushes it while the app shuts down (the window's
+        // last picture stayed for seconds after the close button, without its libdecor title bar). Wait for it here.
+        if (LinuxApplication.IsWayland)
+            Sdl.SDL_SyncWindow(_window);
         Focus(false);
         Log?.Write(RefreshRate);
     }
