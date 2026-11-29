@@ -83,8 +83,9 @@ Export as a **Console application** (vvvv's Window application is WinForms, Wind
 - Not yet: custom title bar; VL.Skia's Ctrl+2 (screenshot) and F2 (perf meter).
 - ImGui on macOS and Linux takes the primary display's scale (as VL.Skia on Windows): on a display with another
   scale it is drawn too large or too small.
-- VL.Skia nodes that use WinForms types need a stand-in System.Windows.Forms.dll in macOS and Linux exports;
-  `tools/export/FromSource.targets` adds it.
+- VL.Skia nodes that use WinForms types need a stand-in System.Windows.Forms.dll in macOS and Linux exports: the
+  package adds one to every macOS and Linux export (also of plain Skia patches), unless the export has one already
+  (e.g. from VL.WebRenderer). Off with `<VLSkiaCrossPlatformWinFormsStandIn>false</VLSkiaCrossPlatformWinFormsStandIn>`.
 
 ## Contributing
 

@@ -28,11 +28,25 @@
   <!-- Temporary workaround for a VL.Skia issue (tools/winforms-standin): macOS and Linux exports get a stand-in
        System.Windows.Forms.dll, or VL.Skia nodes that touch VL.Skia's adaptive helper struct cannot load there. As a
        reference it is copied into the app and listed in <App>.deps.json, where the runtime finds it.
-       Off with <VLSkiaCrossPlatformWinFormsStandIn>false</VLSkiaCrossPlatformWinFormsStandIn> in <Patch>.props. -->
+       Off with <VLSkiaCrossPlatformWinFormsStandIn>false</VLSkiaCrossPlatformWinFormsStandIn> in <Patch>.props.
+       Skipped when the export has a System.Windows.Forms already (another package's stand-in, e.g. VL.WebRenderer's,
+       as a reference, a package assembly or a file copied into the app), so the two do not clash (NETSDK1152). Decided in a target,
+       after the package assets are known, whatever order the packages' targets are imported in. -->
   <PropertyGroup Condition="'$(VLSkiaCrossPlatformWinFormsStandIn)' == ''">
     <VLSkiaCrossPlatformWinFormsStandIn>$(_VLSkiaCPPackageRoot)winforms-standin\System.Windows.Forms.dll</VLSkiaCrossPlatformWinFormsStandIn>
   </PropertyGroup>
-  <ItemGroup Condition="'$(VLSkiaCrossPlatformWinFormsStandIn)' != 'false' And '$(_VLSkiaCPNonWindows)' == 'true' And '$(OutputType)' != 'Library'">
-    <Reference Include="System.Windows.Forms" HintPath="$(VLSkiaCrossPlatformWinFormsStandIn)" Private="true" />
-  </ItemGroup>
+  <Target Name="_VLSkiaCPWinFormsStandIn" BeforeTargets="ResolveAssemblyReferences" DependsOnTargets="ResolvePackageAssets"
+          Condition="'$(VLSkiaCrossPlatformWinFormsStandIn)' != 'false' And '$(_VLSkiaCPNonWindows)' == 'true' And '$(OutputType)' != 'Library'">
+    <ItemGroup>
+      <_VLSkiaCPWinForms Include="@(Reference)" Condition="'%(Identity)' == 'System.Windows.Forms' Or $([System.String]::Copy('%(Identity)').StartsWith('System.Windows.Forms,')) Or $([System.String]::Copy('%(Reference.HintPath)').EndsWith('System.Windows.Forms.dll'))" />
+      <_VLSkiaCPWinForms Include="@(RuntimeCopyLocalItems)" Condition="'%(RuntimeCopyLocalItems.Filename)%(RuntimeCopyLocalItems.Extension)' == 'System.Windows.Forms.dll'" />
+      <_VLSkiaCPWinForms Include="@(ResolvedCompileFileDefinitions)" Condition="'%(ResolvedCompileFileDefinitions.Filename)%(ResolvedCompileFileDefinitions.Extension)' == 'System.Windows.Forms.dll'" />
+      <_VLSkiaCPWinForms Include="@(None)" Condition="'%(None.CopyToOutputDirectory)' != '' And '%(None.CopyToOutputDirectory)' != 'Never' And ('%(None.Filename)%(None.Extension)' == 'System.Windows.Forms.dll' Or $([System.String]::Copy('%(None.Link)').EndsWith('System.Windows.Forms.dll')))" />
+      <_VLSkiaCPWinForms Include="@(Content)" Condition="'%(Content.CopyToOutputDirectory)' != '' And '%(Content.CopyToOutputDirectory)' != 'Never' And ('%(Content.Filename)%(Content.Extension)' == 'System.Windows.Forms.dll' Or $([System.String]::Copy('%(Content.Link)').EndsWith('System.Windows.Forms.dll')))" />
+    </ItemGroup>
+    <ItemGroup Condition="'@(_VLSkiaCPWinForms)' == ''">
+      <Reference Include="System.Windows.Forms" HintPath="$(VLSkiaCrossPlatformWinFormsStandIn)" Private="true" />
+    </ItemGroup>
+    <Message Importance="normal" Condition="'@(_VLSkiaCPWinForms)' != ''" Text="VL.Skia.CrossPlatform: System.Windows.Forms is in the export already (@(_VLSkiaCPWinForms)), the package's stand-in is left out" />
+  </Target>
 </Project>

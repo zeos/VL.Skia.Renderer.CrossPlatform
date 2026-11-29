@@ -102,6 +102,8 @@ Next session (after the pause of 2026-11-28):
    licenses). The linux-x64 export ran in WSLg (GLES 3.1 Mesa on D3D12, 477 frames in 8 s at 59.9 Hz, no errors);
    the help patch with Version 0.0.0 still opens from source (start.bat way, no errors). The osx-arm64 export is
    on the Mac share as PkgTest-osx-arm64.zip and works on the M1 (the author, 2026-11-29). Not yet: an icon, publishing.
+   0.1.0-alpha.7 (2026-11-29): the stand-in is left out of an export that has a System.Windows.Forms already (e.g.
+   VL.WebRenderer's), so the two packages never clash; plain Skia exports on macOS/Linux get it from this package alone.
 10. VL.WebRenderer: its LayerToImage becomes a hidden alias of Renderer (OffScreen Cross-Platform).
 11. vvvv: a branch for exporting VL.Skia on macOS/Linux is under way (forum.vvvv.org/t/25316); when it lands, check what
     it covers and drop the WinForms stand-in.

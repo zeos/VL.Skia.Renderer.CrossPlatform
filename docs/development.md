@@ -213,6 +213,15 @@ VL.Skia, as for vvvv's own packs). The build targets put the licenses into every
 Linux exports, and stop a Linux export for a RID without libSDL3.so; `FromSource.targets` imports the same file. Not
 published anywhere yet.
 
+The stand-in (a Reference, so it is copied and listed in `<App>.deps.json`) is decided in a target before
+ResolveAssemblyReferences, after the package assets: it is left out when the export already has a
+System.Windows.Forms, as a Reference, a package assembly (RuntimeCopyLocalItems) or a None/Content file copied to the
+output (e.g. VL.WebRenderer's stand-in), so two packages never put two of them into one app (NETSDK1152), in whatever
+order their targets are imported. `VLSkiaCrossPlatformWinFormsStandIn` is `false` (off) or a path to another stand-in.
+Checked with `dotnet publish` of a test app against the local package (2026-11-29, Mac): osx-arm64 and linux-x64 get
+the stand-in and a deps.json entry, a second System.Windows.Forms.dll as a Reference or a copied file wins and ours is
+left out (no error), `false` and win-x64 get none.
+
 Help patches reference the package as vvvv's own packs do, `<NugetDependency Location="VL.Skia.CrossPlatform"
 Version="0.0.0" />`: vvvv resolves that to the package the help patch is in. Without a version vvvv 0439 reports "No
 version was provided" and finds none of the nodes. A user's patch gets the installed version (vvvv writes it when the
