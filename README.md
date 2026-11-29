@@ -18,25 +18,46 @@ box as they run on Windows.
 </tr></table>
 -->
 
-**Contents:** [Features](#features) · [Install](#install) · [A short tour](#a-short-tour) · [Platforms](#platforms) ·
+**Contents:** [Features](#features) · [Nodes](#nodes) · [Install](#install) · [A short tour](#a-short-tour) · [Platforms](#platforms) ·
 [How it works](#how-it-works) · [Limitations](#limitations) · [TODO](#todo) · [Contributing](#contributing) ·
 [License](#license)
 
 ## Features
 
-| | |
-|---|---|
-| **Renderer (Cross-Platform)** | In place of VL.Skia's Renderer: same Layer, input and Space handling, in a native window on every system |
-| **Renderer (OffScreen Cross-Platform)** | In place of VL.Skia's Renderer (OffScreen): a GPU image every renderer of the app draws without a copy; Readback Off, Sync or Async |
-| **Window title** | Left at "Skia": names the system, the GPU API and the windowing, e.g. "Skia.CrossPlatform (Linux / OpenGL ES / Wayland)"; a software GPU says so |
-| **Keyboard shortcuts** | F11 or Alt+Enter full screen; Ctrl+T Always On Top (Cmd+T on macOS); Commands pin, as with VL.Skia |
-| **Editor integration** | Save Bounds, Bound to Document, Dialog If Document Changed, Ctrl+1 shows the patch |
-| **Exports** | Console apps for win-x64, osx-arm64, linux-x64, linux-arm64; closing the last window ends a plain export; Cmd+Q quits the whole app on macOS |
-| **HiDPI** | Retina and Wayland scaling; Info reports pixels, window size and scale |
-| **Pacing** | VSync locked to the display on Windows and macOS; Background FPS while no window is in front |
-| **ImGui** | VL.ImGui at the display's scale; with VL.ImGui.CrossPlatform a sharp, DIP-scaled system font |
-| **Touch** | Touch screens on Windows and Linux; every contact gets its TouchUp |
-| **OffscreenSurface** | The off-screen renderer from C#, with non-blocking readback into your own memory |
+- A native, GPU-accelerated Skia window on Windows, macOS and Linux, in the editor and in exported apps.
+- Direct3D 11 through ANGLE on Windows, Metal on macOS, OpenGL ES through EGL on Linux (X11, Wayland, KMS/DRM).
+- Your layers, mouse and keyboard work as with VL.Skia's renderer, and touch on Windows and Linux.
+- High-DPI: Retina and Wayland scaling, with the real pixel size and scale reported.
+- Full screen, always on top and the editor's keyboard shortcuts; Cmd stands in for Ctrl on macOS.
+- A window title that names the system, the GPU API and the windowing.
+- VSync locked to the display on Windows and macOS, and a lower frame rate while no window is in front.
+- Off-screen rendering into a GPU image that any window draws without a copy, with optional CPU readback that does
+  not wait for the GPU.
+- ImGui on all three systems at the display's scale, with sharp system fonts through VL.ImGui.CrossPlatform.
+- Console exports that run on Windows, macOS (Apple Silicon) and Linux (x64, arm64).
+- The same off-screen rendering from C#, for libraries.
+
+## Nodes
+
+Both are in the category **Graphics.Skia**.
+
+**Renderer (Cross-Platform)**: draws a layer in a native window; use it where VL.Skia's Renderer was.
+
+- Inputs: Bounds, Input, Title, Color, Clear, Space, Show Cursor, V Sync, Enable Keyboard Shortcuts, Enabled
+- Optional inputs: Save Bounds, Bound to Document, Dialog If Document Changed, Always On Top, Commands,
+  Background FPS, Log To Console
+- Outputs: Is Open, Render Time, Window, Mouse, Keyboard, Info, Client Bounds
+
+Title left at "Skia" shows the descriptive title. Info tells what the window runs on: OS, GPU, sizes, scale, VSync,
+refresh rate, Skia version.
+
+**Renderer (OffScreen Cross-Platform)**: draws a layer into an image; use it where VL.Skia's Renderer (OffScreen) was.
+
+- Inputs: Input, Width, Height, Color, Clear, Space, Mouse, Keyboard, Enabled
+- Optional inputs: Readback (Off, Sync, Async)
+- Outputs: Result, Raster Image, Render Time, Backend
+
+Result and Raster Image stay valid for two frames. Raster Image is set only with Readback on.
 
 ## Install
 
