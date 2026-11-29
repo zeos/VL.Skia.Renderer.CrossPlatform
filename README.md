@@ -97,9 +97,10 @@ flowchart LR
 
 Workarounds the package relies on:
 
-- **WinForms stand-in.** VL.Skia still references Windows Forms, so many of its nodes won't load on macOS and Linux.
-  The package adds a tiny stand-in System.Windows.Forms.dll to those exports (just the types VL.Skia needs; it does
-  nothing else). Turn it off with `<VLSkiaRendererCrossPlatformWinFormsStandIn>false</VLSkiaRendererCrossPlatformWinFormsStandIn>`.
+- **WinForms stand-in.** VL.Skia's experimental RenderWindow node uses WinForms' FormClosingEventArgs, and because
+  of it many other VL.Skia nodes fail to load on macOS and Linux. The package adds a tiny stand-in
+  System.Windows.Forms.dll with just that type to those exports; nothing in it runs. Turn it off with
+  `<VLSkiaRendererCrossPlatformWinFormsStandIn>false</VLSkiaRendererCrossPlatformWinFormsStandIn>`.
 - **ImGui scale.** VL fixes its DIP factor at 1 outside Windows; the package sets it by reflection so ImGui fits the
   screen.
 - **Cmd+Q.** To quit a Mac export that something else keeps alive, the package resets VL's keep-alive count by
@@ -120,9 +121,10 @@ Workarounds the package relies on:
 - Test mixed-DPI screens and touch screens.
 - Map the mouse onto a scaled or moved off-screen Result.
 - Add a HowTo_OffScreen help patch.
-- Custom title bar.
+- Extend Into Title Bar, as in VL.Skia's Renderer.
 - Per-window ImGui scale, in VL.ImGui itself.
-- Drop the WinForms stand-in once VL.Skia runs natively on macOS and Linux.
+- Drop the WinForms stand-in once VL.Skia's document no longer references WinForms (its RenderWindow (Upcoming
+  Experimental) node uses FormClosingEventArgs).
 - Package icon.
 
 ## Contributing
