@@ -408,6 +408,29 @@ public class LinuxWindowTests
     }
 
     [Fact]
+    public void ATouchUpWithoutAWindowThatClosesAWindowDoesNotBreakThePump()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        using var first = new LinuxWindow(s_app, new RectangleF(0, 0, 100, 100), "first");
+        using var second = new LinuxWindow(s_app, new RectangleF(0, 0, 100, 100), "second");
+        first.DestroyOnClose = second.DestroyOnClose = true; // as on Wayland: a close unregisters the window
+        var id = first.Id;
+        Push(Sdl.EVENT_FINGER_DOWN, e => { Set(e, Sdl.FingerWindowId, id); Set(e, Sdl.FingerId, 9L); Set(e, Sdl.FingerX, 0.5f); Set(e, Sdl.FingerY, 0.5f); });
+        LinuxApplication.Pump();
+        using var _ = first.Notifications.OfType<TouchNotification>().Subscribe(t =>
+        {
+            if (t.Kind == TouchNotificationKind.TouchUp)
+                first.Close(); // the patch closes the window on the finger going up
+        });
+        // a finger up without a window (some drivers): every window ends its contacts
+        Push(Sdl.EVENT_FINGER_UP, e => { Set(e, Sdl.FingerWindowId, 0u); Set(e, Sdl.FingerId, 9L); Set(e, Sdl.FingerX, 0.5f); Set(e, Sdl.FingerY, 0.5f); });
+        LinuxApplication.Pump(); // threw "collection was modified" before
+        Assert.False(first.IsOpen);
+        Assert.True(second.IsOpen);
+    }
+
+    [Fact]
     public void ClosedAndShownAgainWithinAFrameKeepsTheWindow()
     {
         if (!OperatingSystem.IsLinux())

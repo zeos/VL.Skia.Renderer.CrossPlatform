@@ -130,9 +130,23 @@ internal static unsafe class LinuxApplication
                 if (windowId != 0 && s_windows.TryGetValue(windowId, out var window))
                     window.HandleEvent(*e);
                 else if (windowId == 0 && e->Type is Sdl.EVENT_FINGER_UP or Sdl.EVENT_FINGER_CANCELED)
-                    foreach (var w in s_windows.Values)
-                        w.HandleEvent(*e); // touch without a window (some drivers): every window ends its contacts
+                {
+                    // Touch without a window (some drivers): every window ends its contacts. Over a copy: a TouchUp can
+                    // close a window, which unregisters it on Wayland.
+                    var count = s_order.Count;
+                    if (s_snapshot.Length < count)
+                        s_snapshot = new LinuxWindow[Math.Max(count, s_snapshot.Length * 2)];
+                    s_order.CopyTo(s_snapshot);
+                    for (int i = 0; i < count; i++)
+                    {
+                        var w = s_snapshot[i];
+                        s_snapshot[i] = null!;
+                        w.HandleEvent(*e);
+                    }
+                }
             }
         }
     }
+
+    static LinuxWindow[] s_snapshot = new LinuxWindow[4];
 }
