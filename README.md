@@ -135,6 +135,18 @@ Building, tests and debug switches: [docs/development.md](docs/development.md).
 
 ## License
 
-MIT, see [LICENSE](LICENSE). In short: use it, change it, ship it, free or commercial; keep the copyright notice.
-vvvv gamma has its own license. The package ships SDL 3 for Linux (zlib license), see
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+VL.Skia.Renderer.CrossPlatform is MIT licensed and free to use, see [LICENSE](LICENSE).
+
+**In short:** you may use, change and sell it and what you build with it, also in closed-source commercial projects.
+Keep the copyright notice, and ship the third-party notices with your app (exports get them automatically). No
+warranty.
+
+**vvvv:** the MIT license covers this package only. vvvv gamma has its own license: free for evaluation,
+non-commercial use and open-source projects; any commercial use needs a per-developer license. See
+[vvvv licensing](https://vvvv.org/licensing/).
+
+The package ships SDL 3 for Linux (zlib license, see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)). On macOS
+and Linux it uses SkiaSharp's native libraries from NuGet (MIT; Skia itself is BSD-3-Clause). On Windows it draws
+through the Skia and ANGLE that come with vvvv.
+
+This is an independent project, not made or endorsed by the vvvv group.
