@@ -265,7 +265,7 @@ Tests: ImGuiFontHookTests, against a stand-in assembly made at test time with th
   factor workaround goes. vvvv is working on exporting VL.Skia on macOS/Linux (forum.vvvv.org/t/25316); when it lands,
   drop the WinForms stand-in.
 - **Later, in other packages.** VL.WebRenderer's LayerToImage becomes a hidden alias of Renderer (OffScreen
-  Cross-Platform) on OffscreenSurface. Cross-platform video is a separate package (FFmpeg, AVFoundation). VL.Avalonia
+  Cross-Platform) on OffscreenSurface. VL.Avalonia
   could draw straight into the renderer's GPU canvas on macOS and Linux (needs VL.Avalonia on net10.0 and HarfBuzzSharp
   natives in exports; Avalonia 11 matches SkiaSharp 2.88).
 - **Measured** (2026-11-27): macOS M1 export at 60 Hz with the phase lock, mainloop interval 16.667 ms, about one frame
