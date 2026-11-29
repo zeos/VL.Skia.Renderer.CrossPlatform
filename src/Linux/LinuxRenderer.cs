@@ -31,6 +31,12 @@ internal sealed class LinuxRenderer : IDisposable
 
     /// <summary>Commands and shortcuts handled before the layer (set by the node).</summary>
     internal KeyboardShortcuts Shortcuts { get; } = new();
+
+    /// <summary>The F2 performance meter over the layer.</summary>
+    internal PerfMeterOverlay PerfMeter { get; } = new();
+
+    /// <summary>The Ctrl+2 screenshot of the next frame (where the editor has no screenshot service).</summary>
+    internal FrameCapture Capture { get; } = new();
     RendererInfo _info = RendererInfo.None;
     readonly RendererPacing _pacing;
     readonly FrameErrorLog _frameErrors;
@@ -133,6 +139,8 @@ internal sealed class LinuxRenderer : IDisposable
         {
             canvas.RestoreToCount(saveCount);
         }
+        PerfMeter.Draw(surface.Canvas, _window.Scaling); // F2
+        Capture.AfterRender(surface, _window.Title, _logger); // Ctrl+2 where the editor has no screenshot service
         AfterRender?.Invoke(surface);
         _window.EndFrame();
         _stopwatch.EndRender();
@@ -199,6 +207,7 @@ internal sealed class LinuxRenderer : IDisposable
     {
         _pacing.Release();
         _subscription.Dispose();
+        PerfMeter.Dispose();
         _window.Dispose();
     }
 }

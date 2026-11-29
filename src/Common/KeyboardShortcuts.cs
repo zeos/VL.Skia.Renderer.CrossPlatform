@@ -11,7 +11,8 @@ namespace VL.Skia.Renderer.CrossPlatform;
 /// Enable Keyboard Shortcuts) the renderer's own shortcuts and the editor's commands (<see cref="SessionNodes.DevCommands"/>,
 /// none in an export). A key bound to a command never reaches the layer, also its key up. Main thread.
 /// <para>Own shortcuts: F11 or Alt+Enter full screen, Ctrl+T Always On Top (macOS: Cmd+T, as Command counts as
-/// Control), Ctrl+1 or the editor's "one up" key: show the patch of the node (editor only).</para>
+/// Control), Ctrl+1 or the editor's "one up" key: show the patch of the node (editor only), Ctrl+2 (macOS: Cmd+2) a
+/// screenshot, F2 the performance meter.</para>
 /// <para>The editor's commands are the shortcuts of its quad menu (the editor's ICommandList searches only that menu):
 /// Ctrl+Alt+S Save All, Ctrl+N, Ctrl+O, the editor's windows, Quit. Ctrl+S (Save) is in the active document's menu,
 /// not in the quad menu, so neither VL.Skia's Renderer nor this one saves with it; it goes to the layer
@@ -30,6 +31,12 @@ internal sealed class KeyboardShortcuts
 
     /// <summary>Shows the patch the renderer node is in (editor only); null: no such shortcut.</summary>
     public Action? ShowPatch { get; set; }
+
+    /// <summary>Ctrl+2 (macOS: Cmd+2): a screenshot, as VL.Skia's Renderer; null: no such shortcut.</summary>
+    public Action? Screenshot { get; set; }
+
+    /// <summary>F2: the performance meter on or off, as VL.Skia's Renderer; null: no such shortcut.</summary>
+    public Action? TogglePerfMeter { get; set; }
 
     /// <summary>Handles <paramref name="n"/> if a command or shortcut is bound to its key; true then (and Handled).</summary>
     public bool Handle(SkiaWindow window, INotification n, bool enableShortcuts)
@@ -72,6 +79,18 @@ internal sealed class KeyboardShortcuts
                 if (AlwaysOnTop != null)
                     AlwaysOnTop.Value = onTop; // back into the patch's channel
             }
+            return true;
+        }
+        if (Screenshot != null && key == (Keys.D2 | Keys.Control))
+        {
+            if (k.IsKeyDown)
+                Screenshot();
+            return true;
+        }
+        if (TogglePerfMeter != null && key == Keys.F2)
+        {
+            if (k.IsKeyDown)
+                TogglePerfMeter();
             return true;
         }
         if (ShowPatch != null && (key == (Keys.D1 | Keys.Control) || (SessionNodes.OneUp != Keys.None && key == SessionNodes.OneUp)))

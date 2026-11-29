@@ -24,7 +24,8 @@ it runs on Windows.
 - A fast, GPU-accelerated Skia window on Windows, macOS and Linux, in the editor and in exports.
 - Your layers, mouse, keyboard and touch work as with vvvv's Skia Renderer.
 - Sharp on high-DPI screens (Retina, Wayland scaling).
-- Full screen, always on top and the usual keyboard shortcuts (Cmd instead of Ctrl on a Mac).
+- Full screen, always on top, Ctrl+2 screenshots, an F2 performance meter and the usual keyboard shortcuts (Cmd
+  instead of Ctrl on a Mac).
 - Smooth, display-locked frames on Windows and macOS.
 - Off-screen rendering into an image any window can draw, with optional readback to the CPU.
 - ImGui on all three systems, with crisp fonts through VL.ImGui.CrossPlatform.
@@ -88,7 +89,7 @@ flowchart LR
 - macOS: accents and input methods (dead keys, CJK) don't compose.
 - ImGui uses the main screen's scale on macOS and Linux.
 - Wayland: no always on top, and the system places the window.
-- No Extend Into Title Bar, no Ctrl+2 screenshot, no F2 performance meter (vvvv's Skia Renderer has them).
+- No Extend Into Title Bar (vvvv's Skia Renderer has it).
 
 Workarounds the package relies on:
 

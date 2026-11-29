@@ -1,0 +1,122 @@
+using System.Reactive.Linq;
+using SkiaSharp;
+using Stride.Core.Mathematics;
+using VL.Lib.IO;
+using VL.Lib.IO.Notifications;
+using Xunit;
+
+namespace VL.Skia.Renderer.CrossPlatform.Tests;
+
+/// <summary>Ctrl+2 (screenshot) and F2 (performance meter), as VL.Skia's Renderer.</summary>
+public class ScreenshotAndPerfMeterTests
+{
+    sealed class FakeWindow : SkiaWindow
+    {
+        public override string Title { get; set; } = "";
+        public override RectangleF ClientBounds => default;
+        public override void SetClientBounds(RectangleF bounds) { }
+        public override Int2 SizeInPixels => default;
+        public override float Scaling => 1;
+        public override bool IsOpen => true;
+        public override bool IsFocused => true;
+        public override bool FullScreen { get; set; }
+        public override bool AlwaysOnTop { get; set; }
+        public override Mouse Mouse => null!;
+        public override Keyboard Keyboard => null!;
+        public override IObservable<INotification> Notifications => Observable.Empty<INotification>();
+        public override void Show() { }
+        public override void Close() { }
+        public override void Dispose() { }
+    }
+
+    [Fact]
+    public void Ctrl2AndF2RunTheirActionsOnlyWithShortcutsOn()
+    {
+        var window = new FakeWindow();
+        int shots = 0, toggles = 0;
+        var keys = new KeyboardShortcuts { EditorCommands = () => null, Screenshot = () => shots++, TogglePerfMeter = () => toggles++ };
+        var ctrl2 = new KeyDownNotification(Keys.D2, Keys.Control, window);
+        Assert.True(keys.Handle(window, ctrl2, true));
+        Assert.True(ctrl2.Handled);
+        Assert.True(keys.Handle(window, new KeyUpNotification(Keys.D2, Keys.Control, window), true)); // its key up too
+        Assert.True(keys.Handle(window, new KeyDownNotification(Keys.F2, Keys.None, window), true));
+        Assert.Equal(1, shots);
+        Assert.Equal(1, toggles);
+        Assert.False(keys.Handle(window, new KeyDownNotification(Keys.D2, Keys.Control, window), false)); // shortcuts off: the layer gets them
+        Assert.False(keys.Handle(window, new KeyDownNotification(Keys.F2, Keys.None, window), false));
+        Assert.False(keys.Handle(window, new KeyDownNotification(Keys.D2, Keys.None, window), true)); // a plain 2 is typing
+        Assert.Equal(1, shots);
+        Assert.Equal(1, toggles);
+    }
+
+    [Fact]
+    public void WithoutActionsTheKeysGoToTheLayer()
+    {
+        var window = new FakeWindow();
+        var keys = new KeyboardShortcuts { EditorCommands = () => null };
+        Assert.False(keys.Handle(window, new KeyDownNotification(Keys.D2, Keys.Control, window), true));
+        Assert.False(keys.Handle(window, new KeyDownNotification(Keys.F2, Keys.None, window), true));
+    }
+
+    [Fact]
+    public void ScreenshotFileNamesAreSafeOnEverySystem()
+    {
+        var t = new DateTime(2026, 11, 29, 17, 30, 12);
+        Assert.Equal("Skia.CrossPlatform (Linux _ OpenGL ES _ Wayland) 2026-11-29 17-30-12.png",
+            FrameCapture.FileName("Skia.CrossPlatform (Linux / OpenGL ES / Wayland)", t));
+        Assert.Equal("a_b_c_d_e_f_g_h_i 2026-11-29 17-30-12.png", FrameCapture.FileName("a\\b:c*d?e\"f<g>h|i", t));
+        Assert.Equal("Skia 2026-11-29 17-30-12.png", FrameCapture.FileName("  ", t));
+        Assert.True(FrameCapture.FileName(new string('x', 300), t).Length < 130);
+        Assert.False(string.IsNullOrEmpty(FrameCapture.Folder()));
+    }
+
+    [Fact]
+    public async Task TheNextFrameIsSavedAsPngOnlyWhenRequested()
+    {
+        var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "vlskia-capture-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using var surface = SKSurface.Create(new SKImageInfo(64, 48));
+            surface.Canvas.Clear(SKColors.Red);
+            var capture = new FrameCapture { FolderOverride = folder };
+            var logger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+            capture.AfterRender(surface, "test", logger);
+            Assert.False(Directory.Exists(folder)); // nothing asked for
+            capture.Request();
+            Assert.True(capture.Requested);
+            capture.AfterRender(surface, "test", logger);
+            Assert.False(capture.Requested);
+            await capture.LastSave;
+            var file = Assert.Single(Directory.GetFiles(folder, "test *.png"));
+            using var image = SKImage.FromEncodedData(file);
+            Assert.Equal(64, image.Width);
+            Assert.Equal(48, image.Height);
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+                Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void ThePerfMeterDrawsOnlyWhenVisibleAndAllocatesNothingPerFrame()
+    {
+        using var surface = SKSurface.Create(new SKImageInfo(320, 200));
+        using var meter = new PerfMeterOverlay();
+        meter.Draw(surface.Canvas, 2);
+        meter.Draw(surface.Canvas, 2);
+        Assert.Equal(0, meter.Count); // hidden: nothing recorded
+        meter.Visible = true;
+        for (int i = 0; i < 200; i++)
+            meter.Draw(surface.Canvas, 2);
+        Assert.Equal(120, meter.Count);
+        Assert.Same(meter.FpsText(60), meter.FpsText(60));
+        Assert.Equal("60 fps", meter.FpsText(60));
+        Assert.Equal("16.7 ms", meter.MsText(16.66f));
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 200; i++)
+            meter.Draw(surface.Canvas, 2);
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+}

@@ -18,8 +18,9 @@ The short list for users is the TODO in the [README](../README.md); this is the 
 - 🔴 Always On Top on Wayland: the protocol has no such request
 - [x] Commands and Enable Keyboard Shortcuts
 - [x] F11 and Alt+Enter full screen, Ctrl+1 shows the patch
-- [ ] Ctrl+2 screenshot (being built)
-- [ ] F2 performance meter (being built)
+- [x] Ctrl+2 screenshot (macOS: Cmd+2): the editor's screenshot service on Windows, else a PNG of the next frame in
+      Pictures (or the home folder)
+- [x] F2 performance meter (fps, frame time, a frame-time graph), drawn by the renderer
 - [ ] Extend Into Title Bar and Title Bar Interaction Width
 - [ ] Form Bounds Notifications (a bounds-changed observable)
 - [x] Show the window again and bring it to the front (Window: Show)

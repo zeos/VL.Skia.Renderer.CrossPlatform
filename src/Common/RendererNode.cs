@@ -86,6 +86,19 @@ public sealed class RendererNode : IDisposable
                         return SessionNodes.CloseDocumentOfNode(stack.LastOrDefault(), dialogIfDocumentChanged) == before;
                     };
             }
+            if (Shortcuts is { } keys && PerfMeter is { } meter && Capture is { } capture)
+            {
+                keys.TogglePerfMeter = () => meter.Visible = !meter.Visible;
+                // Ctrl+2 as VL.Skia's Renderer: the editor's screenshot service with the window's handle (Windows); where
+                // there is none (macOS, Linux, exports) the next frame goes to a PNG in the Pictures folder
+                keys.Screenshot = () =>
+                {
+                    if (_windows?.Window is { } win32 && _appHost.Services.GetService(typeof(IScreenshotService)) is IScreenshotService service)
+                        service.ScreenshotHandle(win32.Handle);
+                    else
+                        capture.Request();
+                };
+            }
             if (Shortcuts is { } shortcuts && !_appHost.IsExported)
             {
                 // Ctrl+1 / the editor's "one up" key: the patch of this node, as VL.Skia's Renderer
@@ -130,6 +143,12 @@ public sealed class RendererNode : IDisposable
     public RendererInfo Info => _mac?.Info ?? _windows?.Info ?? _linux?.Info ?? RendererInfo.None;
 
     KeyboardShortcuts? Shortcuts => _mac?.Shortcuts ?? _linux?.Shortcuts ?? _windows?.Shortcuts;
+
+    /// <summary>The F2 performance meter (null without a window).</summary>
+    internal PerfMeterOverlay? PerfMeter => _mac?.PerfMeter ?? _linux?.PerfMeter ?? _windows?.PerfMeter;
+
+    /// <summary>The Ctrl+2 screenshot of the next frame (null without a window).</summary>
+    internal FrameCapture? Capture => _mac?.Capture ?? _linux?.Capture ?? _windows?.Capture;
 
     /// <summary>The client area in DIP, from the top left of the primary screen.</summary>
     public RectangleF ClientBounds => _mac?.ClientBounds ?? _windows?.ClientBounds ?? _linux?.ClientBounds ?? default;

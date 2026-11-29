@@ -37,6 +37,12 @@ internal sealed class MacRenderer : IDisposable
 
     /// <summary>Commands and shortcuts handled before the layer (set by the node).</summary>
     internal KeyboardShortcuts Shortcuts { get; } = new();
+
+    /// <summary>The F2 performance meter over the layer.</summary>
+    internal PerfMeterOverlay PerfMeter { get; } = new();
+
+    /// <summary>The Ctrl+2 screenshot of the next frame (where the editor has no screenshot service).</summary>
+    internal FrameCapture Capture { get; } = new();
     bool _disposed;
     RendererInfo _info = RendererInfo.None;
     bool _wasOpen, _wasFullScreen;
@@ -194,6 +200,8 @@ internal sealed class MacRenderer : IDisposable
             canvas.RestoreToCount(saveCount);
         }
         _window.Log?.EndLayer();
+        PerfMeter.Draw(surface.Canvas, _window.Scaling); // F2
+        Capture.AfterRender(surface, _window.Title, _logger); // Ctrl+2 where the editor has no screenshot service
         AfterRender?.Invoke(surface);
         _window.EndFrame(surface, drawable);
         _stopwatch.EndRender();
@@ -241,6 +249,7 @@ internal sealed class MacRenderer : IDisposable
         _disposed = true;
         _pacing.Release();
         _subscription.Dispose();
+        PerfMeter.Dispose();
         _window.Dispose();
     }
 }
