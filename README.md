@@ -11,11 +11,12 @@ it runs on Windows.
 
 <p align="center"><img src="docs/images/hero-patch.png" width="560" alt="The Demo_CrossPlatform help patch in vvvv"></p>
 <table><tr>
-<td align="center"><img src="docs/images/hero-windows.png" width="260" alt="The demo on Windows: Win32, ANGLE on Direct3D 11"><br><sub>Windows</sub></td>
-<td align="center"><img src="docs/images/hero-macos.png" width="260" alt="The demo on macOS: AppKit, Metal"><br><sub>macOS</sub></td>
-<td align="center"><img src="docs/images/hero-linux.png" width="260" alt="The demo on Linux: SDL on Wayland, OpenGL ES"><br><sub>Linux (WSL, Wayland)</sub></td>
+<td align="center" width="33%"><a href="docs/images/hero-windows.png"><img src="docs/images/hero-windows.png" width="100%" alt="The demo on Windows: Win32, ANGLE on Direct3D 11"></a><br><sub>Windows</sub></td>
+<td align="center" width="33%"><a href="docs/images/hero-macos.png"><img src="docs/images/hero-macos.png" width="100%" alt="The demo on macOS: AppKit, Metal"></a><br><sub>macOS</sub></td>
+<td align="center" width="33%"><a href="docs/images/hero-linux.png"><img src="docs/images/hero-linux.png" width="100%" alt="The demo on Linux: SDL on Wayland, OpenGL ES"></a><br><sub>Linux (WSL, Wayland)</sub></td>
 </tr></table>
-<p align="center"><sub>One patch (<code>Demo_CrossPlatform</code> in the help), the same picture on all three systems.</sub></p>
+<p align="center"><sub>One patch (<code>Demo_CrossPlatform</code> in the help), the same picture on all three systems. Click an image for
+full size.</sub></p>
 
 ## Features
 
