@@ -58,8 +58,8 @@ SkiaSharp.NativeAssets.macOS and .Linux are real dependencies, so macOS and Linu
 - HiDPI: the window draws at full resolution and the layer gets the screen's scale; a move to another screen is
   picked up.
 - With VSync on and MainLoop's Max FPS at about the display rate, the renderer keeps the mainloop's timer in step with
-  the display (phase lock), so frames are neither doubled nor waited for: measured on macOS (M1); on Windows not yet
-  measured on a local display; on Linux catch-up only. With Max FPS 0 the display paces the mainloop.
+  the display (phase lock), so frames are neither doubled nor waited for: measured on macOS (M1); on Windows the timings
+  are to be remeasured; on Linux catch-up only. With Max FPS 0 the display paces the mainloop.
 - Frames keep running while a window is moved or resized (Windows, macOS).
 - A frame that cannot start (device removed, no window surface) is skipped, logged once and tried again next frame.
 - No managed allocations per frame.
