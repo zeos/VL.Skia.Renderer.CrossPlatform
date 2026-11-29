@@ -96,6 +96,7 @@ wheel, type text. An option this system's test patch does not have ends the host
 | `VL_SKIA_OFFSCREEN_CPU=1` | Renderer (OffScreen Cross-Platform) draws on the CPU |
 | `VL_SKIA_GL=es` | Linux: no fallback to desktop OpenGL |
 | `VL_SKIA_DIP_SCALE=0` | macOS, Linux: leave VL's DIP factor at 1 (see ImGui scale below) |
+| `VL_SKIA_IMGUI_FONTS=0` | no call into VL.ImGui.CrossPlatform's font swap (see ImGui font below) |
 | `VL_SKIA_QUIT_TIMEOUT=s` | macOS export, Quit: seconds the clean shutdown may take before the process is ended (default 5, 0: never) |
 | `VL_SKIA_READBACK_GL=1` | Windows: off-screen readback through GL on the main thread instead of the readback thread (for comparison) |
 
@@ -168,6 +169,19 @@ static field `FDIPFactor` by reflection, only while VL has not computed it, and 
 is loaded already. A missing field (another vvvv version) is logged and ignored. Windows is never touched. A window on
 a display whose scale differs from the primary's gets ImGui at the primary's scale, as with VL.Skia on Windows. The
 proper fix is upstream: VL.ImGui.Skia using `caller.Scaling` (plan item 17).
+
+## ImGui font on macOS and Linux
+
+VL.ImGui finds fonts by family name through DirectWrite (Windows only); elsewhere it falls back to ImGui's built-in
+ProggyClean at 13 px, not DIP-scaled. VL.ImGui.CrossPlatform (1.90.0.1-alpha.2 and later) has the fix,
+`VL.ImGui.CrossPlatform.ImGuiFontSwap.Check(ILayer root)`: it finds VL.ImGui's layers in the tree and rebuilds a
+fallback atlas from a system font at 16 x DIP px. Both renderers call it with their input layer after each rendered
+frame (src/Common/ImGuiFontHook.cs), without a package dependency: the type is looked up by name in the loaded
+assemblies (vvvv loads packages into load contexts of its own, and the package may load after the first frame), again
+only after an assembly of that name was loaded and at most once a second, and bound once to an `Action<ILayer>` (only
+`public static void Check(ILayer)` with this ILayer). Nothing happens while VL.ImGui.CrossPlatform is not loaded. A call
+that throws is logged once and the hook stays off. No allocation per frame. `VL_SKIA_IMGUI_FONTS=0` turns it off.
+Tests: ImGuiFontHookTests, against a stand-in assembly made at test time with the same name and signature.
 
 ## How it works
 

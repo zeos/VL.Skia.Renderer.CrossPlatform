@@ -182,6 +182,7 @@ internal sealed class MacRenderer : IDisposable
             {
                 canvas.SetMatrix(entry.Spaced.Transformation);
                 _input.Render(entry.Spaced);
+                ImGuiFontHook.AfterRender(_input, _logger); // VL.ImGui.CrossPlatform's font swap, when loaded
             }
         }
         catch (Exception e)

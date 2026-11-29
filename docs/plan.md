@@ -110,6 +110,9 @@ Next session (after the pause of 2026-11-28):
    document, build targets, MSBuild properties VLSkiaRendererCrossPlatform*, log prefix); window title unchanged.
    Checked on the Mac: build, 243 tests, pack, dotnet publish osx-arm64 / linux-x64 against the package (stand-in,
    licenses, libSDL3.so, libSkiaSharp). Not yet: Windows editor load (start.bat), vvvvc exports, WSL.
+   0.1.0-alpha.9 (2026-11-29): both renderers call VL.ImGui.CrossPlatform's ImGuiFontSwap.Check(root) after each frame
+   when that package is loaded (soft call by reflection, no dependency, 0 alloc, VL_SKIA_IMGUI_FONTS=0 off); tested with a
+   stand-in assembly, not yet with the real VL.ImGui.CrossPlatform in an export.
 10. VL.WebRenderer: its LayerToImage becomes a hidden alias of Renderer (OffScreen Cross-Platform).
 11. vvvv: a branch for exporting VL.Skia on macOS/Linux is under way (forum.vvvv.org/t/25316); when it lands, check what
     it covers and drop the WinForms stand-in.

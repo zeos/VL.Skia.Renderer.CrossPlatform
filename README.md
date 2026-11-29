@@ -74,7 +74,9 @@ Export as a **Console application** (vvvv's Window application is WinForms, Wind
 
 ## Limitations
 
-- VL.ImGui ships no native cimgui for macOS and Linux: ImGui in exports there needs libcimgui next to the app.
+- VL.ImGui ships no native cimgui for macOS and Linux: ImGui in exports there needs libcimgui next to the app
+  (VL.ImGui.CrossPlatform). With VL.ImGui.CrossPlatform 1.90.0.1-alpha.2 or later in the patch, ImGui in both renderers
+  gets a DIP-scaled system font instead of the small ProggyClean (its font swap, called by the renderers when loaded).
 - macOS: text input is per key; dead keys and input methods (accents, CJK) do not compose.
 - Linux: VSync without the phase lock to the display.
 - Renderer (OffScreen Cross-Platform): mouse positions are not mapped onto a scaled or moved Result.

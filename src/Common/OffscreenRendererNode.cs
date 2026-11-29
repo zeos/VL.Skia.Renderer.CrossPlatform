@@ -157,6 +157,7 @@ public sealed class OffscreenRendererNode : IDisposable
                 ref readonly var entry = ref _callerInfos.Get(surface, size, 1, space, _target.Context!, _spaceLayer);
                 canvas.SetMatrix(entry.Spaced.Transformation);
                 input.Render(entry.Spaced);
+                ImGuiFontHook.AfterRender(input, _logger); // VL.ImGui.CrossPlatform's font swap, when loaded
             }
         }
         catch (Exception e)

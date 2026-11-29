@@ -155,6 +155,7 @@ internal sealed class WindowsRenderer : IDisposable, Win32Window.IFrameDrawer
             {
                 canvas.SetMatrix(entry.Spaced.Transformation);
                 input.Render(entry.Spaced);
+                ImGuiFontHook.AfterRender(input, _logger); // VL.ImGui.CrossPlatform's font swap, when loaded
             }
             _window.Log?.EndLayer();
         }
