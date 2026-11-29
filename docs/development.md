@@ -302,6 +302,11 @@ VL.Skia, as for vvvv's own packs). The build targets put the licenses into every
 Linux exports, and stop a Linux export for a RID without libSDL3.so; `FromSource.targets` imports the same file. Not
 published anywhere yet.
 
+The packed README.md is made from the repository's README.md at pack time (target GenerateNuGetReadme in the csproj,
+written to src/obj/nuget/README.md): images point to raw.githubusercontent.com, other relative links to github.com
+(blob/main), the mermaid chart becomes one sentence and HTML comments are dropped, since nuget.org shows the README
+without the repository around it. Edit only README.md. The links work once the repository is public.
+
 The stand-in (a Reference, so it is copied and listed in `<App>.deps.json`) is decided in a target before
 ResolveAssemblyReferences, after the package assets: it is left out when the export already has a
 System.Windows.Forms, as a Reference, a package assembly (RuntimeCopyLocalItems) or a None/Content file copied to the

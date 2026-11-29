@@ -30,6 +30,10 @@
     <!-- NU5100: winforms-standin/System.Windows.Forms.dll is not under lib on purpose; only macOS and Linux exports
          reference it (build/VL.Skia.Renderer.CrossPlatform.targets) -->
     <NoWarn>$(NoWarn);NU5100</NoWarn>
+    <!-- The packed README: absolute links (see GenerateNuGetReadme) -->
+    <NuGetReadme>$(MSBuildProjectDirectory)\obj\nuget\README.md</NuGetReadme>
+    <RepositoryBlobUrl>https://github.com/zeos/VL.Skia.Renderer.CrossPlatform/blob/main/</RepositoryBlobUrl>
+    <RepositoryRawUrl>https://raw.githubusercontent.com/zeos/VL.Skia.Renderer.CrossPlatform/main/</RepositoryRawUrl>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="VL.Core.Skia" Version="$(VLVersion)" PrivateAssets="all" ExcludeAssets="runtime" />
@@ -47,7 +51,8 @@
     <None Include="..\VL.Skia.Renderer.CrossPlatform.vl" Pack="true" PackagePath="\" />
     <None Include="..\help\**" Pack="true" PackagePath="help\%(RecursiveDir)%(Filename)%(Extension)" />
     <None Include="..\runtimes\linux-*\native\libSDL3.so" Pack="true" PackagePath="runtimes\%(RecursiveDir)%(Filename)%(Extension)" />
-    <None Include="..\README.md" Pack="true" PackagePath="\" />
+    <!-- README.md as made for nuget.org by GenerateNuGetReadme below -->
+    <None Include="$(NuGetReadme)" Pack="true" PackagePath="\README.md" Visible="false" />
     <None Include="..\LICENSE" Pack="true" PackagePath="\" />
     <None Include="..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="\" />
     <!-- Imported by NuGet into every export of a patch that uses the package: licenses, the stand-in, the SDL check -->
@@ -63,4 +68,42 @@
     <InternalsVisibleTo Include="VL.Skia.Renderer.CrossPlatform.Tests" />
     <InternalsVisibleTo Include="TestHost" />
   </ItemGroup>
+  <!-- nuget.org shows the packed README without the repository around it: relative images and links lead nowhere and
+       mermaid is not drawn. Before packing, README.md is written to $(NuGetReadme) with images pointing to
+       raw.githubusercontent.com and other relative links to github.com (blob/main), the mermaid chart replaced by one
+       sentence and HTML comments dropped. README.md itself stays as it is for GitHub. -->
+  <UsingTask TaskName="MakeNuGetReadme" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Source ParameterType="System.String" Required="true" />
+      <Destination ParameterType="System.String" Required="true" />
+      <BlobUrl ParameterType="System.String" Required="true" />
+      <RawUrl ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+var text = File.ReadAllText(Source).Replace("\r\n", "\n");
+text = Regex.Replace(text, @"<!--.*?-->\n?", "", RegexOptions.Singleline);
+text = Regex.Replace(text, @"```mermaid\n.*?```",
+    "Renderer (Cross-Platform) draws your layer in a native window: Win32 with ANGLE on Direct3D 11 on Windows, AppKit with Metal on macOS, SDL 3 with EGL and OpenGL ES on Linux (X11, Wayland or KMS/DRM). Renderer (OffScreen Cross-Platform) draws it into an image on the same GPU.",
+    RegexOptions.Singleline);
+string Absolute(string url)
+{
+    if (Regex.IsMatch(url, @"^([a-zA-Z][a-zA-Z0-9+.-]*:|#|/)"))
+        return url;
+    var path = url.Split('#')[0];
+    var image = Regex.IsMatch(path, @"\.(png|jpe?g|gif|svg|webp)$", RegexOptions.IgnoreCase);
+    return (image ? RawUrl : BlobUrl) + url;
+}
+text = Regex.Replace(text, @"(\]\()([^)\s]+)(\))", m => m.Groups[1].Value + Absolute(m.Groups[2].Value) + m.Groups[3].Value);
+text = Regex.Replace(text, @"((?:src|href)="")([^""]+)("")", m => m.Groups[1].Value + Absolute(m.Groups[2].Value) + m.Groups[3].Value);
+Directory.CreateDirectory(Path.GetDirectoryName(Destination));
+File.WriteAllText(Destination, text);
+]]></Code>
+    </Task>
+  </UsingTask>
+  <Target Name="GenerateNuGetReadme" BeforeTargets="_GetPackageFiles;GenerateNuspec">
+    <MakeNuGetReadme Source="$(MSBuildProjectDirectory)\..\README.md" Destination="$(NuGetReadme)" BlobUrl="$(RepositoryBlobUrl)" RawUrl="$(RepositoryRawUrl)" />
+  </Target>
 </Project>
