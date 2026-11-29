@@ -17,10 +17,6 @@ exported app runs on a Mac or a Linux box just as it runs on Windows.
 </tr></table>
 -->
 
-**Contents:** [Features](#features) · [Nodes](#nodes) · [Install](#install) · [Exporting](#exporting) ·
-[Platforms](#platforms) · [How it works](#how-it-works) · [Limitations](#limitations) · [TODO](#todo) ·
-[Contributing](#contributing) · [License](#license)
-
 ## Features
 
 - A fast, GPU-accelerated Skia window on Windows, macOS and Linux, in the editor and in exports.
