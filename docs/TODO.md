@@ -48,6 +48,9 @@ The short list for users is the TODO in the [README](../README.md); this is the 
 - [ ] Frames locked to the display on Linux
 - [ ] Fix the occasional late frame on macOS; test 120 Hz
 - [x] Frames keep running while a window is moved or resized (Windows, macOS)
+- [x] WSLg on Wayland: normal cursor size inside the window (XCURSOR_SIZE for SDL)
+- [ ] WSLg: window-edge resize cursors (drawn by libdecor's GTK plugin) are still double size; setting XCURSOR_SIZE
+      in the process environment didn't help
 
 ## GPU context and VL.Skia nodes
 

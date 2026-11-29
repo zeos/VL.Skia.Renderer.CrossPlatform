@@ -111,6 +111,7 @@ Workarounds the package relies on:
 - Publish on NuGet.
 - Test on a real Linux desktop (so far tested only under WSL2).
 - Test Linux arm64 on a Raspberry Pi 5, and KMS/DRM without a desktop.
+- WSLg: the window-edge resize cursors are still double size.
 - Lock Linux frames to the display.
 - macOS text input: dead keys and input methods.
 - Fix the occasional late frame on macOS (about one every 7 s at 60 Hz) and test 120 Hz.
