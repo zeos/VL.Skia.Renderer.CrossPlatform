@@ -63,7 +63,7 @@ it. On Linux the app uses Wayland when it can, otherwise X11. In WSL2, set `GALL
 | Windows x64 | ✅ | Direct3D 11 |
 | macOS arm64 | ✅ | Metal, Apple Silicon |
 | Linux x64 | ✅ | OpenGL ES; X11 and Wayland; tested under WSL2 |
-| Linux arm64 | | Same as x64, also without a desktop (KMS/DRM); see Limitations |
+| Linux arm64 | | Same as x64, also without a desktop (KMS/DRM); see TODO |
 
 Linux needs glibc 2.28 or newer (Debian 10, Ubuntu 20.04, Raspberry Pi OS bullseye and later).
 
@@ -84,15 +84,9 @@ flowchart LR
 
 ## Limitations
 
-- Linux has been tested only under WSL2, not on a real Linux desktop.
-- Linux arm64 and KMS/DRM are built but not tested.
 - Linux frames are not locked to the display yet.
 - macOS: accents and input methods (dead keys, CJK) don't compose.
-- macOS: about one late frame every 7 s at 60 Hz; 120 Hz not tested.
-- Windows timing measured only over Remote Desktop.
-- Not tested: moving windows between screens with different DPI, real touch screens.
 - ImGui uses the main screen's scale on macOS and Linux.
-- Off-screen: mouse positions don't follow a scaled or moved Result.
 - Wayland: no always on top, and the system places the window.
 - No Extend Into Title Bar, no Ctrl+2 screenshot, no F2 performance meter (vvvv's Skia Renderer has them).
 
@@ -114,14 +108,15 @@ Workarounds the package relies on:
 ## TODO
 
 - Publish on NuGet.
-- Test on a Raspberry Pi 5 and with KMS/DRM.
-- Test on a real Linux desktop.
+- Test on a real Linux desktop (so far tested only under WSL2).
+- Test Linux arm64 on a Raspberry Pi 5, and KMS/DRM without a desktop.
 - Lock Linux frames to the display.
 - macOS text input: dead keys and input methods.
-- macOS: fix the late frame; test 120 Hz.
-- Measure Windows timing at a local monitor.
-- Test mixed-DPI screens and touch screens.
-- Map the mouse onto a scaled or moved off-screen Result.
+- Fix the occasional late frame on macOS (about one every 7 s at 60 Hz) and test 120 Hz.
+- Measure Windows frame timing on a local display (so far only measured over Remote Desktop).
+- Test moving windows between screens with different DPI.
+- Test on real touch screens.
+- Off-screen: map mouse positions onto a scaled or moved Result.
 - Add a HowTo_OffScreen help patch.
 - Extend Into Title Bar, as in vvvv's Skia Renderer.
 - Per-window ImGui scale, in VL.ImGui itself.
