@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <!-- Native GPU Skia windows for vvvv gamma on macOS and Linux. vvvv provides VL.Core, VL.Core.Skia, SkiaSharp
        and Microsoft.VisualStudio.Threading.Only at runtime: they are compile-only references here, as in vvvv's own packs. -->
   <PropertyGroup>
@@ -18,7 +18,7 @@
     <!-- Package (dotnet pack src -c Release -o artifacts/pack): the layout of a vvvv pack, .vl document and help at
          the root, lib/net10.0, libSDL3.so under runtimes/linux-*/native (docs/development.md) -->
     <PackageId>VL.Skia.Renderer.CrossPlatform</PackageId>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Authors>zeos</Authors>
     <Description>GPU-accelerated Skia windows and off-screen rendering for vvvv gamma on Windows, macOS and Linux, in the editor and in exported apps: Renderer (Cross-Platform) and Renderer (OffScreen Cross-Platform), in place of VL.Skia's Renderer and Renderer (OffScreen).</Description>
     <PackageTags>VL, skia, renderer, cross-platform, macos, linux, metal, opengl</PackageTags>
@@ -75,7 +75,10 @@
   <!-- nuget.org shows the packed README without the repository around it: relative images and links lead nowhere and
        mermaid is not drawn. Before packing, README.md is written to $(NuGetReadme) with images pointing to
        raw.githubusercontent.com and other relative links to github.com (blob/main), the mermaid chart replaced by one
-       sentence, HTML comments dropped and GitHub alerts made plain blockquotes. README.md itself stays as it is for GitHub. -->
+       sentence, HTML comments dropped, GitHub alerts made plain blockquotes, and no raw HTML left (nuget.org shows it as
+       text): the picture table as Markdown images with captions, HTML paragraphs as plain text. README.md itself stays
+       as it is for GitHub. -->
+  <!-- Only the packed README: dotnet msbuild src -t:GenerateNuGetReadme -p:NuGetReadme=<file> (NuGetReadmeTests) -->
   <UsingTask TaskName="MakeNuGetReadme" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
     <ParameterGroup>
       <Source ParameterType="System.String" Required="true" />
@@ -89,6 +92,28 @@
       <Code Type="Fragment" Language="cs"><![CDATA[
 var text = File.ReadAllText(Source).Replace("\r\n", "\n");
 text = Regex.Replace(text, @"<!--.*?-->\n?", "", RegexOptions.Singleline);
+// nuget.org draws no raw HTML: a table of pictures becomes one Markdown image per picture with its alt text as the
+// caption, a paragraph of HTML becomes its plain text (<code> as backticks)
+text = Regex.Replace(text, @"<table>.*?</table>\n?", table =>
+{
+    var pictures = new System.Text.StringBuilder();
+    foreach (Match cell in Regex.Matches(table.Value, @"<td[^>]*>(.*?)</td>", RegexOptions.Singleline))
+    {
+        var img = Regex.Match(cell.Groups[1].Value, @"<img\s[^>]*>");
+        if (!img.Success)
+            continue;
+        var src = Regex.Match(img.Value, @"src=""([^""]*)""").Groups[1].Value;
+        var alt = Regex.Match(img.Value, @"alt=""([^""]*)""").Groups[1].Value;
+        // linked to itself, so a click shows it at full size, as on GitHub; the caption is the alt text
+        pictures.Append("[![" + alt + "](" + src + ")](" + src + ")\n\n*" + alt + "*\n\n");
+    }
+    return pictures.ToString();
+}, RegexOptions.Singleline);
+text = Regex.Replace(text, @"^<p[^>]*>(.*?)</p>[ \t]*$", p =>
+{
+    var plain = Regex.Replace(p.Groups[1].Value, @"<code>(.*?)</code>", "`$1`", RegexOptions.Singleline);
+    return Regex.Replace(plain, @"<[^>]+>", "");
+}, RegexOptions.Singleline | RegexOptions.Multiline);
 // GitHub alerts (> [!WARNING]) as a plain blockquote with a bold title: nuget.org does not draw them
 text = Regex.Replace(text, @"^> \[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*$",
     m => "> **" + m.Groups[1].Value.Substring(0, 1) + m.Groups[1].Value.Substring(1).ToLowerInvariant() + "**", RegexOptions.Multiline);
