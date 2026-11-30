@@ -26,7 +26,8 @@ jobs:
         shell: pwsh
         run: |
           [xml]$p = Get-Content src/VL.Skia.Renderer.CrossPlatform.csproj
-          $version = ($p.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ })[0]
+          # @(...): one Version is a string, and [0] of a string is its first character
+          $version = @($p.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ })[0]
           $tag = '${{ github.ref_name }}'.Substring(1)
           if ($version -ne $tag) { throw "csproj Version $version does not match tag $tag" }
           if (-not (Test-Path "docs/release-notes/v$tag.md")) { throw "docs/release-notes/v$tag.md is missing" }
