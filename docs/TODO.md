@@ -103,6 +103,13 @@ renderer draws with, so their images reach Renderer (Cross-Platform) without a c
 
 ## Shipping
 
+- [x] macOS exports: `<App>-<rid>.zip` with the Unix executable bits (made by Unix), `setup.sh` (`bash setup.sh` once
+      after copying from Windows, which loses the bits: executable bits and quarantine flag) and `Start <App>.command`
+      (build/VL.Skia.Renderer.CrossPlatform.targets, off with VLSkiaRendererCrossPlatformMacStart=false). Checked on
+      the PC: zip entries made by Unix, 0755 for the apphost, .dylib, .command, .sh, 0644 otherwise; setup.sh restores
+      the bits. Still to check on a Mac: unzip in Finder, double-click the .command, right-click > Open on first start.
+- [ ] macOS: an `<App>.app` wrapper (not done: without signing it gets the same Gatekeeper prompt and adds a bundle
+      layout to keep right)
 - [ ] macOS: ship exports as a proper app (.app bundle in a .dmg or .pkg), code-signed with a Developer ID and
       notarized, so no Gatekeeper quarantine workaround (xattr) is needed. To find out:
   - [ ] the .app bundle layout for a vvvv console export: Contents/MacOS (executable bits), Contents/Resources,

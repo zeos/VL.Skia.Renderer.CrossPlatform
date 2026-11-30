@@ -49,4 +49,105 @@
     </ItemGroup>
     <Message Importance="normal" Condition="'@(_VLSkiaRendererCPWinForms)' != ''" Text="VL.Skia.Renderer.CrossPlatform: System.Windows.Forms is in the export already (@(_VLSkiaRendererCPWinForms)), the package's stand-in is left out" />
   </Target>
+
+  <!-- macOS exports, after publishing: in the app folder setup.sh (run once on the Mac as "bash setup.sh": clears the
+       quarantine flag and sets the executable bits that a folder copied from Windows has lost) and "Start <App>.command"
+       (double-click it in Finder: does the same, starts the app and logs to <App>.log); next to the app folder
+       <App>-<rid>.zip, whose entries keep the Unix executable bits (apphost, createdump, .dylib, .command, .sh).
+       Off with <VLSkiaRendererCrossPlatformMacStart>false</VLSkiaRendererCrossPlatformMacStart> in <Patch>.props. -->
+  <Target Name="VLSkiaRendererCrossPlatformMacStart" AfterTargets="Publish"
+          Condition="'$(VLSkiaRendererCrossPlatformMacStart)' != 'false' And '$(OutputType)' != 'Library' And $([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('osx'))">
+    <PropertyGroup>
+      <_VLSkiaRendererCPAppDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(PublishDir)'))</_VLSkiaRendererCPAppDir>
+      <_VLSkiaRendererCPAppDir>$(_VLSkiaRendererCPAppDir.TrimEnd('\').TrimEnd('/'))</_VLSkiaRendererCPAppDir>
+      <_VLSkiaRendererCPZip>$([System.IO.Path]::GetDirectoryName('$(_VLSkiaRendererCPAppDir)'))$([System.IO.Path]::DirectorySeparatorChar)$([System.IO.Path]::GetFileName('$(_VLSkiaRendererCPAppDir)'))-$(RuntimeIdentifier).zip</_VLSkiaRendererCPZip>
+    </PropertyGroup>
+    <VLSkiaRendererCrossPlatformMacPackage AppDir="$(_VLSkiaRendererCPAppDir)" App="$(AssemblyName)" SelfContained="$(SelfContained)"
+                                           StartTemplate="$(MSBuildThisFileDirectory)VL.Skia.Renderer.CrossPlatform.Start.command"
+                                           SetupTemplate="$(MSBuildThisFileDirectory)VL.Skia.Renderer.CrossPlatform.setup.sh"
+                                           Zip="$(_VLSkiaRendererCPZip)" />
+  </Target>
+
+  <UsingTask TaskName="VLSkiaRendererCrossPlatformMacPackage" TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <AppDir ParameterType="System.String" Required="true" />
+      <App ParameterType="System.String" Required="true" />
+      <SelfContained ParameterType="System.Boolean" />
+      <StartTemplate ParameterType="System.String" Required="true" />
+      <SetupTemplate ParameterType="System.String" Required="true" />
+      <Zip ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.Collections.Generic" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.IO.Compression" />
+      <Using Namespace="System.Linq" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        Func<string, string> fill = template => File.ReadAllText(template).Replace("\r\n", "\n")
+            .Replace("@APP@", App).Replace("@SELFCONTAINED@", SelfContained ? "1" : "0");
+        var startName = "Start " + App + ".command";
+        File.WriteAllText(Path.Combine(AppDir, startName), fill(StartTemplate), new System.Text.UTF8Encoding(false));
+        File.WriteAllText(Path.Combine(AppDir, "setup.sh"), fill(SetupTemplate), new System.Text.UTF8Encoding(false));
+        Log.LogMessage(MessageImportance.High, "VL.Skia.Renderer.CrossPlatform: setup.sh and " + startName + " for macOS");
+
+        // The zip: entries made by Unix (3) with Unix permissions, so Finder's Archive Utility and unzip keep the
+        // executable bits. Written by hand: .NET's ZipArchive marks entries as made by Windows when it runs there.
+        var root = new DirectoryInfo(AppDir);
+        var executables = new HashSet<string> { App, startName, "createdump" };
+        var crcTable = new uint[256];
+        for (uint i = 0; i < 256; i++) { var c = i; for (var k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320 ^ (c >> 1) : c >> 1; crcTable[i] = c; }
+        var central = new MemoryStream();
+        var cw = new BinaryWriter(central);
+        var count = 0;
+        var tmp = Zip + ".tmp";
+        using (var file = File.Create(tmp))
+        {
+            var w = new BinaryWriter(file);
+            Action<string, uint, byte[], uint, int, DateTime, ushort> entry = (name, mode, data, crc, size, time, method) =>
+            {
+                var nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
+                var dosTime = (ushort)((time.Hour << 11) | (time.Minute << 5) | (time.Second / 2));
+                var dosDate = (ushort)(((Math.Max(time.Year, 1980) - 1980) << 9) | (time.Month << 5) | time.Day);
+                var offset = (uint)file.Position;
+                w.Write(0x04034b50u); w.Write((ushort)20); w.Write((ushort)0x0800); w.Write(method); w.Write(dosTime); w.Write(dosDate);
+                w.Write(crc); w.Write((uint)data.Length); w.Write((uint)size); w.Write((ushort)nameBytes.Length); w.Write((ushort)0);
+                w.Write(nameBytes); w.Write(data);
+                cw.Write(0x02014b50u); cw.Write((ushort)((3 << 8) | 20)); cw.Write((ushort)20); cw.Write((ushort)0x0800); cw.Write(method);
+                cw.Write(dosTime); cw.Write(dosDate); cw.Write(crc); cw.Write((uint)data.Length); cw.Write((uint)size);
+                cw.Write((ushort)nameBytes.Length); cw.Write((ushort)0); cw.Write((ushort)0); cw.Write((ushort)0); cw.Write((ushort)0);
+                cw.Write(mode << 16 | (name.EndsWith("/") ? 0x10u : 0u)); cw.Write(offset); cw.Write(nameBytes);
+                count++;
+            };
+            entry(root.Name + "/", 0x41EDu, new byte[0], 0, 0, root.LastWriteTime, 0);
+            foreach (var info in root.EnumerateFileSystemInfos("*", SearchOption.AllDirectories).OrderBy(f => f.FullName, StringComparer.Ordinal))
+            {
+                var name = root.Name + "/" + info.FullName.Substring(root.FullName.Length).TrimStart('\\', '/').Replace('\\', '/');
+                if (info is DirectoryInfo) { entry(name + "/", 0x41EDu, new byte[0], 0, 0, info.LastWriteTime, 0); continue; }
+                var raw = File.ReadAllBytes(info.FullName);
+                var crc = 0xFFFFFFFFu;
+                foreach (var b in raw) crc = crcTable[(crc ^ b) & 0xFF] ^ (crc >> 8);
+                var packed = new MemoryStream();
+                using (var deflate = new DeflateStream(packed, CompressionLevel.Fastest, true)) deflate.Write(raw, 0, raw.Length);
+                var executable = executables.Contains(info.Name) || info.Extension == ".dylib" || info.Extension == ".command" || info.Extension == ".sh";
+                entry(name, executable ? 0x81EDu : 0x81A4u, packed.ToArray(), ~crc, raw.Length, info.LastWriteTime, 8);
+            }
+            var centralOffset = (uint)file.Position;
+            central.Position = 0;
+            central.CopyTo(file);
+            w.Write(0x06054b50u); w.Write((ushort)0); w.Write((ushort)0); w.Write((ushort)count); w.Write((ushort)count);
+            w.Write((uint)central.Length); w.Write(centralOffset); w.Write((ushort)0);
+            if (file.Length > uint.MaxValue || count > ushort.MaxValue)
+            {
+                Log.LogWarning("VL.Skia.Renderer.CrossPlatform: the export is too big for a zip without Zip64; no zip made");
+                file.Dispose(); File.Delete(tmp); return true;
+            }
+        }
+        if (File.Exists(Zip)) File.Delete(Zip);
+        File.Move(tmp, Zip);
+        Log.LogMessage(MessageImportance.High, "VL.Skia.Renderer.CrossPlatform: zipped for macOS to " + Zip);
+      ]]></Code>
+    </Task>
+  </UsingTask>
 </Project>

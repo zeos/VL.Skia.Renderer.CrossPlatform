@@ -33,8 +33,9 @@ full size.</sub></p>
 - Off-screen rendering into an image any window can draw, with optional readback to the CPU.
 - Windows: vvvv's GPU video nodes (VL.Video into Skia) and shared Direct3D 11 textures (FromSharedHandle, e.g. from
   Stride) draw straight into the window, on the same Direct3D 11 device.
-- ImGui: works on Windows as usual. On macOS and Linux it needs the cimgui native library, which will come with the
-  upcoming VL.ImGui.CrossPlatform package (with crisp fonts).
+- ImGui: works on Windows as usual. On macOS and Linux it needs the cimgui native library, which comes with
+  [VL.ImGui.CrossPlatform](https://github.com/zeos/VL.ImGui.CrossPlatform) (with crisp fonts); that package brings
+  this one with it.
 
 ## Nodes
 
@@ -76,8 +77,12 @@ Working from source? See [docs/development.md](docs/development.md#use-from-sour
 Pick the target system in the export dialog: `win-x64`, `osx-arm64`, `linux-x64` or `linux-arm64`. For macOS and
 Linux export a **Console application** (on Windows a Window application works too).
 
-- **macOS:** copy the folder over and run `chmod +x AppName`. A copied or downloaded app is quarantined by
-  Gatekeeper: run `xattr -dr com.apple.quarantine AppName` in its folder once, then start it.
+- **macOS:** the export also makes `AppName-osx-arm64.zip` next to the app folder. Copy the zip to the Mac and
+  unpack it there: it keeps the executable bits. A folder copied straight from Windows loses them, so run
+  `bash setup.sh` in it once; it also clears Gatekeeper's quarantine flag. Then double-click `Start AppName.command`
+  (it starts the app and logs to `AppName.log`) or run `./AppName`. The first double-click may need right-click >
+  Open, because the app is not signed. Turn the zip and scripts off with
+  `<VLSkiaRendererCrossPlatformMacStart>false</VLSkiaRendererCrossPlatformMacStart>` in a `<PatchName>.props`.
 - **Linux:** copy the folder over, run `chmod +x AppName`, then start it. The app uses Wayland when it can, otherwise
   X11, and KMS/DRM without a desktop. In WSL2, set `GALLIUM_DRIVER=d3d12` to use the GPU.
 - **Fonts:** Windows fonts such as Segoe UI are missing on macOS and Linux, so a patch that needs a specific font
@@ -138,7 +143,7 @@ Workarounds the package relies on:
 - **Cmd+Q.** To quit a Mac export that something else keeps alive, the package resets VL's keep-alive count by
   reflection.
 - **ImGui fonts.** vvvv's ImGui looks fonts up the Windows way, so on macOS and Linux it finds none and falls back to
-  a tiny pixel font that doesn't scale with the display. If you also add VL.ImGui.CrossPlatform (upcoming), our renderers ask it
+  a tiny pixel font that doesn't scale with the display. If you also add VL.ImGui.CrossPlatform, our renderers ask it
   to swap in a sharp system font at the display's scale. Without it, nothing changes. Neither package needs the other.
 - **Windows typing in the editor.** WinForms' dialog handling in the vvvv editor swallows typed characters, so the
   window hooks them back in.
@@ -157,8 +162,8 @@ Workarounds the package relies on:
 - Test on real touch screens.
 - Extend Into Title Bar, as in vvvv's Skia Renderer.
 - macOS: raw trackpad touches and touchscreen Macs as touch input.
-- macOS: ship exports as a proper app (.app in a .dmg or .pkg), code-signed and notarized, instead of a zip that
-  Gatekeeper quarantines.
+- macOS: ship exports as a proper app (.app in a .dmg or .pkg), code-signed and notarized with an Apple Developer
+  ID, the only way to start without Gatekeeper's prompt, instead of a zip with setup.sh and a .command.
 
 Depends on the vvvv team:
 

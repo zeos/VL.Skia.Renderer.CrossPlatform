@@ -59,6 +59,8 @@
     <None Include="..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="\" />
     <!-- Imported by NuGet into every export of a patch that uses the package: licenses, the stand-in, the SDL check -->
     <None Include="..\build\VL.Skia.Renderer.CrossPlatform.targets" Pack="true" PackagePath="build\;buildTransitive\" />
+    <!-- The templates of setup.sh and "Start <App>.command" for macOS exports (next to the targets that write them) -->
+    <None Include="..\build\VL.Skia.Renderer.CrossPlatform.Start.command;..\build\VL.Skia.Renderer.CrossPlatform.setup.sh" Pack="true" PackagePath="build\;buildTransitive\" />
   </ItemGroup>
   <!-- Temporary: the stand-in System.Windows.Forms.dll that build/VL.Skia.Renderer.CrossPlatform.targets puts into macOS and Linux
        exports (built with the project) -->
