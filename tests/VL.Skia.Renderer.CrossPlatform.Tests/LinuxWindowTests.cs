@@ -48,14 +48,18 @@ public class LinuxKeysTests
         Assert.Equal(expected, LinuxApplication.WslCursorSize(wayland, wsl, user, density));
 
     [Theory]
-    [InlineData(null, null, "wayland-0", "wayland,x11")] // a Wayland session (also WSLg): Wayland first, X11 if it fails
-    [InlineData(null, null, null, null)]                 // X11 only or no display server: SDL's order (ends at KMS/DRM)
-    [InlineData(null, null, "", null)]
-    [InlineData("x11", null, "wayland-0", null)]         // the user's choice wins
-    [InlineData("wayland", null, "wayland-0", null)]
-    [InlineData(null, "x11", "wayland-0", null)]         // also the older variable
-    public void PrefersWaylandUnlessADriverIsSet(string? hint, string? legacy, string? waylandDisplay, string? expected) =>
-        Assert.Equal(expected, LinuxApplication.PreferredVideoDrivers(hint, legacy, waylandDisplay));
+    [InlineData(null, null, "wayland-0", null, "wayland,x11")]        // a Wayland session (also WSLg): Wayland first, X11 if it fails
+    [InlineData(null, null, "wayland-0", ":0", "wayland,x11")]
+    [InlineData(null, null, null, ":0", null)]                         // X11 only: SDL's order
+    [InlineData(null, null, "", ":0", null)]
+    [InlineData(null, null, null, null, "kmsdrm,offscreen")]           // no display server: the console, else off-screen on the GPU
+    [InlineData(null, null, "", "", "kmsdrm,offscreen")]
+    [InlineData("x11", null, "wayland-0", null, null)]                 // the user's choice wins
+    [InlineData("wayland", null, "wayland-0", null, null)]
+    [InlineData(null, "x11", "wayland-0", null, null)]                 // also the older variable
+    [InlineData("offscreen", null, null, null, null)]
+    public void PrefersWaylandUnlessADriverIsSet(string? hint, string? legacy, string? waylandDisplay, string? x11Display, string? expected) =>
+        Assert.Equal(expected, LinuxApplication.PreferredVideoDrivers(hint, legacy, waylandDisplay, x11Display));
 
     [Fact]
     public void MapsModifiersAndButtons()

@@ -249,7 +249,9 @@ internal static class OffscreenTargets
         {
             try
             {
-                return new Linux.LinuxGlTarget(app);
+                var target = new Linux.LinuxGlTarget(app);
+                logger.LogInformation("Off-screen rendering: {Backend} (video driver {Driver})", target.Description, Linux.LinuxApplication.VideoDriver);
+                return target;
             }
             catch (Exception e)
             {

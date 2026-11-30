@@ -84,7 +84,9 @@ Linux export a **Console application** (on Windows a Window application works to
   Open, because the app is not signed. Turn the zip and scripts off with
   `<VLSkiaRendererCrossPlatformMacStart>false</VLSkiaRendererCrossPlatformMacStart>` in a `<PatchName>.props`.
 - **Linux:** copy the folder over, run `chmod +x AppName`, then start it. The app uses Wayland when it can, otherwise
-  X11, and KMS/DRM without a desktop. In WSL2, set `GALLIUM_DRIVER=d3d12` to use the GPU.
+  X11, and KMS/DRM without a desktop. Headless (no display server at all, e.g. a server or a container), Renderer
+  (OffScreen Cross-Platform) renders on the GPU through SDL's off-screen driver (EGL, no window). In WSL2, set
+  `GALLIUM_DRIVER=d3d12` to use the GPU.
 - **Fonts:** Windows fonts such as Segoe UI are missing on macOS and Linux, so a patch that needs a specific font
   should ship the font file with the export.
 
