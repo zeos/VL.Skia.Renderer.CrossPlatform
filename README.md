@@ -128,8 +128,6 @@ flowchart LR
 - Wayland: no always on top, and the system places the window. Starting the app with `SDL_VIDEO_DRIVER=x11` runs it
   through XWayland, where both should work, but the window is not sharp on a scaled screen and ImGui stays at scale 1
   (not yet tested on a Wayland desktop).
-- WSL2 (WSLg): the title bar follows a resized window a little late, on Wayland and X11 alike. If X11 windows (also
-  other apps such as glxgears) show no mouse cursor, WSLg's X server is stuck: `wsl --shutdown` restarts it.
 - No Extend Into Title Bar (vvvv's Skia Renderer has it).
 
 Workarounds the package relies on:
