@@ -59,6 +59,37 @@ public class DipScaleTests
     public void SdlStartsEarlyOnlyWhenWaylandIsPossible(string? display, string? driver, string? legacy, bool expected) =>
         Assert.Equal(expected, DipScale.WaylandPossible(display, driver, legacy));
 
+    [Theory]
+    [InlineData(0, true, DipScale.DpiAwarenessOutcome.MadeAware)]    // a console export: no DPI setting
+    [InlineData(0, false, DipScale.DpiAwarenessOutcome.Failed)]
+    [InlineData(2, true, DipScale.DpiAwarenessOutcome.AlreadyAware)] // the editor: per-monitor aware already
+    [InlineData(1, true, DipScale.DpiAwarenessOutcome.AlreadyAware)] // system aware (an export's own manifest)
+    internal void WindowsMakesOnlyAnUnawareProcessDpiAware(int awareness, bool setWorks, DipScale.DpiAwarenessOutcome expected)
+    {
+        var calls = 0;
+        Assert.Equal(expected, DipScale.MakeProcessDpiAware(() => awareness, () => { calls++; return setWorks; }));
+        Assert.Equal(awareness == 0 ? 1 : 0, calls);
+    }
+
+    [Fact]
+    public void ComputedFactorIsNullWhileVLHasNotComputedIt()
+    {
+        Assert.Equal(1.5f, DipScale.ComputedFactor(typeof(Computed)));
+        Assert.Null(DipScale.ComputedFactor(typeof(Renamed)));
+        Assert.Null(DipScale.ComputedFactor(typeof(Missing)));
+    }
+
+    [Fact]
+    public void AnUnawareWindowsProcessIsPerMonitorAwareAfterwards()
+    {
+        // The test host is a console process with no DPI setting, as a console export
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17134))
+            return;
+        DipScale.MakeProcessDpiAware(Windows.Win32.ProcessDpiAwareness,
+            () => Windows.Win32.SetProcessDpiAwarenessContext(Windows.Win32.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) != 0);
+        Assert.Equal(2, Windows.Win32.ProcessDpiAwareness());
+    }
+
     [Fact]
     public void VLsDIPHelpersHasTheField()
     {

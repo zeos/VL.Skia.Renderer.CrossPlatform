@@ -125,6 +125,11 @@ internal static unsafe class Win32
     [DllImport(User32)] public static extern int AdjustWindowRectExForDpi(RECT* rect, uint style, int menu, uint exStyle, uint dpi);
     [DllImport(User32)] public static extern uint GetDpiForWindow(IntPtr hwnd);
     [DllImport(User32)] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+    [DllImport(User32, SetLastError = true)] public static extern int SetProcessDpiAwarenessContext(IntPtr context);
+    [DllImport(User32)] public static extern IntPtr GetDpiAwarenessContextForProcess(IntPtr process);
+    [DllImport(User32)] public static extern int GetAwarenessFromDpiAwarenessContext(IntPtr context);
+    /// <summary>DPI_AWARENESS: 0 unaware, 1 system aware, 2 per-monitor aware (or -1 invalid).</summary>
+    public static int ProcessDpiAwareness() => GetAwarenessFromDpiAwarenessContext(GetDpiAwarenessContextForProcess(IntPtr.Zero));
     [DllImport(User32)] public static extern nint GetWindowLongPtrW(IntPtr hwnd, int index);
     [DllImport(User32)] public static extern nint SetWindowLongPtrW(IntPtr hwnd, int index, nint value);
     [DllImport(User32)] public static extern int GetWindowPlacement(IntPtr hwnd, WINDOWPLACEMENT* placement);

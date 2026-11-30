@@ -123,7 +123,7 @@ wheel, type text. An option this system's test patch does not have ends the host
 | `VL_SKIA_WARMUP=0` | macOS: no shader warm-up when the first window opens |
 | `VL_SKIA_OFFSCREEN_CPU=1` | Renderer (OffScreen Cross-Platform) draws on the CPU |
 | `VL_SKIA_GL=es` | Linux: no fallback to desktop OpenGL |
-| `VL_SKIA_DIP_SCALE=0` | macOS, Linux: leave VL's DIP factor at 1 (see ImGui scale below) |
+| `VL_SKIA_DIP_SCALE=0` | macOS, Linux: leave VL's DIP factor at 1; Windows: leave a DPI-unaware process (console export) unaware (see ImGui scale below) |
 | `VL_SKIA_IMGUI_FONTS=0` | no call into VL.ImGui.CrossPlatform's font swap (see ImGui font below) |
 | `VL_SKIA_QUIT_TIMEOUT=s` | macOS export, Quit: seconds the clean shutdown may take before the process is ended (default 5, 0: never) |
 | `VL_SKIA_READBACK_GL=1` | Windows: off-screen readback through GL on the main thread instead of the readback thread (for comparison) |
@@ -185,7 +185,7 @@ Measured at 1080p, a read every frame (tests `A1080pReadback...`, RTX 4070 Ti SU
 +0.16 ms per frame (0.25 ms with drawing; VL.WebRenderer's own path 0.26 ms), the GL fallback +3.2 ms; WSL (Mesa on
 D3D12) +0.59 ms; 0 bytes allocated on the main thread on both. macOS: not run yet.
 
-## ImGui scale on macOS and Linux
+## ImGui scale on macOS, Linux and in Windows console exports
 
 VL.ImGui's Skia layer takes its font and UI scale and the size of its units from VL's DIP factor
 (`VL.UI.Core.DIPHelpers.DIPFactor()`), not from the CallerInfo's Scaling. VL computes the factor once per process: on
@@ -198,7 +198,18 @@ pixel density 2 and content scale 1 (2026-11-29): the content scale alone had le
 The log names the value and where it came from, e.g. "DIP factor 2 for VL.ImGui (SDL wayland, primary display:
 pixel density 2, content scale 1)" or "DIP factor stays 1 for VL.ImGui (SDL x11: windows have a pixel density of 1)". It writes VL's private
 static field `FDIPFactor` by reflection, only while VL has not computed it, and VL.ImGui's `ImGuiConversion` when that
-is loaded already. A missing field (another vvvv version) is logged and ignored. Windows is never touched. A window on
+is loaded already. A missing field (another vvvv version) is logged and ignored.
+
+Windows keeps VL's own value, which is `Graphics.FromHwnd(0).DpiX / 96`. In a DPI-unaware process that is 1 on any
+screen: a console export has no DPI setting (the editor calls SetHighDpiMode), while our windows run per-monitor aware
+(thread DpiScope) at the real scale, so on a 200% screen ImGui came out half size (2026-11-30, win-x64 console export,
+Remote Desktop at 200%: window scale 2, fonts at 18 px instead of 36). A probe in such a process: screen DC 96 DPI
+unaware, 192 per-monitor aware. So `Initialization` makes a DPI-unaware process per-monitor aware (v2), as the editor
+is, before VL computes the factor, and logs "Process made per-monitor DPI aware (v2) ...". VL.Skia's own windows in
+such an export then also run at the real scale, as in the editor. An aware process (the editor, an export with its own
+DPI setting) is left as it is. `VL_SKIA_DIP_SCALE=0` turns this off too.
+
+A window on
 a display whose scale differs from the primary's gets ImGui at the primary's scale, as with VL.Skia on Windows. The
 proper fix is upstream: VL.ImGui.Skia using `caller.Scaling` (see Decisions and findings, Upstream).
 

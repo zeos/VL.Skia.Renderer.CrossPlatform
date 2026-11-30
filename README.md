@@ -133,7 +133,8 @@ Workarounds the package relies on:
   `<PropertyGroup><VLSkiaRendererCrossPlatformWinFormsStandIn>false</VLSkiaRendererCrossPlatformWinFormsStandIn></PropertyGroup>`
   in a `<PatchName>.props` next to the patch.
 - **ImGui scale.** VL fixes its DIP factor at 1 outside Windows; the package sets it by reflection so ImGui fits the
-  screen.
+  screen. A Windows console export is not DPI aware, so VL's factor would be 1 there too; the package makes such a
+  process per-monitor DPI aware at start, as the editor is.
 - **Cmd+Q.** To quit a Mac export that something else keeps alive, the package resets VL's keep-alive count by
   reflection.
 - **ImGui fonts.** vvvv's ImGui looks fonts up the Windows way, so on macOS and Linux it finds none and falls back to

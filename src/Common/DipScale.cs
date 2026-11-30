@@ -27,8 +27,9 @@ public sealed class Initialization : AssemblyInitializer<Initialization>
 /// the first use, to the scale of the primary display as the windows report it in CallerInfo.Scaling: macOS the
 /// backing scale factor of the primary screen; Linux on Wayland the primary display's pixel density (the windows'
 /// Scaling) or its content scale if larger, else 1 (X11 and KMS/DRM windows have a pixel density of 1; SDL is started
-/// here only when Wayland can be the driver, so headless and X11-only apps do not start it early). Windows is never
-/// touched (VL's own value there).
+/// here only when Wayland can be the driver, so headless and X11-only apps do not start it early). Windows keeps VL's
+/// own value; a DPI-unaware process (a console export) is made per-monitor DPI aware first, so that value is right
+/// (<see cref="ApplyWindows"/>).
 /// <para>As on Windows: a window on a display whose scale differs from the primary's gets ImGui at the primary's scale.</para>
 /// <para>VL_SKIA_DIP_SCALE=0 turns it off. Runs once; a failure (VL changed the private field) is logged and ignored.</para>
 /// </summary>
@@ -45,7 +46,7 @@ internal static class DipScale
         if (s_done)
             return;
         s_done = true;
-        if (OperatingSystem.IsWindows() || Environment.GetEnvironmentVariable("VL_SKIA_DIP_SCALE") == "0")
+        if (Environment.GetEnvironmentVariable("VL_SKIA_DIP_SCALE") == "0")
             return;
         ILogger? logger = null;
         try
@@ -54,6 +55,11 @@ internal static class DipScale
         }
         catch (Exception)
         {
+        }
+        if (OperatingSystem.IsWindows())
+        {
+            ApplyWindows(logger);
+            return;
         }
         float scale;
         string source;
@@ -79,6 +85,56 @@ internal static class DipScale
         Applied = scale;
         UpdateImGuiConversion(scale, logger);
         logger?.LogInformation("DIP factor {Scale} for VL.ImGui ({Source})", scale, source);
+    }
+
+    /// <summary>
+    /// Windows: VL computes the factor itself (the screen's DPI / 96, once), but in a DPI-unaware process, which a
+    /// console export is (no DPI setting in its manifest; the editor sets per-monitor awareness itself), the screen
+    /// reports 96 DPI, so the factor is 1, while our windows run per-monitor aware at the real scale: on a 200% screen
+    /// ImGui came out half size. A DPI-unaware process is made per-monitor aware (v2) here, as the editor is, before
+    /// VL computes the factor; VL.Skia's own windows in such an export then also get the real scale, as in the editor.
+    /// An aware process (editor, an export with its own DPI setting) is left as it is.
+    /// </summary>
+    static void ApplyWindows(ILogger? logger)
+    {
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17134)) // GetDpiAwarenessContextForProcess: Windows 10 1803
+            return;
+        var outcome = MakeProcessDpiAware(Windows.Win32.ProcessDpiAwareness,
+            () => Windows.Win32.SetProcessDpiAwarenessContext(Windows.Win32.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) != 0);
+        switch (outcome)
+        {
+            case DpiAwarenessOutcome.MadeAware:
+                var computed = ComputedFactor(typeof(VL.UI.Core.DIPHelpers));
+                if (computed is float f)
+                    logger?.LogWarning("Process made per-monitor DPI aware, but VL computed its DIP factor before ({Factor}); ImGui may not match the window's scale", f);
+                else
+                    logger?.LogInformation("Process made per-monitor DPI aware (v2), so VL's DIP factor for VL.ImGui is the screen's scale");
+                break;
+            case DpiAwarenessOutcome.Failed:
+                logger?.LogWarning("Process could not be made DPI aware (error {Error}); ImGui may draw at scale 1", System.Runtime.InteropServices.Marshal.GetLastPInvokeError());
+                break;
+        }
+    }
+
+    internal enum DpiAwarenessOutcome { AlreadyAware, MadeAware, Failed }
+
+    /// <summary>Makes the process per-monitor DPI aware with <paramref name="setPerMonitorV2"/> only when
+    /// <paramref name="processAwareness"/> says it is unaware (DPI_AWARENESS 0).</summary>
+    internal static DpiAwarenessOutcome MakeProcessDpiAware(Func<int> processAwareness, Func<bool> setPerMonitorV2)
+    {
+        if (processAwareness() != 0)
+            return DpiAwarenessOutcome.AlreadyAware;
+        return setPerMonitorV2() ? DpiAwarenessOutcome.MadeAware : DpiAwarenessOutcome.Failed;
+    }
+
+    /// <summary>The factor VL has computed already, or null while it has not (-1) or the field is missing.</summary>
+    internal static float? ComputedFactor(Type dipHelpers)
+    {
+        var field = dipHelpers.GetField(Field, BindingFlags.NonPublic | BindingFlags.Static);
+        if (field == null || field.FieldType != typeof(float))
+            return null;
+        var value = (float)field.GetValue(null)!;
+        return value == -1f ? null : value;
     }
 
     /// <summary>

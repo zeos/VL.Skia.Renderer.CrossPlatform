@@ -71,6 +71,7 @@ The short list for users is the TODO in the [README](../README.md); this is the 
 - [x] Own GPU context per app: Metal (macOS), EGL + GL ES 3 or desktop GL 3.3 (Linux), VL.Skia's ANGLE context (Windows)
 - [x] VL.Skia's drawing, layer, image and camera nodes, VL.Skia3d and VL.ImGui.Skia draw in both renderers
 - [x] ImGui at the display's scale on macOS and Linux (DIP factor set at start)
+- [x] ImGui at the display's scale in Windows console exports (process made per-monitor DPI aware at start; check on a 200% screen)
 - [x] Images reach VL.Skia nodes as raster images where they need one (Readback), so VL.Skia's ANGLE-only read-back
       helper is not needed
 
