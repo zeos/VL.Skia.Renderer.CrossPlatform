@@ -84,8 +84,7 @@ Linux export a **Console application** (on Windows a Window application works to
   Open, because the app is not signed. Turn the zip and scripts off with
   `<VLSkiaRendererCrossPlatformMacStart>false</VLSkiaRendererCrossPlatformMacStart>` in a `<PatchName>.props`.
 - **Linux:** copy the folder over, run `chmod +x AppName`, then start it. The app uses Wayland when it can, otherwise
-  X11, and KMS/DRM without a desktop. In WSL2, set `GALLIUM_DRIVER=d3d12` to use the GPU, and keep Wayland (the
-  default): WSLg shows no mouse cursor over X11 windows.
+  X11, and KMS/DRM without a desktop. In WSL2, set `GALLIUM_DRIVER=d3d12` to use the GPU.
 - **Fonts:** Windows fonts such as Segoe UI are missing on macOS and Linux, so a patch that needs a specific font
   should ship the font file with the export.
 
@@ -129,9 +128,8 @@ flowchart LR
 - Wayland: no always on top, and the system places the window. Starting the app with `SDL_VIDEO_DRIVER=x11` runs it
   through XWayland, where both should work, but the window is not sharp on a scaled screen and ImGui stays at scale 1
   (not yet tested on a Wayland desktop).
-- WSL2 (WSLg): run apps on Wayland, the default. Through X11 (`SDL_VIDEO_DRIVER=x11`) WSLg shows no mouse cursor over
-  any X11 window, ours or others (glxgears too). In WSLg the title bar also follows a resized window a little late,
-  on Wayland and X11 alike.
+- WSL2 (WSLg): the title bar follows a resized window a little late, on Wayland and X11 alike. If X11 windows (also
+  other apps such as glxgears) show no mouse cursor, WSLg's X server is stuck: `wsl --shutdown` restarts it.
 - No Extend Into Title Bar (vvvv's Skia Renderer has it).
 
 Workarounds the package relies on:
