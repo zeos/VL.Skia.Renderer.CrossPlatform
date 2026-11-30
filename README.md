@@ -33,7 +33,8 @@ full size.</sub></p>
 - Off-screen rendering into an image any window can draw, with optional readback to the CPU.
 - Windows: vvvv's GPU video nodes (VL.Video into Skia) and shared Direct3D 11 textures (FromSharedHandle, e.g. from
   Stride) draw straight into the window, on the same Direct3D 11 device.
-- ImGui on all three systems, with crisp fonts through VL.ImGui.CrossPlatform.
+- ImGui: works on Windows as usual. On macOS and Linux it needs the cimgui native library, which will come with the
+  upcoming VL.ImGui.CrossPlatform package (with crisp fonts).
 
 ## Nodes
 
@@ -63,7 +64,7 @@ The help patches show the rest. Start with `Demo_CrossPlatform`, `HowTo_OffScree
 
 ## Install
 
-You need vvvv gamma 8.0 or later. Open the Package Manager (Ctrl+F3), switch to **Browse Packs**, search for
+You need vvvv gamma 8.0 or later. Open the Package Manager, switch to **Browse Packs**, search for
 VL.Skia.Renderer.CrossPlatform and click **Add**. The help patches are in the Help Browser (F1).
 
 Working from source? See [docs/development.md](docs/development.md#use-from-source).
@@ -136,7 +137,7 @@ Workarounds the package relies on:
 - **Cmd+Q.** To quit a Mac export that something else keeps alive, the package resets VL's keep-alive count by
   reflection.
 - **ImGui fonts.** vvvv's ImGui looks fonts up the Windows way, so on macOS and Linux it finds none and falls back to
-  a tiny pixel font that doesn't scale with the display. If you also add VL.ImGui.CrossPlatform, our renderers ask it
+  a tiny pixel font that doesn't scale with the display. If you also add VL.ImGui.CrossPlatform (upcoming), our renderers ask it
   to swap in a sharp system font at the display's scale. Without it, nothing changes. Neither package needs the other.
 - **Windows typing in the editor.** WinForms' dialog handling in the vvvv editor swallows typed characters, so the
   window hooks them back in.
