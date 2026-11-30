@@ -185,6 +185,7 @@ public sealed unsafe class OffscreenSurfaceTests(ITestOutputHelper output)
     /// frame before completed. Main thread: no allocation, and its time per frame with and without readback.
     /// </summary>
     [Fact]
+    [Trait("Category", "Performance")] // a time budget: CI (no GPU, WARP) leaves it out
     public void A1080pReadbackPerFrameAllocatesNothingAndCostsTheMainThreadLittle()
     {
         using var s = Gpu();

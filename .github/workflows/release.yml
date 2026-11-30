@@ -34,8 +34,10 @@ jobs:
       - name: Build
         run: dotnet build src -c Release -nologo
 
+      # The runner has no GPU (Direct3D 11 is WARP, in software): tests with a time budget (Category=Performance) only
+      # run locally
       - name: Test
-        run: dotnet test tests/VL.Skia.Renderer.CrossPlatform.Tests -c Release -nologo
+        run: dotnet test tests/VL.Skia.Renderer.CrossPlatform.Tests -c Release -nologo --filter "Category!=Performance"
 
       - name: Pack
         run: dotnet pack src -c Release -o artifacts/pack -nologo
