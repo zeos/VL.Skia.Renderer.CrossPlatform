@@ -70,7 +70,9 @@ The short list for users is the TODO in the [README](../README.md); this is the 
       glxgears (not SDL) all show none; also with XCURSOR_THEME=none (core cursor) or XCURSOR_SIZE=24. Wayland, the
       default, shows it. Not ours: README Limitations says to use Wayland in WSL
 - [ ] WSLg: the title bar follows a resized window late, on Wayland (libdecor) and X11 (Weston's window manager)
-      alike, so probably WSLg's forwarding to Windows; check on a real Linux desktop
+      alike, so probably WSLg's forwarding to Windows
+- [ ] On a real Linux desktop: check the X11 cursor (SDL_VIDEO_DRIVER=x11) and the title bar during a resize, on both
+      paths (WSLg 1.0.79, WSL 3.0.5: no X11 cursor for any app; title bar lags on both paths)
 
 ## GPU context and VL.Skia nodes
 
