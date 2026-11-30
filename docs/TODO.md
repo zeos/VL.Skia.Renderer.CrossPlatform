@@ -65,13 +65,8 @@ The short list for users is the TODO in the [README](../README.md); this is the 
 - [x] WSLg on Wayland: normal cursor size inside the window (XCURSOR_SIZE for SDL)
 - [ ] WSLg: window-edge resize cursors (drawn by libdecor's GTK plugin) are still double size; setting XCURSOR_SIZE
       in the process environment didn't help
-- [x] WSLg on X11: no mouse cursor over any X11 window (2026-11-30, lab PC at 200%: our demo, a plain SDL 3 window
-      with our libSDL3.so and glxgears alike, also with XCURSOR_THEME=none or XCURSOR_SIZE=24; Wayland was fine).
-      WSLg's X server was stuck: after `wsl --shutdown` glxgears shows the cursor again. Not ours (README Limitations)
-- [ ] WSLg: the title bar follows a resized window late, on Wayland (libdecor) and X11 (Weston's window manager)
-      alike, so probably WSLg's forwarding to Windows
-- [ ] On a real Linux desktop: check the X11 cursor (SDL_VIDEO_DRIVER=x11) and the title bar during a resize, on both
-      paths (WSLg 1.0.79, WSL 3.0.5: title bar lags on both paths)
+- [ ] On a real Linux desktop: check the title bar during a resize (in WSLg it follows the window late, on Wayland and
+      X11 alike)
 
 ## GPU context and VL.Skia nodes
 
