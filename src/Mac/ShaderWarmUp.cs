@@ -88,12 +88,19 @@ internal static class ShaderWarmUp
             }
             paint.IsAntialias = true;
             canvas.DrawText("W", 0, 250, bigFont, paint);
+#if SKIA4
+            // SkiaSharp 4 samples by SKSamplingOptions: nearest, linear, linear with mipmaps (2.88's None, Low, Medium)
+            foreach (var (sampling, x) in new[] { (new SKSamplingOptions(SKFilterMode.Nearest), 150), (new SKSamplingOptions(SKFilterMode.Linear), 200),
+                (new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), 100) })
+                canvas.DrawImage(image, new SKRect(x, 150, x + 50, 200), sampling, paint);
+#else
             foreach (var (quality, x) in new[] { (SKFilterQuality.None, 150), (SKFilterQuality.Low, 200), (SKFilterQuality.Medium, 100) })
             {
                 paint.FilterQuality = quality;
                 canvas.DrawImage(image, new SKRect(x, 150, x + 50, 200), paint);
             }
             paint.FilterQuality = SKFilterQuality.None;
+#endif
             paint.Shader = imageShader;
             canvas.DrawRect(150, 200, 50, 50, paint);
             paint.Shader = null;
