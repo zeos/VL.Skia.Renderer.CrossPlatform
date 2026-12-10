@@ -11,6 +11,9 @@ namespace VL.Skia.Renderer.CrossPlatform.Mac;
 /// runs the mainloop on the main thread and nothing pumps AppKit there, so window nodes call <see cref="Pump"/> from
 /// their Update: it drains the waiting events without blocking and hands each to the window it belongs to before
 /// AppKit sees it.
+/// <para>A host may run AppKit's own loop on the main thread instead, as an editor window does ([NSApp run]), and run the
+/// frames from it: the loop then takes the events before the pump sees them. The windows are of a class of their own whose
+/// sendEvent: hands an event the pump did not send to its window, so keys and the mouse reach the patch either way.</para>
 /// </summary>
 internal static unsafe class MacApplication
 {
@@ -24,6 +27,13 @@ internal static unsafe class MacApplication
     static readonly bool s_debugEvents = Environment.GetEnvironmentVariable("VL_SKIA_DEBUG_EVENTS") == "1";
 
     public static IntPtr ViewClass { get; private set; }
+
+    /// <summary>The windows' class: an NSWindow whose sendEvent: hands over what another loop dispatches.</summary>
+    public static IntPtr WindowClass { get; private set; }
+
+    /// <summary>Events this pump (or <see cref="ModalLoop"/>) is sending to AppKit now; AppKit's dispatch of those, and of
+    /// anything a loop of its own runs inside them, has been seen by the windows already.</summary>
+    static int s_sending;
 
     public static IntPtr App => s_app;
 
@@ -58,6 +68,7 @@ internal static unsafe class MacApplication
             B(s_app, Sel.SetActivationPolicy, 0); // NSApplicationActivationPolicyRegular
 
             ViewClass = RegisterViewClass();
+            WindowClass = RegisterWindowClass();
             V(s_app, Sel.SetDelegate, P(P(RegisterAppDelegateClass(), Sel.Alloc), Sel.Init));
 
             if (P(s_app, Sel.MainMenu) == IntPtr.Zero)
@@ -124,9 +135,23 @@ internal static unsafe class MacApplication
                 ModalLoop.Defer(e); // AppKit gets it after this frame: it may start a loop of its own
                 break;
             }
-            V(s_app, Sel.SendEvent, e);
+            Send(e);
         }
         V(s_app, Sel.UpdateWindows);
+    }
+
+    /// <summary>Hands an event the windows have already seen on to AppKit.</summary>
+    public static void Send(IntPtr e)
+    {
+        s_sending++;
+        try
+        {
+            V(s_app, Sel.SendEvent, e);
+        }
+        finally
+        {
+            s_sending--;
+        }
     }
 
     static MacWindow? WindowAt(CGPoint screenLocation)
@@ -195,6 +220,41 @@ internal static unsafe class MacApplication
         return cls;
     }
 
+    // The window: an NSWindow that hands its window object each event AppKit dispatches to it from a loop other than the
+    // pump (a host's [NSApp run]), before AppKit handles it as usual.
+    static IntPtr RegisterWindowClass()
+    {
+        var existing = objc_getClass("VLSkiaWindow");
+        if (existing != IntPtr.Zero)
+            return existing;
+        var cls = objc_allocateClassPair(Class("NSWindow"), "VLSkiaWindow", IntPtr.Zero);
+        class_addMethod(cls, Sel.SendEvent, (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, void>)&WindowSendEvent, "v@:@");
+        objc_registerClassPair(cls);
+        return cls;
+    }
+
+    static IntPtr s_nsWindow;
+
+    [UnmanagedCallersOnly]
+    static void WindowSendEvent(IntPtr self, IntPtr sel, IntPtr e)
+    {
+        if (s_sending == 0 && s_windows.TryGetValue(self, out var window))
+        {
+            try
+            {
+                window.OnEvent(e, fromScreen: false);
+            }
+            catch (Exception x)
+            {
+                Console.Error.WriteLine($"[VL.Skia.Renderer.CrossPlatform] event: {x}");
+            }
+        }
+        if (s_nsWindow == IntPtr.Zero)
+            s_nsWindow = Class("NSWindow");
+        var super = new ObjCSuper { Receiver = self, SuperClass = s_nsWindow };
+        SendSuper(ref super, sel, e);
+    }
+
     // The app delegate: Quit closes the windows (the patch's Dispose and the export's shutdown run as usual) instead
     // of exit() inside -[NSApplication terminate:].
     static IntPtr RegisterAppDelegateClass()
@@ -217,6 +277,9 @@ internal static unsafe class MacApplication
 
     [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_msgSendSuper")]
     static extern void SendSuper(ref ObjCSuper super, IntPtr sel, CGSize size);
+
+    [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_msgSendSuper")]
+    static extern void SendSuper(ref ObjCSuper super, IntPtr sel, IntPtr arg);
 
     static IntPtr s_nsView;
 

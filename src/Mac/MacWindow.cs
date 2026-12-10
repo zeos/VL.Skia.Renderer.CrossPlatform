@@ -61,7 +61,7 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
             var content = bounds.Width > 0 && bounds.Height > 0
                 ? Geometry.TopLeftToCocoa(bounds, PrimaryScreenHeight())
                 : new CGRect(0, 0, 600, 400);
-            _window = InitWindow(P(Class("NSWindow"), Sel.Alloc), Sel.InitWithContentRect, content,
+            _window = InitWindow(P(MacApplication.WindowClass, Sel.Alloc), Sel.InitWithContentRect, content,
                 Titled | Closable | Miniaturizable | Resizable, 2 /* buffered */, 0);
             V(_window, Sel.SetReleasedWhenClosed, (byte)0);
             V(_window, Sel.SetAcceptsMouseMovedEvents, (byte)1);

@@ -89,7 +89,7 @@ internal static unsafe class ModalLoop
             if (SendEventForTest != null)
                 SendEventForTest(e);
             else
-                V(MacApplication.App, Sel.SendEvent, e); // returns when AppKit's loop, if any, ends
+                MacApplication.Send(e); // returns when AppKit's loop, if any, ends
         }
         finally
         {
