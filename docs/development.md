@@ -100,7 +100,7 @@ wheel, type text. An option this system's test patch does not have ends the host
 | `--twowindows` | macOS: a second window: shared GRContext, input per window (the mouse-up stays behind a deferred mouse-down), pacing handed over |
 | `--deactivate N` | macOS: the app becomes inactive after N s; pacing must not change |
 | `--fullscreen` | macOS: full screen from frame 30 until 3 s before `--seconds` ends (with VL_SKIA_FRAME_LOG: late frames in full screen) |
-| `--shortcuts` | macOS: Cmd+2 and F2 posted into the app's own queue; a PNG of the drawable's size in Pictures, the meter drawn (Metal, M1, 2026-11-29: passed) |
+| `--shortcuts` | macOS: Cmd+2, Shift+Cmd+2 and F2 posted into the app's own queue; a PNG of the drawable's size on the pasteboard and in Pictures, the meter drawn (Metal, M1, 2026-11-29: passed) |
 | `--modal resize\|move` | macOS: a synthetic drag on the window's corner or title bar; frames must keep running in AppKit's loop |
 | `--title TEXT` | the Title pin ("Skia": the descriptive default title) |
 | `--quit` | Windows, Linux: holds the app alive as a server would, then Quit at frame 60; the app must end |
@@ -270,9 +270,12 @@ Tests: ImGuiFontHookTests, against a stand-in assembly made at test time with th
   directly.
 - **Ctrl+S** does not save, as in VL.Skia's Renderer: the editor's command list has only the quad menu's shortcuts
   (Ctrl+Alt+S saves all); Save is in the active document's menu, which only the editor's own windows handle.
-- **Ctrl+2 and F2** as VL.Skia's Renderer (VL.StandardLibs, SkiaRendererNode): Ctrl+2 saves the next frame
-  as a PNG in the Pictures folder everywhere (home without one), and on Windows in the editor also calls
-  `IScreenshotService.ScreenshotHandle(hwnd)` as VL.Skia's Renderer does (VL.UI.Forms copies the window to the clipboard). F2 shows a performance meter of our own over the layer (VL.Skia draws its PerfMeter
+- **Ctrl+2, Shift+Ctrl+2 and F2** as VL.Skia's Renderer: Ctrl+2 copies the next frame to the clipboard as a PNG,
+  Shift+Ctrl+2 saves it as a PNG in the Pictures folder (home without one), the same on every system and in exports.
+  The frame is read back on the main thread, encoded on the thread pool and put on the clipboard at the next frame's
+  tick on the main thread: macOS the general pasteboard ("public.png"), Windows "PNG" and CF_DIB, Linux SDL's
+  clipboard ("image/png", X11 and Wayland; checked with xclip under Xvfb). vvvv's `IScreenshotService` is not used:
+  it exists only in the Windows editor. F2 shows a performance meter of our own over the layer (VL.Skia draws its PerfMeter
   on the patch side, not reachable from a C# renderer).
 - **Upstream.** VL.ImGui.Skia's ToSkiaLayer should take font atlas scale, ScaleAllSizes and ImGuiConversion from
   `caller.Scaling` per caller (DisplaySize = ViewportBounds / Scaling) instead of `DIPHelpers.DIPFactor()`; then the DIP

@@ -452,7 +452,7 @@ public class LinuxWindowTests
             using (var green = new SKPaint { Color = new SKColor(0, 255, 0) })
                 surface.Canvas.DrawRect(0, 0, 10000, 4, green); // the top rows: the PNG must not be upside down
             var capture = new FrameCapture { FolderOverride = folder };
-            capture.Request();
+            capture.Request(toFile: true);
             capture.AfterRender(surface, "capture", Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
             window.EndFrame();
             capture.LastSave.Wait(); // not await: the GL window must be disposed on this thread
@@ -468,6 +468,30 @@ public class LinuxWindowTests
         {
             if (Directory.Exists(folder))
                 Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public unsafe void Ctrl2PutsAPngOnSdlsClipboard()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        using var window = new LinuxWindow(s_app, new RectangleF(0, 0, 64, 48), "clipboard");
+        var png = new byte[] { 1, 2, 3, 4, 5 };
+        Assert.Null(LinuxClipboard.SetPng(png));
+        Assert.Null(LinuxClipboard.SetPng([.. png, 6])); // the first block is freed by SDL's cleanup, the second offered
+        nuint size;
+        void* data;
+        fixed (byte* mime = "image/png\0"u8)
+            data = Sdl.SDL_GetClipboardData(mime, &size); // this process owns it: SDL answers from the callback
+        Assert.True(data != null);
+        try
+        {
+            Assert.Equal(new byte[] { 1, 2, 3, 4, 5, 6 }, new ReadOnlySpan<byte>(data, (int)size).ToArray());
+        }
+        finally
+        {
+            Sdl.SDL_free(data);
         }
     }
 

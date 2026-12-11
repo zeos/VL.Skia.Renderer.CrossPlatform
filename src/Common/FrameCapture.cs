@@ -5,11 +5,12 @@ using SkiaSharp;
 namespace VL.Skia.Renderer.CrossPlatform;
 
 /// <summary>
-/// The Ctrl+2 screenshot (macOS: Cmd+2) on every system, in the editor and in exports (in the Windows editor the
-/// renderer also calls the editor's screenshot service, which copies to the clipboard): the next frame, read back
-/// after the layer drew, as a PNG in the user's Pictures folder (the home folder without one), named
-/// "&lt;window title&gt; yyyy-MM-dd HH-mm-ss.png" (" (2)" and so on when that file exists). The readback runs on the main
-/// thread (the GPU context is current there), the PNG is encoded and written on the thread pool; the path is logged.
+/// The screenshot of the next frame, the same on every system, in the editor and in exports, as VL.Skia's Renderer:
+/// Ctrl+2 (macOS: Cmd+2) copies it to the clipboard as a PNG, Shift+Ctrl+2 (macOS: Shift+Cmd+2) saves it as a PNG
+/// in the user's Pictures folder (the home folder without one), named "&lt;window title&gt; yyyy-MM-dd HH-mm-ss.png"
+/// (" (2)" and so on when that file exists). The readback runs on the main thread (the GPU context is current
+/// there), the PNG is encoded on the thread pool; a file is written there too, the clipboard is written on the main
+/// thread at the next <see cref="Tick"/> (the system's clipboard wants the window's thread). Either is logged.
 /// A request no frame takes within <see cref="RequestTimeout"/> (window closed, minimized, Enabled off) is dropped
 /// with a log line. Nothing happens per frame unless a screenshot was asked for.
 /// </summary>
@@ -19,9 +20,19 @@ internal sealed class FrameCapture
     internal TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(2);
 
     long _requestedAt; // Stopwatch timestamp, 0: none
+    bool _toFile;
+    byte[]? _forClipboard; // a PNG encoded on the thread pool, for the next Tick
 
-    /// <summary>Saves the next frame (logged when no frame comes).</summary>
-    public void Request() => _requestedAt = Stopwatch.GetTimestamp();
+    /// <summary>Takes the next frame: into a file, else onto the clipboard (logged when no frame comes).</summary>
+    public void Request(bool toFile)
+    {
+        _toFile = toFile;
+        _requestedAt = Stopwatch.GetTimestamp();
+    }
+
+    /// <summary>The system's clipboard: puts a PNG on it, on the main thread; null on success, else why not. Null: no
+    /// clipboard (the request is logged as such).</summary>
+    internal Func<byte[], string?>? Clipboard { get; set; }
 
     /// <summary>Whether a screenshot waits for the next frame.</summary>
     public bool Requested => _requestedAt != 0;
@@ -35,6 +46,8 @@ internal sealed class FrameCapture
     /// <summary>Call once per frame of the window, also when nothing was drawn: drops a request no frame took in time.</summary>
     public void Tick(ILogger logger)
     {
+        if (_forClipboard != null)
+            Copy(logger);
         if (_requestedAt == 0 || Stopwatch.GetElapsedTime(_requestedAt) < RequestTimeout)
             return;
         _requestedAt = 0;
@@ -47,12 +60,30 @@ internal sealed class FrameCapture
         if (_requestedAt == 0)
             return;
         _requestedAt = 0;
-        Save(surface, title, logger);
+        Save(surface, title, _toFile, logger);
+    }
+
+    void Copy(ILogger logger)
+    {
+        var png = Interlocked.Exchange(ref _forClipboard, null);
+        if (png == null)
+            return;
+        string? error;
+        try
+        {
+            error = Clipboard == null ? "this system has no clipboard here" : Clipboard(png);
+        }
+        catch (Exception e)
+        {
+            error = e.Message;
+        }
+        Log(logger, error == null ? LogLevel.Information : LogLevel.Warning, null,
+            error == null ? "Screenshot copied to the clipboard" : "Screenshot not copied to the clipboard: " + error);
     }
 
     // Apart from AfterRender: the save's lambda captures the parameters, and C# allocates that closure when the method
     // starts, so a frame without a request allocated 48 bytes
-    void Save(SKSurface surface, string title, ILogger logger)
+    void Save(SKSurface surface, string title, bool toFile, ILogger logger)
     {
         SKImage? raster;
         try
@@ -72,6 +103,21 @@ internal sealed class FrameCapture
             Log(logger, LogLevel.Warning, null, "Screenshot failed: the frame could not be read back");
             return;
         }
+        if (!toFile)
+        {
+            LastSave = Task.Run(() =>
+            {
+                try
+                {
+                    Volatile.Write(ref _forClipboard, Png(raster));
+                }
+                catch (Exception e)
+                {
+                    Log(logger, LogLevel.Warning, e, "Screenshot not copied to the clipboard: " + e.Message);
+                }
+            });
+            return;
+        }
         var folder = FolderOverride ?? Folder();
         var name = FileName(title, DateTime.Now);
         LastSave = Task.Run(() =>
@@ -79,14 +125,10 @@ internal sealed class FrameCapture
             string? path = null;
             try
             {
-                using (raster)
-                using (var srgb = ToSrgb(raster))
-                using (var data = (srgb ?? raster).Encode(SKEncodedImageFormat.Png, 100))
-                {
-                    Directory.CreateDirectory(folder);
-                    using var file = CreateNew(folder, name, out path);
-                    data.SaveTo(file);
-                }
+                var png = Png(raster);
+                Directory.CreateDirectory(folder);
+                using (var file = CreateNew(folder, name, out path))
+                    file.Write(png);
                 Log(logger, LogLevel.Information, null, "Screenshot saved: " + path);
             }
             catch (Exception e)
@@ -94,6 +136,15 @@ internal sealed class FrameCapture
                 Log(logger, LogLevel.Warning, e, $"Screenshot not saved to {path ?? Path.Combine(folder, name)}: {e.Message}");
             }
         });
+    }
+
+    /// <summary>The PNG of <paramref name="raster"/> in sRGB; disposes the raster.</summary>
+    static byte[] Png(SKImage raster)
+    {
+        using (raster)
+        using (var srgb = ToSrgb(raster))
+        using (var data = (srgb ?? raster).Encode(SKEncodedImageFormat.Png, 100))
+            return data.ToArray();
     }
 
     /// <summary>
@@ -113,7 +164,7 @@ internal sealed class FrameCapture
         return SKImage.FromBitmap(bitmap);
     }
 
-    /// <summary>Waits (a bounded time) for a save in progress, so an app that ends right after Ctrl+2 still writes it.</summary>
+    /// <summary>Waits (a bounded time) for a save in progress, so an app that ends right after Shift+Ctrl+2 still writes it.</summary>
     public void WaitForSave(TimeSpan timeout)
     {
         try

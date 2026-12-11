@@ -41,7 +41,7 @@ internal sealed class MacRenderer : IDisposable
     /// <summary>The F2 performance meter over the layer.</summary>
     internal PerfMeterOverlay PerfMeter { get; } = new();
 
-    /// <summary>The Ctrl+2 screenshot of the next frame (where the editor has no screenshot service).</summary>
+    /// <summary>The screenshot of the next frame: Ctrl+2 onto the clipboard, Shift+Ctrl+2 into a file.</summary>
     internal FrameCapture Capture { get; } = new();
     bool _disposed;
     RendererInfo _info = RendererInfo.None;
@@ -53,6 +53,7 @@ internal sealed class MacRenderer : IDisposable
         _appHost = appHost;
         _logger = logger;
         _window = new MacWindow(appHost, bounds, "Skia");
+        Capture.Clipboard = MacClipboard.SetPng;
         _subscription = _window.Notifications.Subscribe(OnNotification);
         _window.LiveResize = OnLiveResize;
         _pacing = new RendererPacing(appHost.Services.GetService(typeof(IFrameClock)) as IFrameClock, logger);
@@ -71,7 +72,7 @@ internal sealed class MacRenderer : IDisposable
         bool enableKeyboardShortcuts, bool enabled, float backgroundFps, out bool isOpen, out float renderTime)
     {
         renderTime = 0;
-        Capture.Tick(_logger); // a Ctrl+2 request no frame takes (closed, minimized, not enabled) is dropped, logged
+        Capture.Tick(_logger); // a screenshot onto the clipboard; a request no frame takes (closed, minimized, not enabled) is dropped, logged
         isOpen = false;
         if (_disposed)
             return;
@@ -206,7 +207,7 @@ internal sealed class MacRenderer : IDisposable
         }
         _window.Log?.EndLayer();
         PerfMeter.Draw(surface.Canvas, _window.Scaling); // F2
-        Capture.AfterRender(surface, _window.Title, _logger); // Ctrl+2: the PNG of this frame
+        Capture.AfterRender(surface, _window.Title, _logger); // Ctrl+2 / Shift+Ctrl+2: the PNG of this frame
         AfterRender?.Invoke(surface);
         _window.EndFrame(surface, drawable);
         _stopwatch.EndRender();

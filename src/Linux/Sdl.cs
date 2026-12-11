@@ -68,6 +68,11 @@ internal static unsafe class Sdl
     [DllImport(Lib)] public static extern void SDL_QuitSubSystem(uint flags);
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool SDL_SetHint(byte* name, byte* value);
     [DllImport(Lib)] public static extern byte* SDL_GetError();
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static extern bool SDL_SetClipboardData(
+        delegate* unmanaged[Cdecl]<IntPtr, byte*, nuint*, IntPtr> callback, delegate* unmanaged[Cdecl]<IntPtr, void> cleanup,
+        IntPtr userdata, byte** mimeTypes, nuint count);
+    [DllImport(Lib)] public static extern void* SDL_GetClipboardData(byte* mimeType, nuint* size);
+    [DllImport(Lib)] public static extern void SDL_free(void* memory);
     [DllImport(Lib)] public static extern byte* SDL_GetCurrentVideoDriver();
     [DllImport(Lib)] public static extern int SDL_GetVersion();
 

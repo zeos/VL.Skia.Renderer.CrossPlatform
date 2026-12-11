@@ -27,7 +27,7 @@ full size.</sub></p>
 - A fast, GPU-accelerated Skia window on Windows, macOS and Linux, in the editor and in exports.
 - Your layers, mouse, keyboard and touch (Windows, Linux) work as with vvvv's Skia Renderer.
 - Sharp on high-DPI screens (Retina, Wayland scaling).
-- Full screen, always on top, Ctrl+2 screenshots, an F2 performance meter and the usual keyboard shortcuts (Cmd
+- Full screen, always on top, Ctrl+2 screenshots (to the clipboard, with Shift to a file), an F2 performance meter and the usual keyboard shortcuts (Cmd
   instead of Ctrl on a Mac).
 - Smooth, display-locked frames on Windows and macOS.
 - Off-screen rendering into an image any window can draw, with optional readback to the CPU.
@@ -49,10 +49,10 @@ Leave Title at "Skia" and the window tells you what it runs on.
 
 Shortcuts in its window (with Enable Keyboard Shortcuts on; Cmd instead of Ctrl on macOS):
 
-- **Ctrl+2** saves a PNG of the window, named after the window title and the time, on Windows, macOS and Linux:
-  in your Pictures folder (Windows `%USERPROFILE%\Pictures`, macOS `~/Pictures`, Linux your XDG pictures folder or
-  `~/Pictures`), or in your home folder if there is none (e.g. under WSL). In the vvvv editor on Windows it also goes
-  to the clipboard, as with vvvv's Skia Renderer.
+- **Ctrl+2** copies the next frame to the clipboard as a PNG, ready to paste, on Windows, macOS and Linux.
+- **Shift+Ctrl+2** saves the next frame as a PNG, named after the window title and the time: in your Pictures folder
+  (Windows `%USERPROFILE%\Pictures`, macOS `~/Pictures`, Linux your XDG pictures folder or `~/Pictures`), or in your
+  home folder if there is none (e.g. under WSL).
 - **F2** shows or hides the performance meter.
 - **F11** or **Alt+Enter** full screen, **Ctrl+T** always on top, **Ctrl+1** shows the patch (editor).
 

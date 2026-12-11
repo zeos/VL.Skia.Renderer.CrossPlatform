@@ -21,7 +21,7 @@
 
     <!-- Package (dotnet pack skia4 -c Release -o <folder>): a local package until betty is public -->
     <PackageId>VL.Skia.Renderer.CrossPlatform.Skia4</PackageId>
-    <Version>0.1.3</Version>
+    <Version>0.1.4</Version>
     <Authors>zeos</Authors>
     <Description>Renderer (Cross-Platform) and Renderer (OffScreen Cross-Platform) built against SkiaSharp 4, for hosts that run gamma's Skia nodes on SkiaSharp 4. For vvvv gamma 8.0 use VL.Skia.Renderer.CrossPlatform.</Description>
     <PackageTags>VL, skia, skiasharp4, renderer, cross-platform, macos, linux, metal, opengl</PackageTags>

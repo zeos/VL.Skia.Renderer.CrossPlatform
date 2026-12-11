@@ -7,7 +7,7 @@ using Xunit;
 
 namespace VL.Skia.Renderer.CrossPlatform.Tests;
 
-/// <summary>Ctrl+2 (screenshot) and F2 (performance meter), as VL.Skia's Renderer.</summary>
+/// <summary>Ctrl+2 (screenshot onto the clipboard), Shift+Ctrl+2 (into a file) and F2 (performance meter), as VL.Skia's Renderer.</summary>
 public class ScreenshotAndPerfMeterTests
 {
     sealed class FakeWindow : SkiaWindow
@@ -33,19 +33,22 @@ public class ScreenshotAndPerfMeterTests
     public void Ctrl2AndF2RunTheirActionsOnlyWithShortcutsOn()
     {
         var window = new FakeWindow();
-        int shots = 0, toggles = 0;
-        var keys = new KeyboardShortcuts { EditorCommands = () => null, Screenshot = () => shots++, TogglePerfMeter = () => toggles++ };
+        int toggles = 0;
+        var shots = new List<bool>();
+        var keys = new KeyboardShortcuts { EditorCommands = () => null, Screenshot = shots.Add, TogglePerfMeter = () => toggles++ };
         var ctrl2 = new KeyDownNotification(Keys.D2, Keys.Control, window);
         Assert.True(keys.Handle(window, ctrl2, true));
         Assert.True(ctrl2.Handled);
         Assert.True(keys.Handle(window, new KeyUpNotification(Keys.D2, Keys.Control, window), true)); // its key up too
+        Assert.True(keys.Handle(window, new KeyDownNotification(Keys.D2, Keys.Control | Keys.Shift, window), true));
         Assert.True(keys.Handle(window, new KeyDownNotification(Keys.F2, Keys.None, window), true));
-        Assert.Equal(1, shots);
+        Assert.Equal([false, true], shots); // Ctrl+2 the clipboard, Shift+Ctrl+2 a file
         Assert.Equal(1, toggles);
         Assert.False(keys.Handle(window, new KeyDownNotification(Keys.D2, Keys.Control, window), false)); // shortcuts off: the layer gets them
         Assert.False(keys.Handle(window, new KeyDownNotification(Keys.F2, Keys.None, window), false));
         Assert.False(keys.Handle(window, new KeyDownNotification(Keys.D2, Keys.None, window), true)); // a plain 2 is typing
-        Assert.Equal(1, shots);
+        Assert.False(keys.Handle(window, new KeyDownNotification(Keys.F2, Keys.Control, window), true)); // Ctrl+F2 is no shortcut
+        Assert.Equal(2, shots.Count);
         Assert.Equal(1, toggles);
     }
 
@@ -58,33 +61,45 @@ public class ScreenshotAndPerfMeterTests
         Assert.False(keys.Handle(window, new KeyDownNotification(Keys.F2, Keys.None, window), true));
     }
 
-    sealed class Service : VL.Core.IScreenshotService
+    [Fact]
+    public async Task Ctrl2CopiesTheNextFrameToTheClipboardOnTheNextTick()
     {
-        public IntPtr Handle;
-        public bool Throw;
-        public void ScreenshotHandle(IntPtr hWnd)
-        {
-            if (Throw)
-                throw new InvalidOperationException("no clipboard");
-            Handle = hWnd;
-        }
+        using var surface = SKSurface.Create(new SKImageInfo(64, 48));
+        surface.Canvas.Clear(SKColors.Red);
+        byte[]? copied = null;
+        var capture = new FrameCapture { Clipboard = png => { copied = png; return null; } };
+        var logger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+        capture.Request(toFile: false);
+        capture.AfterRender(surface, "test", logger);
+        await capture.LastSave;
+        Assert.Null(copied);  // encoded on the thread pool, put on the clipboard on the main thread:
+        capture.Tick(logger); // the next frame's tick
+        Assert.NotNull(copied);
+        using var image = SKImage.FromEncodedData(copied);
+        Assert.Equal(64, image.Width);
+        Assert.Equal(48, image.Height);
+        copied = null;
+        capture.Tick(logger);
+        Assert.Null(copied); // once
     }
 
     [Fact]
-    public void Ctrl2SavesAPngAndOnWindowsAlsoUsesTheEditorsService()
+    public void TheWindowsClipboardGetsABottomUpDib()
     {
-        var logger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
-        var service = new Service();
-        var capture = new FrameCapture();
-        RendererNode.Screenshot(new IntPtr(42), service, capture, logger); // Windows editor: clipboard and PNG
-        Assert.Equal(new IntPtr(42), service.Handle);
-        Assert.True(capture.Requested);
-        capture = new FrameCapture();
-        RendererNode.Screenshot(IntPtr.Zero, null, capture, logger);       // macOS, Linux, exports: PNG
-        Assert.True(capture.Requested);
-        capture = new FrameCapture();
-        RendererNode.Screenshot(new IntPtr(42), new Service { Throw = true }, capture, logger); // a failing service
-        Assert.True(capture.Requested);                                                       // still the PNG
+        using var surface = SKSurface.Create(new SKImageInfo(3, 2));
+        surface.Canvas.Clear(SKColors.Blue);
+        using (var red = new SKPaint { Color = SKColors.Red })
+            surface.Canvas.DrawRect(0, 0, 3, 1, red); // top row red
+        using var image = surface.Snapshot();
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        var dib = Windows.WindowsClipboard.Dib(data.ToArray())!;
+        Assert.Equal(40 + 3 * 2 * 4, dib.Length);
+        Assert.Equal(40, BitConverter.ToInt32(dib, 0));
+        Assert.Equal(3, BitConverter.ToInt32(dib, 4));
+        Assert.Equal(2, BitConverter.ToInt32(dib, 8));
+        Assert.Equal(32, BitConverter.ToInt16(dib, 14));
+        Assert.Equal(new byte[] { 255, 0, 0, 255 }, dib[40..44]);             // first row in memory: the bottom, blue (BGRA)
+        Assert.Equal(new byte[] { 0, 0, 255, 255 }, dib[(40 + 12)..(40 + 16)]); // then the top, red
     }
 
     [Fact]
@@ -111,7 +126,7 @@ public class ScreenshotAndPerfMeterTests
             var logger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
             capture.AfterRender(surface, "test", logger);
             Assert.False(Directory.Exists(folder)); // nothing asked for
-            capture.Request();
+            capture.Request(toFile: true);
             Assert.True(capture.Requested);
             capture.AfterRender(surface, "test", logger);
             Assert.False(capture.Requested);
@@ -179,7 +194,7 @@ public class ScreenshotAndPerfMeterTests
     {
         var capture = new FrameCapture { RequestTimeout = TimeSpan.FromMilliseconds(20) };
         var logger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
-        capture.Request();
+        capture.Request(toFile: false);
         capture.Tick(logger);
         Assert.True(capture.Requested);  // still waiting for a frame
         Thread.Sleep(50);

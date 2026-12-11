@@ -35,7 +35,7 @@ internal sealed class LinuxRenderer : IDisposable
     /// <summary>The F2 performance meter over the layer.</summary>
     internal PerfMeterOverlay PerfMeter { get; } = new();
 
-    /// <summary>The Ctrl+2 screenshot of the next frame (where the editor has no screenshot service).</summary>
+    /// <summary>The screenshot of the next frame: Ctrl+2 onto the clipboard, Shift+Ctrl+2 into a file.</summary>
     internal FrameCapture Capture { get; } = new();
     RendererInfo _info = RendererInfo.None;
     readonly RendererPacing _pacing;
@@ -46,6 +46,7 @@ internal sealed class LinuxRenderer : IDisposable
         _appHost = appHost;
         _logger = logger;
         _window = new LinuxWindow(appHost, bounds, "Skia");
+        Capture.Clipboard = LinuxClipboard.SetPng;
         try
         {
             _subscription = _window.Notifications.Subscribe(OnNotification);
@@ -86,7 +87,7 @@ internal sealed class LinuxRenderer : IDisposable
         bool enableKeyboardShortcuts, bool enabled, float backgroundFps, out bool isOpen, out float renderTime)
     {
         renderTime = 0;
-        Capture.Tick(_logger); // a Ctrl+2 request no frame takes (closed, minimized, not enabled) is dropped, logged
+        Capture.Tick(_logger); // a screenshot onto the clipboard; a request no frame takes (closed, minimized, not enabled) is dropped, logged
         _window.Log?.BeginStep();
         LinuxApplication.Pump();
         _window.Log?.EndPump();
@@ -154,7 +155,7 @@ internal sealed class LinuxRenderer : IDisposable
             canvas.RestoreToCount(saveCount);
         }
         PerfMeter.Draw(surface.Canvas, _window.Scaling); // F2
-        Capture.AfterRender(surface, _window.Title, _logger); // Ctrl+2: the PNG of this frame
+        Capture.AfterRender(surface, _window.Title, _logger); // Ctrl+2 / Shift+Ctrl+2: the PNG of this frame
         AfterRender?.Invoke(surface);
         _window.EndFrame();
         _stopwatch.EndRender();

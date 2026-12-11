@@ -104,6 +104,15 @@ internal static unsafe class Win32
     [DllImport(User32, SetLastError = true)] public static extern IntPtr CreateWindowExW(uint exStyle, char* className, char* title, uint style,
         int x, int y, int width, int height, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr param);
     [DllImport(User32)] public static extern int DestroyWindow(IntPtr hwnd);
+    [DllImport(User32)] public static extern int OpenClipboard(IntPtr hwnd);
+    [DllImport(User32)] public static extern int CloseClipboard();
+    [DllImport(User32)] public static extern int EmptyClipboard();
+    [DllImport(User32)] public static extern IntPtr SetClipboardData(uint format, IntPtr memory);
+    [DllImport(User32)] public static extern uint RegisterClipboardFormatW(char* name);
+    [DllImport(Kernel32)] public static extern IntPtr GlobalAlloc(uint flags, nuint bytes);
+    [DllImport(Kernel32)] public static extern IntPtr GlobalLock(IntPtr memory);
+    [DllImport(Kernel32)] public static extern int GlobalUnlock(IntPtr memory);
+    [DllImport(Kernel32)] public static extern IntPtr GlobalFree(IntPtr memory);
     [DllImport(User32)] public static extern nint DefWindowProcW(IntPtr hwnd, uint msg, nint wParam, nint lParam);
     [DllImport(User32)] public static extern int PeekMessageW(MSG* msg, IntPtr hwnd, uint min, uint max, uint remove);
     [DllImport(User32)] public static extern int TranslateMessage(MSG* msg);

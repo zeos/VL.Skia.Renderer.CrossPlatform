@@ -90,11 +90,8 @@ public sealed class RendererNode : IDisposable
             if (Shortcuts is { } keys && PerfMeter is { } meter && Capture is { } capture)
             {
                 keys.TogglePerfMeter = () => meter.Visible = !meter.Visible;
-                // Ctrl+2: the next frame as a PNG in the Pictures folder, everywhere; on Windows in the editor also, as
-                // VL.Skia's Renderer, the editor's screenshot service with the window's handle (it copies to the clipboard)
-                keys.Screenshot = () => Screenshot(
-                    _windows?.Window is { } win32 ? win32.Handle : IntPtr.Zero,
-                    _appHost.Services.GetService(typeof(IScreenshotService)) as IScreenshotService, capture, _logger);
+                // Ctrl+2: the next frame onto the clipboard, Shift+Ctrl+2 into the Pictures folder, on every system
+                keys.Screenshot = capture.Request;
             }
             if (Shortcuts is { } shortcuts && !_appHost.IsExported)
             {
@@ -141,31 +138,10 @@ public sealed class RendererNode : IDisposable
 
     KeyboardShortcuts? Shortcuts => _mac?.Shortcuts ?? _linux?.Shortcuts ?? _windows?.Shortcuts;
 
-    /// <summary>
-    /// Ctrl+2: the editor's screenshot service gets the Win32 window (clipboard, as VL.Skia's Renderer) when there is
-    /// both; the next frame is saved as a PNG in any case (<see cref="FrameCapture"/> logs the path).
-    /// </summary>
-    internal static void Screenshot(IntPtr windowHandle, IScreenshotService? service, FrameCapture capture, ILogger logger)
-    {
-        if (windowHandle != IntPtr.Zero && service != null)
-        {
-            try
-            {
-                service.ScreenshotHandle(windowHandle);
-                logger.LogInformation("Screenshot copied to the clipboard (vvvv's screenshot service)");
-            }
-            catch (Exception e)
-            {
-                logger.LogWarning(e, "vvvv's screenshot service failed: {Reason}", e.Message);
-            }
-        }
-        capture.Request();
-    }
-
     /// <summary>The F2 performance meter (null without a window).</summary>
     internal PerfMeterOverlay? PerfMeter => _mac?.PerfMeter ?? _linux?.PerfMeter ?? _windows?.PerfMeter;
 
-    /// <summary>The Ctrl+2 screenshot of the next frame (null without a window).</summary>
+    /// <summary>The Ctrl+2 / Shift+Ctrl+2 screenshot of the next frame (null without a window).</summary>
     internal FrameCapture? Capture => _mac?.Capture ?? _linux?.Capture ?? _windows?.Capture;
 
     /// <summary>A notification each time the window moves, is resized or changes its scale, and the latest one at once
@@ -186,8 +162,8 @@ public sealed class RendererNode : IDisposable
     /// <param name="vSync">Present in sync with the display.</param>
     /// <param name="commands">Commands bound to keys, executed before the layer gets the key (as VL.Skia's Renderer).</param>
     /// <param name="enableKeyboardShortcuts">F11 or Alt+Enter toggle full screen (Ctrl+Cmd+F always does), Ctrl+T (macOS: Cmd+T)
-    /// Always On Top, Ctrl+2 (macOS: Cmd+2) a screenshot, F2 the performance meter, Ctrl+1 shows the patch (editor), and the
-    /// editor's commands.</param>
+    /// Always On Top, Ctrl+2 (macOS: Cmd+2) a screenshot onto the clipboard, with Shift into a file, F2 the performance
+    /// meter, Ctrl+1 shows the patch (editor), and the editor's commands.</param>
     /// <param name="enabled">Render. When off the window keeps its last image and still delivers input.</param>
     /// <param name="backgroundFps">Frame rate of the whole app while it is in the background: the app inactive, or the
     /// window minimized or covered. -1: the same as in the foreground (MainLoop).</param>

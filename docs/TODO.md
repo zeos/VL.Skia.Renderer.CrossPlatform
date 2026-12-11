@@ -20,8 +20,8 @@ The short list for users is the TODO in the [README](../README.md); this is the 
       the window position, at the cost of sharpness on a scaled screen and ImGui at scale 1
 - [x] Commands and Enable Keyboard Shortcuts
 - [x] F11 and Alt+Enter full screen, Ctrl+1 shows the patch
-- [x] Ctrl+2 screenshot (macOS: Cmd+2): a PNG of the next frame in
-      Pictures (or the home folder) everywhere, and in the editor on Windows also the clipboard (vvvv's service)
+- [x] Ctrl+2 screenshot (macOS: Cmd+2): a PNG of the next frame on the clipboard everywhere; Shift+Ctrl+2 into
+      Pictures (or the home folder)
 - [x] F2 performance meter (fps, frame time, a frame-time graph), drawn by the renderer
 - [ ] Extend Into Title Bar and Title Bar Interaction Width
 - [x] Form Bounds Notifications (a bounds-changed observable): Bounds Notifications (optional pin), a

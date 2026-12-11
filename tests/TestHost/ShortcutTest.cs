@@ -7,9 +7,10 @@ using static VL.Skia.Renderer.CrossPlatform.Mac.ObjC;
 namespace TestHost;
 
 /// <summary>
-/// macOS: Cmd+2 (screenshot) and F2 (performance meter) on Metal, end to end without a person: posts synthetic key
-/// NSEvents into the app's own queue (as <see cref="SelfTest"/>; nothing goes to other apps), then checks that a new PNG
-/// of the window's size is in Pictures (or the home folder) and that the meter is visible and drawn into the drawable.
+/// macOS: Cmd+2 (screenshot onto the clipboard), Shift+Cmd+2 (into a file) and F2 (performance meter) on Metal, end to
+/// end without a person: posts synthetic key NSEvents into the app's own queue (as <see cref="SelfTest"/>; nothing goes
+/// to other apps), then checks that the pasteboard holds a PNG of the window's size, that a new PNG of that size is in
+/// Pictures (or the home folder) and that the meter is visible and drawn into the drawable.
 /// </summary>
 sealed unsafe class ShortcutTest(RendererNode renderer, MacWindow window)
 {
@@ -21,7 +22,7 @@ sealed unsafe class ShortcutTest(RendererNode renderer, MacWindow window)
 
     [DllImport(Lib, EntryPoint = "objc_msgSend")] static extern void PostEvent(IntPtr app, IntPtr sel, IntPtr e, byte atStart);
 
-    const ulong Command = 1 << 20, Function = 1 << 23;
+    const ulong Shift = 1 << 17, Command = 1 << 20, Function = 1 << 23;
     readonly DateTime _start = DateTime.Now;
     readonly List<string> _failures = new();
     bool _meterDrawn, _meterChecked;
@@ -49,14 +50,16 @@ sealed unsafe class ShortcutTest(RendererNode renderer, MacWindow window)
         var post = sel_registerName("postEvent:atStart:");
         var win = window.WindowNumber;
         var at = new CGPoint(10, 10);
-        void Key(ulong type, ushort code, string chars, ulong flags)
-            => PostEvent(app, post, KeyEvent(nsEvent, keySel, type, at, flags, 0, win, IntPtr.Zero, NSString(chars), NSString(chars), 0, code), 0);
-        Key(10, 0x13, "2", Command);          // Cmd+2 down, up
+        void Key(ulong type, ushort code, string chars, ulong flags, string? plain = null)
+            => PostEvent(app, post, KeyEvent(nsEvent, keySel, type, at, flags, 0, win, IntPtr.Zero, NSString(chars), NSString(plain ?? chars), 0, code), 0);
+        Key(10, 0x13, "2", Command);          // Cmd+2 down, up: the clipboard
         Key(11, 0x13, "2", Command);
+        Key(10, 0x13, "@", Command | Shift, "2"); // Shift+Cmd+2 down, up: a file
+        Key(11, 0x13, "@", Command | Shift, "2");
         Key(10, 0x78, "", Function);    // F2 down, up
         Key(11, 0x78, "", Function);
         objc_autoreleasePoolPop(pool);
-        Out.Log("shortcut test: Cmd+2 and F2 posted into the app's queue");
+        Out.Log("shortcut test: Cmd+2, Shift+Cmd+2 and F2 posted into the app's queue");
     }
 
     // The meter is drawn top left: many more pixels there differ from the clear color with it than before F2
@@ -98,19 +101,45 @@ sealed unsafe class ShortcutTest(RendererNode renderer, MacWindow window)
         var folder = Directory.Exists(pictures) ? pictures : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var png = new DirectoryInfo(folder).GetFiles("*.png").Where(f => f.LastWriteTime >= _start)
             .OrderByDescending(f => f.LastWriteTime).FirstOrDefault();
+        CheckPasteboard(window.SizeInPixels.X, window.SizeInPixels.Y);
         if (png == null)
-            _failures.Add($"Cmd+2: no new PNG in {folder}");
+            _failures.Add($"Shift+Cmd+2: no new PNG in {folder}");
         else
         {
             using var bitmap = SkiaSharp.SKBitmap.Decode(png.FullName);
             var size = window.SizeInPixels;
             Out.Log($"shortcut test: {png.FullName} {bitmap?.Width}x{bitmap?.Height}");
             if (bitmap == null || bitmap.Width != size.X || bitmap.Height != size.Y)
-                _failures.Add($"Cmd+2: {png.Name} is {bitmap?.Width}x{bitmap?.Height}, the drawable {size.X}x{size.Y}");
+                _failures.Add($"Shift+Cmd+2: {png.Name} is {bitmap?.Width}x{bitmap?.Height}, the drawable {size.X}x{size.Y}");
         }
         Out.Log(_failures.Count == 0 ? "shortcut test passed" : "shortcut test FAILED: " + string.Join("; ", _failures));
         if (_failures.Count > 0)
             Patch.ExitCode = 1;
         Done = true;
+    }
+
+    void CheckPasteboard(int width, int height)
+    {
+        var pool = objc_autoreleasePoolPush();
+        try
+        {
+            var board = P(Class("NSPasteboard"), sel_registerName("generalPasteboard"));
+            var data = P(board, sel_registerName("dataForType:"), NSString("public.png"));
+            if (data == IntPtr.Zero)
+            {
+                _failures.Add("Cmd+2: no PNG on the pasteboard");
+                return;
+            }
+            var bytes = new byte[(int)U(data, Sel.Length)];
+            Marshal.Copy(P(data, sel_registerName("bytes")), bytes, 0, bytes.Length);
+            using var bitmap = SkiaSharp.SKBitmap.Decode(bytes);
+            Out.Log($"shortcut test: pasteboard PNG {bitmap?.Width}x{bitmap?.Height}");
+            if (bitmap == null || bitmap.Width != width || bitmap.Height != height)
+                _failures.Add($"Cmd+2: the pasteboard's PNG is {bitmap?.Width}x{bitmap?.Height}, the drawable {width}x{height}");
+        }
+        finally
+        {
+            objc_autoreleasePoolPop(pool);
+        }
     }
 }
