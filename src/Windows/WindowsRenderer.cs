@@ -198,7 +198,7 @@ internal sealed class WindowsRenderer : IDisposable, Win32Window.IFrameDrawer
         _info = new RendererInfo(RendererInfo.OperatingSystemName(), "Win32", "OpenGL ES (ANGLE, Direct3D 11, VL.Skia's render context)",
             _window.Renderer, pixels, size, scale, "RGBA 8 bit", "sRGB", vSync, hz, RendererInfo.SkiaVersions());
         if (ReferenceEquals(i, RendererInfo.None))
-            _logger.LogInformation("Window \"{Title}\" opened: {Info}", _window.Title, _info.ToString().Replace(Environment.NewLine, "; "));
+            _logger.LogInformation("Window \"{Title}\" opened" + Environment.NewLine + "{Info}", _window.Title, _info.ToString().TrimEnd());
         else if (scale != i.Scaling || hz != i.RefreshRate)
             _logger.LogInformation("Screen changed: scale {Scale}, {Hz} Hz, {Width} x {Height} px", scale, hz, pixels.X, pixels.Y);
         else if (vSync != i.VSync)

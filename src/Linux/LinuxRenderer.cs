@@ -183,7 +183,7 @@ internal sealed class LinuxRenderer : IDisposable
             $"{gpu.Api} (EGL), {gpu.Version}", gpu.Renderer, pixels, size, scale, "RGB 8 bit", "sRGB", vSync, hz, RendererInfo.SkiaVersions());
         if (ReferenceEquals(i, RendererInfo.None))
         {
-            _logger.LogInformation("Window \"{Title}\" opened: {Info}", _window.Title, _info.ToString().Replace(Environment.NewLine, "; "));
+            _logger.LogInformation("Window \"{Title}\" opened" + Environment.NewLine + "{Info}", _window.Title, _info.ToString().TrimEnd());
             if (LinuxApplication.CursorNote is { } note && !s_cursorNoteLogged)
             {
                 s_cursorNoteLogged = true;

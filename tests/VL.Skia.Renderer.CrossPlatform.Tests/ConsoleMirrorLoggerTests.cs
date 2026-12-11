@@ -22,4 +22,13 @@ public class ConsoleMirrorLoggerTests
         a.LogDebug("below information");
         Assert.DoesNotContain("below", first.ToString());
     }
+
+    [Fact]
+    public void FurtherLinesOfAMessageAreIndented()
+    {
+        var console = new StringWriter();
+        new ConsoleMirrorLogger(NullLogger.Instance, console).LogInformation("Window opened\nOS: macOS\nVSync: on");
+        Assert.Equal("VL.Skia.Renderer.CrossPlatform information: Window opened" + Environment.NewLine + "  OS: macOS"
+            + Environment.NewLine + "  VSync: on" + Environment.NewLine, console.ToString());
+    }
 }

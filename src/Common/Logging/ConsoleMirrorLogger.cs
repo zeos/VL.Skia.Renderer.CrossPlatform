@@ -8,7 +8,8 @@ namespace VL.Skia.Renderer.CrossPlatform.Logging;
 /// that owns this logger; per node, not for the whole app), also writes
 /// Information and above to the console: an exported app has no log window, and its LoggerFactory prints nothing, so
 /// the log of an export (stdout) shows window, GPU and screen changes and errors. Taken from VL.WebRenderer.
-/// One line "VL.Skia.Renderer.CrossPlatform &lt;level&gt;: &lt;message&gt;", the exception on the lines after it. Logging is rare, off the hot path.
+/// One line "VL.Skia.Renderer.CrossPlatform &lt;level&gt;: &lt;message&gt;", each further line of the message indented below it,
+/// the exception on the lines after it. Logging is rare, off the hot path.
 /// </summary>
 internal sealed class ConsoleMirrorLogger : ILogger
 {
@@ -50,7 +51,10 @@ internal sealed class ConsoleMirrorLogger : ILogger
             return;
         try
         {
-            var line = $"VL.Skia.Renderer.CrossPlatform {LevelName(logLevel)}: {formatter(state, exception)}";
+            // A message of several lines, as a window's facts when it opens, gives its first line after the prefix and each
+            // further one on a line of its own, indented, so no line runs long
+            var message = formatter(state, exception).ReplaceLineEndings(Environment.NewLine + "  ");
+            var line = $"VL.Skia.Renderer.CrossPlatform {LevelName(logLevel)}: {message}";
             if (exception != null)
                 line += Environment.NewLine + exception;
             // One Write with the line break in it, so lines of different threads do not interleave (the writer is synchronized)

@@ -160,7 +160,7 @@ internal sealed class MacRenderer : IDisposable
             "BGRA 8 bit", "sRGB", vSync, hz, RendererInfo.SkiaVersions());
         if (first)
         {
-            _logger.LogInformation("Window \"{Title}\" opened: {Info}", _window.Title, _info.ToString().Replace(Environment.NewLine, "; "));
+            _logger.LogInformation("Window \"{Title}\" opened" + Environment.NewLine + "{Info}", _window.Title, _info.ToString().TrimEnd());
             if (!double.IsNaN(_window.Gpu.WarmUpMilliseconds))
                 _logger.LogInformation("Shader warm-up: {Ms:F1} ms", _window.Gpu.WarmUpMilliseconds);
         }
