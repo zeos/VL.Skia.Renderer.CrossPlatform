@@ -377,9 +377,12 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
         drawable = IntPtr.Zero;
         if (_disposed || !CanDraw)
             return null;
-        // Paced by the mainloop's timer: never wait for a drawable. When two frames are still waiting for the display,
-        // this one is skipped (the display has enough to show); waiting would make this frame late and the timer and the
-        // display beat against each other. Faster loops (Max FPS 0) wait for a drawable: that paces them to the display.
+        // Paced by the mainloop's timer: never wait for a drawable. When two frames are still waiting for the display and
+        // the older of them was presented more than two refresh periods ago, the display is behind and this frame is
+        // skipped (it has enough to show); waiting would make this frame late and the timer and the display beat against
+        // each other. Two frames that waited less are the compositor's own queue: a frame presented late in its period,
+        // as a heavy patch's is, shows one period later, so skipping then dropped every third frame of a busy patch.
+        // Faster loops (Max FPS 0) wait for a drawable: that paces them to the display.
         // During a live resize the window server shows only some frames (in step with its resize): presentedTime is late
         // or never set then, so nothing counts as waiting and no frame is skipped
         var inLiveResize = B(_view, Sel.InLiveResize) != 0;
@@ -389,7 +392,7 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
             _liveResize = liveResize;
             V(_layer, Sel.SetPresentsWithTransaction, liveResize ? (byte)1 : (byte)0);
         }
-        if (timerPaced && _vsync && !inLiveResize && _presented.Pending() >= PresentQueue.MaxPending)
+        if (timerPaced && _vsync && !inLiveResize && _presented.Pending(out var oldest) >= PresentQueue.MaxPending && Behind(oldest))
         {
             Log?.Skip();
             return null;
@@ -402,6 +405,14 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
             return null;
         var texture = P(drawable, Sel.Texture);
         return _surfaces.Get(_gpu.Context.GRContext, texture);
+    }
+
+    /// <summary>Whether a frame presented at that time (CACurrentMediaTime) and not shown yet waited more than two refresh
+    /// periods, longer than the compositor keeps a frame in its own queue.</summary>
+    bool Behind(double presented)
+    {
+        var hz = RefreshRate;
+        return FrameLog.CACurrentMediaTime() - presented > 2.0 / (hz > 0 ? hz : 60);
     }
 
     /// <summary>Flushes Skia's work and presents the drawable after it on the same queue.</summary>
@@ -668,10 +679,15 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
         public double LastShown { get; private set; }
 
         /// <summary>Frames presented that the display has not shown yet.</summary>
-        public int Pending()
+        public int Pending() => Pending(out _);
+
+        /// <summary>Frames presented that the display has not shown yet, and when the oldest of them was presented
+        /// (CACurrentMediaTime; 0 when none waits).</summary>
+        public int Pending(out double oldest)
         {
             var now = FrameLog.CACurrentMediaTime();
             var pending = 0;
+            oldest = 0;
             for (int i = 1; i <= _count; i++)
             {
                 var k = (_head - i + Capacity) % Capacity;
@@ -684,6 +700,7 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
                     break;
                 }
                 pending++;
+                oldest = _times[k];
             }
             return pending;
         }
