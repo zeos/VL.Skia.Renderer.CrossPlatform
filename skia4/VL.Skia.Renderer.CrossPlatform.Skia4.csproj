@@ -16,7 +16,7 @@
     <NoWarn>$(NoWarn);CS1591;NU1608;NU5100</NoWarn>
     <OutputPath>..\artifacts\skia4\lib\</OutputPath>
     <AppendTargetFrameworkToOutputPath>true</AppendTargetFrameworkToOutputPath>
-    <VLVersion>2026.8.0-0392-g3c6e4e5632</VLVersion>
+    <VLVersion>2026.8.0</VLVersion>
     <SkiaSharpVersion>4.159.0</SkiaSharpVersion>
 
     <!-- Package (dotnet pack skia4 -c Release -o <folder>): a local package until betty is public -->

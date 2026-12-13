@@ -8,7 +8,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <VLVersion>2026.8.0-0392-g3c6e4e5632</VLVersion>
+    <VLVersion>2026.8.0</VLVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="VL.App.Console" Version="$(VLVersion)" />
