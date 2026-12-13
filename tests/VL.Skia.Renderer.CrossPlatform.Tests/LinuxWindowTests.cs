@@ -455,7 +455,9 @@ public class LinuxWindowTests
             capture.Request(toFile: true);
             capture.AfterRender(surface, "capture", Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
             window.EndFrame();
+#pragma warning disable xUnit1031 // blocking on purpose: the GL window must be disposed on this thread
             capture.LastSave.Wait(); // not await: the GL window must be disposed on this thread
+#pragma warning restore xUnit1031
             var file = Assert.Single(Directory.GetFiles(folder, "capture *.png"));
             using var bitmap = SKBitmap.Decode(file);
             Assert.Equal(window.SizeInPixels.X, bitmap.Width);

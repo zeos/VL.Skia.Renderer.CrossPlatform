@@ -54,7 +54,9 @@ internal static unsafe class ModalLoop
 
     /// <summary>Test hook: replaces -[NSApplication sendEvent:] for deferred events (synthetic events do not start
     /// AppKit's resize or move, which the window server drives from real mouse input).</summary>
+#pragma warning disable CS0649 // set by TestHost, which sees internals of the 2.88 build only
     internal static Action<IntPtr>? SendEventForTest;
+#pragma warning restore CS0649
 
     /// <summary>Whether <paramref name="type"/> (NSEventType) may start an AppKit loop and should be deferred now.</summary>
     public static bool ShouldDefer(ulong type)

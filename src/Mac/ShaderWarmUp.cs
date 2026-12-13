@@ -84,10 +84,18 @@ internal static class ShaderWarmUp
                 paint.StrokeCap = SKStrokeCap.Butt;
                 paint.IsStroke = false;
                 canvas.DrawPoints(SKPointMode.Points, [new SKPoint(10, 160), new SKPoint(20, 165)], paint);
+#if SKIA4
+                canvas.DrawText("Warm up 123", 4, 190, SKTextAlign.Left, font, paint);
+#else
                 canvas.DrawText("Warm up 123", 4, 190, font, paint);
+#endif
             }
             paint.IsAntialias = true;
+#if SKIA4
+            canvas.DrawText("W", 0, 250, SKTextAlign.Left, bigFont, paint);
+#else
             canvas.DrawText("W", 0, 250, bigFont, paint);
+#endif
 #if SKIA4
             // SkiaSharp 4 samples by SKSamplingOptions: nearest, linear, linear with mipmaps (2.88's None, Low, Medium)
             foreach (var (sampling, x) in new[] { (new SKSamplingOptions(SKFilterMode.Nearest), 150), (new SKSamplingOptions(SKFilterMode.Linear), 200),
@@ -126,7 +134,11 @@ internal static class ShaderWarmUp
 
     static SKPath Star()
     {
+#if SKIA4
+        using var path = new SKPathBuilder(); // SkiaSharp 4 builds paths with SKPathBuilder
+#else
         var path = new SKPath();
+#endif
         for (int i = 0; i < 5; i++)
         {
             var a = i * 4 * MathF.PI / 5;
@@ -137,6 +149,10 @@ internal static class ShaderWarmUp
                 path.LineTo(p);
         }
         path.Close();
+#if SKIA4
+        return path.Detach();
+#else
         return path;
+#endif
     }
 }

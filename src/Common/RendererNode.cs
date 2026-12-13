@@ -21,6 +21,7 @@ namespace VL.Skia.Renderer.CrossPlatform;
 /// UI work as there. Works in exported console apps: the app stays alive while the window is open.
 /// </summary>
 [ProcessNode(Name = "Renderer (Cross-Platform)")]
+[Single, Serial]
 public sealed class RendererNode : IDisposable
 {
     readonly AppHost _appHost;

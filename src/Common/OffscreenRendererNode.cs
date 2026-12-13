@@ -32,6 +32,7 @@ public enum OffScreenReadback
 /// for nodes that need pixels (saving, video, nodes that read images). Without a GPU it draws on the CPU.
 /// </summary>
 [ProcessNode(Name = "Renderer (OffScreen Cross-Platform)")]
+[Single, Serial]
 public sealed class OffscreenRendererNode : IDisposable
 {
     readonly AppHost _appHost;

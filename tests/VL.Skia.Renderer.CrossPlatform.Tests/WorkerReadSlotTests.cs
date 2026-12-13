@@ -37,7 +37,9 @@ public class WorkerReadSlotTests
         Assert.True(copying.Wait(5000));
         slot.Abandon();         // returns only after the copy left the caller's memory
         Assert.True(finished);
+#pragma warning disable xUnit1031 // the worker has finished here (Abandon waited for it), so Result does not block
         Assert.True(worker.Result);
+#pragma warning restore xUnit1031
         Assert.True(slot.IsAbandoned);
     }
 }
