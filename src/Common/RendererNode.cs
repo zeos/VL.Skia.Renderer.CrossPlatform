@@ -29,6 +29,7 @@ public sealed class RendererNode : IDisposable
     readonly MacRenderer? _mac;
     readonly Linux.LinuxRenderer? _linux;
     readonly WindowsRenderer? _windows;
+    readonly HeadlessWindow? _headless;
     IDisposable? _keepAlive;
     readonly BoundsSaver? _boundsSaver;
     readonly IDisposable? _alwaysOnTopSubscription;
@@ -53,6 +54,12 @@ public sealed class RendererNode : IDisposable
         // Each platform opens its own window: macOS (MacRenderer: AppKit, Metal), Linux (LinuxRenderer: SDL 3, EGL),
         // Windows (WindowsRenderer: Win32 and ANGLE on VL.Skia's render context, no WinForms), in the editor and in
         // exports. If the window cannot open the node says why and stays inert.
+        // With VL_SKIA_HEADLESS naming a folder, no window: frames drawn off screen, some saved there (HeadlessWindow).
+        if (HeadlessWindow.Folder is { } headless)
+        {
+            _headless = new HeadlessWindow(nodeContext, headless, bounds, _logger);
+            return;
+        }
         try
         {
             if (OperatingSystem.IsMacOS())
@@ -192,6 +199,12 @@ public sealed class RendererNode : IDisposable
         _logger.Enabled = logToConsole; // this renderer's messages only: another renderer's pin does not change them
         if (Shortcuts is { } shortcuts)
             shortcuts.Commands = commands;
+        if (_headless != null)
+        {
+            _headless.Update(input, color, clear, space, enabled, out renderTime);
+            isOpen = true;
+            return;
+        }
         if (_mac != null)
             _mac.Update(input, title, color, clear, space, showCursor, vSync, enableKeyboardShortcuts, enabled, backgroundFps, out isOpen, out renderTime);
         else if (_linux != null)
@@ -225,6 +238,7 @@ public sealed class RendererNode : IDisposable
     {
         _alwaysOnTopSubscription?.Dispose();
         _boundsNotifier.Dispose();
+        _headless?.Dispose();
         _mac?.Dispose();
         _linux?.Dispose();
         _windows?.Dispose();
