@@ -2,7 +2,8 @@ using Xunit;
 
 namespace VL.Skia.Renderer.CrossPlatform.Tests;
 
-/// <summary>Quit in an export lets go of the host's keep-alives (VL's private count), on stand-ins for the host.</summary>
+/// <summary>Quit in an export lets go of gamma's host's keep-alives (VL's private count) and leaves any other host
+/// to its own count, on stand-ins for the hosts.</summary>
 public class AppQuitTests
 {
     class HostBase
@@ -17,15 +18,14 @@ public class AppQuitTests
     public void TheKeepAliveCountOfABaseClassGoesToZero()
     {
         var host = new Host();
-        Assert.True(AppQuit.ReleaseKeepAlives(host, out var reason), reason);
+        Assert.True(AppQuit.ReleaseKeepAlives(host));
         Assert.Equal(0, host.Count);
     }
 
     [Fact]
-    public void AHostWithoutTheCountIsReported()
+    public void AHostWithoutTheCountIsLeftToItsOwnCount()
     {
-        Assert.False(AppQuit.ReleaseKeepAlives(new OtherHost(), out var reason));
-        Assert.Contains("no keep-alive count", reason);
+        Assert.False(AppQuit.ReleaseKeepAlives(new OtherHost()));
     }
 
     [Fact]

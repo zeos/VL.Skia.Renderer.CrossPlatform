@@ -22,7 +22,7 @@ internal static unsafe class MacApplication
     const ulong NSEventMaskAny = ulong.MaxValue;
 
     static readonly Dictionary<IntPtr, MacWindow> s_windows = new();
-    static IntPtr s_app, s_distantPast, s_runLoopMode;
+    static IntPtr s_app, s_delegate, s_distantPast, s_runLoopMode;
     static bool s_started, s_frameworksLoaded;
     static readonly bool s_debugEvents = Environment.GetEnvironmentVariable("VL_SKIA_DEBUG_EVENTS") == "1";
 
@@ -69,11 +69,14 @@ internal static unsafe class MacApplication
 
             ViewClass = RegisterViewClass();
             WindowClass = RegisterWindowClass();
-            V(s_app, Sel.SetDelegate, P(P(RegisterAppDelegateClass(), Sel.Alloc), Sel.Init));
+            s_delegate = P(P(RegisterAppDelegateClass(), Sel.Alloc), Sel.Init);
+            V(s_app, Sel.SetDelegate, s_delegate);
 
             if (P(s_app, Sel.MainMenu) == IntPtr.Zero)
                 V(s_app, Sel.SetMainMenu, CreateMenu());
             V(s_app, Sel.FinishLaunching);
+            if (AppHost.CurrentOrGlobal is { IsExported: true })
+                InstallQuitHandler(); // after finishLaunching, which installs AppKit's own
 
             s_distantPast = P(P(Class("NSDate"), Sel.DistantPast), Sel.Retain);
             s_runLoopMode = Marshal.ReadIntPtr(NativeLibrary.GetExport(
@@ -256,7 +259,7 @@ internal static unsafe class MacApplication
     }
 
     // The app delegate: Quit closes the windows (the patch's Dispose and the export's shutdown run as usual) instead
-    // of exit() inside -[NSApplication terminate:].
+    // of exit() inside -[NSApplication terminate:]; in an export it also answers the quit Apple event.
     static IntPtr RegisterAppDelegateClass()
     {
         var existing = objc_getClass("VLSkiaAppDelegate");
@@ -264,6 +267,7 @@ internal static unsafe class MacApplication
             return existing;
         var cls = objc_allocateClassPair(Class("NSObject"), "VLSkiaAppDelegate", IntPtr.Zero);
         class_addMethod(cls, Sel.ApplicationShouldTerminate, (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, ulong>)&ShouldTerminate, "Q@:@");
+        class_addMethod(cls, Sel.HandleQuitEvent, (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, IntPtr, void>)&HandleQuitEvent, "v@:@@");
         objc_registerClassPair(cls);
         return cls;
     }
@@ -318,21 +322,79 @@ internal static unsafe class MacApplication
     [UnmanagedCallersOnly]
     static ulong ShouldTerminate(IntPtr self, IntPtr sel, IntPtr app)
     {
-        // Quit (Cmd+Q): each window open now closes in its next Update. In an export the whole app ends (AppQuit: also
-        // when something else keeps it alive, e.g. a web server). In the editor only the windows close; once only: a
-        // window the patch opens again afterwards stays open
+        // Quit from the app itself (Cmd+Q, the app menu): nobody waits for an answer (a quit Apple event, from
+        // AppleScript, the Dock or logout, comes to HandleQuitEvent instead). Each window open now closes in its next
+        // Update; in an export the whole app ends (AppQuit). In the editor only the windows close; once only: a window
+        // the patch opens again afterwards stays open
+        Quit(null);
+        // NSTerminateCancel: the app ends through its own loop (patch disposed), not exit() inside AppKit. Not
+        // NSTerminateLater: -[NSApplication terminate:] then runs a loop of its own until the reply, inside this frame,
+        // so the host's loop could not end the app before the reply
+        return 0;
+    }
+
+    static void Quit(Action<bool>? answer)
+    {
         foreach (var window in s_windows.Values)
             window.RequestQuit();
         try
         {
             // The process's stdout: VL's export host replaces Console.Out with a writer that drops line breaks
             AppQuit.Request(AppHost.CurrentOrGlobal, message =>
-                Logging.ConsoleMirrorLogger.Stdout.Write("VL.Skia.Renderer.CrossPlatform: " + message + Environment.NewLine));
+                Logging.ConsoleMirrorLogger.Stdout.Write("VL.Skia.Renderer.CrossPlatform: " + message + Environment.NewLine), answer);
         }
         catch (Exception)
         {
             // never throw into AppKit
         }
-        return 0; // NSTerminateCancel: the app ends through its own loop (patch disposed), not exit() inside AppKit
+    }
+
+    const uint kCoreEventClass = 0x61657674; // 'aevt'
+    const uint kAEQuitApplication = 0x71756974; // 'quit'
+    const uint keyErrorNumber = 0x6572726E; // 'errn'
+    const int userCanceledErr = -128;
+
+    // An exported app answers the quit Apple event (AppleScript's quit, the Dock's Quit, logout, restart, shut down)
+    // itself: AppKit's handler would call terminate:, which can only refuse (see ShouldTerminate), and the sender would
+    // be told -128 (logout is cancelled). The event is suspended and answered when the app has ended (AppQuit).
+    static void InstallQuitHandler()
+    {
+        var manager = P(Class("NSAppleEventManager"), Sel.SharedAppleEventManager);
+        SetEventHandler(manager, Sel.SetEventHandler, s_delegate, Sel.HandleQuitEvent, kCoreEventClass, kAEQuitApplication);
+    }
+
+    [UnmanagedCallersOnly]
+    static void HandleQuitEvent(IntPtr self, IntPtr sel, IntPtr e, IntPtr reply)
+    {
+        try
+        {
+            var manager = P(Class("NSAppleEventManager"), Sel.SharedAppleEventManager);
+            var suspension = P(manager, Sel.SuspendCurrentAppleEvent);
+            var answered = 0;
+            Quit(ended =>
+            {
+                if (Interlocked.Exchange(ref answered, 1) != 0 || suspension == IntPtr.Zero)
+                    return;
+                var pool = objc_autoreleasePoolPush();
+                try
+                {
+                    if (!ended)
+                    {
+                        // The app keeps running (something still holds it): the sender is told no
+                        var answer = P(manager, Sel.ReplyAppleEventForSuspensionID, suspension);
+                        SetParam(answer, Sel.SetParamDescriptor, P(Class("NSAppleEventDescriptor"), Sel.DescriptorWithInt32, (long)userCanceledErr), keyErrorNumber);
+                    }
+                    V(manager, Sel.ResumeWithSuspensionID, suspension);
+                }
+                finally
+                {
+                    objc_autoreleasePoolPop(pool);
+                }
+            });
+        }
+        catch (Exception)
+        {
+            // never throw into AppKit
+        }
     }
 }

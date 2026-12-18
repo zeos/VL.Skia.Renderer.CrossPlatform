@@ -70,6 +70,9 @@ internal static unsafe class ObjC
     [DllImport(Lib, EntryPoint = "objc_msgSend")] public static extern IntPtr InitWindow(IntPtr r, IntPtr s, CGRect rect, ulong style, ulong backing, byte defer);
     // -[NSApplication nextEventMatchingMask:untilDate:inMode:dequeue:]
     [DllImport(Lib, EntryPoint = "objc_msgSend")] public static extern IntPtr NextEvent(IntPtr r, IntPtr s, ulong mask, IntPtr date, IntPtr mode, byte dequeue);
+    // -[NSAppleEventManager setEventHandler:andSelector:forEventClass:andEventID:], -[NSAppleEventDescriptor setParamDescriptor:forKeyword:]
+    [DllImport(Lib, EntryPoint = "objc_msgSend")] public static extern void SetEventHandler(IntPtr r, IntPtr s, IntPtr handler, IntPtr selector, uint eventClass, uint eventId);
+    [DllImport(Lib, EntryPoint = "objc_msgSend")] public static extern void SetParam(IntPtr r, IntPtr s, IntPtr descriptor, uint keyword);
     // -[NSMenuItem initWithTitle:action:keyEquivalent:]
     [DllImport(Lib, EntryPoint = "objc_msgSend")] public static extern IntPtr InitMenuItem(IntPtr r, IntPtr s, IntPtr title, IntPtr action, IntPtr key);
 
@@ -267,6 +270,15 @@ internal static class Sel
     public static readonly IntPtr SetDelegate = R("setDelegate:");
     public static readonly IntPtr InitWithTitle = R("initWithTitle:");
     public static readonly IntPtr ApplicationShouldTerminate = R("applicationShouldTerminate:");
+    // NSAppleEventManager, NSAppleEventDescriptor
+    public static readonly IntPtr SharedAppleEventManager = R("sharedAppleEventManager");
+    public static readonly IntPtr SetEventHandler = R("setEventHandler:andSelector:forEventClass:andEventID:");
+    public static readonly IntPtr HandleQuitEvent = R("handleQuitEvent:withReplyEvent:");
+    public static readonly IntPtr SuspendCurrentAppleEvent = R("suspendCurrentAppleEvent");
+    public static readonly IntPtr ReplyAppleEventForSuspensionID = R("replyAppleEventForSuspensionID:");
+    public static readonly IntPtr ResumeWithSuspensionID = R("resumeWithSuspensionID:");
+    public static readonly IntPtr DescriptorWithInt32 = R("descriptorWithInt32:");
+    public static readonly IntPtr SetParamDescriptor = R("setParamDescriptor:forKeyword:");
     public static readonly IntPtr OcclusionState = R("occlusionState");
     public static readonly IntPtr SetColorspace = R("setColorspace:");
     public static readonly IntPtr WindowNumber = R("windowNumber");
