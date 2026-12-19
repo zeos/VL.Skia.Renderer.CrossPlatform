@@ -186,6 +186,7 @@ internal static class Sel
     public static readonly IntPtr Window = R("window");
     public static readonly IntPtr Screen = R("screen");
     public static readonly IntPtr IsActive = R("isActive");
+    public static readonly IntPtr IsRunning = R("isRunning");
     public static readonly IntPtr MaximumFramesPerSecond = R("maximumFramesPerSecond");
     public static readonly IntPtr RespondsToSelector = R("respondsToSelector:");
     public static readonly IntPtr Screens = R("screens");

@@ -116,6 +116,9 @@ internal static unsafe class MacApplication
         FramesPumped++;
         if (ModalLoop.Active || ModalLoop.Pending)
             return; // AppKit's own loop takes the events, or a deferred event must reach AppKit first (see ModalLoop)
+        if (B(s_app, Sel.IsRunning) != 0)
+            return; // the host runs AppKit's loop, which takes every event: one taken here, as the mouse-up that ends a
+                    // resize, would be missing there, and the resize would never end
         IntPtr e;
         while ((e = NextEvent(s_app, Sel.NextEventMatchingMask, NSEventMaskAny, s_distantPast, s_runLoopMode, 1)) != IntPtr.Zero)
         {
@@ -243,6 +246,8 @@ internal static unsafe class MacApplication
     {
         if (s_sending == 0 && s_windows.TryGetValue(self, out var window))
         {
+            if (s_debugEvents)
+                Console.Error.WriteLine($"[VL.Skia.Renderer.CrossPlatform] event type {U(e, Sel.Type)} window {self:X} (host loop)");
             try
             {
                 window.OnEvent(e, fromScreen: false);
