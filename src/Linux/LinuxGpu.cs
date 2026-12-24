@@ -123,7 +123,15 @@ internal sealed unsafe class LinuxGpu
     public static Handle Acquire(object app)
     {
         if (!s_byApp.TryGetValue(app, out var gpu))
+        {
             s_byApp[app] = gpu = new LinuxGpu(app);
+            SharedContext.Share(app, () =>
+            {
+                if (!s_byApp.TryGetValue(app, out var g)) return null;
+                g.MakeCurrent();
+                return g.GRContext;
+            });
+        }
         gpu._refCount++;
         return new Handle(gpu);
     }
