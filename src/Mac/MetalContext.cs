@@ -53,6 +53,7 @@ internal sealed class MetalContext
             {
                 s_byApp[app] = context = new MetalContext(app);
                 SharedContext.Share(app, () => s_byApp.TryGetValue(app, out var c) ? c.GRContext : null);
+                SharedContext.ShareMetal(app, () => s_byApp.TryGetValue(app, out var c) ? (c.Device, c.Queue) : default);
             }
             finally
             {

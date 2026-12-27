@@ -16,4 +16,13 @@ internal static class SharedContext
         if (app is AppHost host)
             host.Services.RegisterService<Func<GRContext?>>(current);
     }
+
+    /// <summary>On macOS the Metal device and command queue the context draws on too, as a <c>Func&lt;(IntPtr Device, IntPtr Queue)&gt;</c>,
+    /// zeros while there is none: who writes a texture on another queue lets this one wait for it on the GPU, with a shared
+    /// event, and the mainloop goes on.</summary>
+    public static void ShareMetal(object app, Func<(IntPtr Device, IntPtr Queue)> current)
+    {
+        if (app is AppHost host)
+            host.Services.RegisterService<Func<(IntPtr Device, IntPtr Queue)>>(current);
+    }
 }
