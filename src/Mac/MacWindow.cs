@@ -378,10 +378,11 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
         if (_disposed || !CanDraw)
             return null;
         // Paced by the mainloop's timer: never wait for a drawable. When two frames are still waiting for the display and
-        // the older of them was presented more than two refresh periods ago, the display is behind and this frame is
+        // the older of them was presented more than three refresh periods ago, the display is behind and this frame is
         // skipped (it has enough to show); waiting would make this frame late and the timer and the display beat against
-        // each other. Two frames that waited less are the compositor's own queue: a frame presented late in its period,
-        // as a heavy patch's is, shows one period later, so skipping then dropped every third frame of a busy patch.
+        // each other. Two frames that waited less are the compositor's own queue: a window's frame takes two periods from
+        // its present to the screen, and one whose drawing still runs on the GPU then, as a patch with a 3D scene hands
+        // over, up to three, so skipping after two dropped up to every sixth frame of such a patch.
         // Faster loops (Max FPS 0) wait for a drawable: that paces them to the display.
         // During a live resize the window server shows only some frames (in step with its resize): presentedTime is late
         // or never set then, so nothing counts as waiting and no frame is skipped
@@ -407,12 +408,12 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
         return _surfaces.Get(_gpu.Context.GRContext, texture);
     }
 
-    /// <summary>Whether a frame presented at that time (CACurrentMediaTime) and not shown yet waited more than two refresh
-    /// periods, longer than the compositor keeps a frame in its own queue.</summary>
+    /// <summary>Whether a frame presented at that time (CACurrentMediaTime) and not shown yet waited more than three refresh
+    /// periods, longer than the GPU and the compositor keep a frame that is on its way.</summary>
     bool Behind(double presented)
     {
         var hz = RefreshRate;
-        return FrameLog.CACurrentMediaTime() - presented > 2.0 / (hz > 0 ? hz : 60);
+        return FrameLog.CACurrentMediaTime() - presented > 3.0 / (hz > 0 ? hz : 60);
     }
 
     /// <summary>Flushes Skia's work and presents the drawable after it on the same queue.</summary>
