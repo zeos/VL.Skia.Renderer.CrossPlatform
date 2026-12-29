@@ -34,6 +34,7 @@ public sealed class RendererNode : IDisposable
     readonly BoundsSaver? _boundsSaver;
     readonly IDisposable? _alwaysOnTopSubscription;
     readonly BoundsNotifier _boundsNotifier = new();
+    readonly IDisposable? _showsWindow;
 
     /// <param name="nodeContext"></param>
     /// <param name="bounds">Initial client bounds in DIP from the top left of the primary screen. Empty: 600x400, centered.</param>
@@ -85,6 +86,8 @@ public sealed class RendererNode : IDisposable
             {
                 // The editor only, as VL.Skia's Renderer: bounds into the document, closing closes the document
                 var stack = nodeContext.Path.Stack;
+                // closing hides the window on macOS and Linux: Show Window in the node's menu brings it back
+                _showsWindow = session.RegisterNode(new ShowsWindow(nodeContext, w));
                 if (saveBounds)
                     _boundsSaver = new BoundsSaver(b => session.CurrentSolution.SetPinValue(stack, "Bounds", b).Confirm(SolutionUpdateKind.DontCompile));
                 if (boundToDocument)
@@ -236,6 +239,7 @@ public sealed class RendererNode : IDisposable
 
     public void Dispose()
     {
+        _showsWindow?.Dispose();
         _alwaysOnTopSubscription?.Dispose();
         _boundsNotifier.Dispose();
         _headless?.Dispose();
@@ -244,5 +248,14 @@ public sealed class RendererNode : IDisposable
         _windows?.Dispose();
         _keepAlive?.Dispose();
         _keepAlive = null;
+    }
+
+    /// <summary>The command the editor offers in the node's menu, as a plugin offers Show UI: Show Window, while the window
+    /// is closed (hidden), shows it again.</summary>
+    sealed class ShowsWindow(NodeContext nodeContext, SkiaWindow window) : FactoryBasedVLNode(nodeContext), IHasCommands, ICommand
+    {
+        IEnumerable<(string Name, ICommand Command)> IHasCommands.Commands => [("Show Window", this)];
+        public bool IsEnabled => !window.IsOpen;
+        public void Execute() => window.Show();
     }
 }
