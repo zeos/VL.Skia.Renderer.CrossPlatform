@@ -53,6 +53,9 @@ internal sealed class HeadlessWindow : IDisposable
     /// <summary>The description of what it draws on, as Renderer (OffScreen Cross-Platform) gives it.</summary>
     public string Backend => _offscreen.Backend;
 
+    /// <summary>The size of its frames in pixels.</summary>
+    public Int2 Size => _size;
+
     public void Update(ILayer? input, Color4 color, bool clear, CommonSpace space, bool enabled, out float renderTime)
     {
         _frame++;

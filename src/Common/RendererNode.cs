@@ -161,8 +161,12 @@ public sealed class RendererNode : IDisposable
     [Pin(Name = "Bounds Notifications", Visibility = PinVisibility.Optional)]
     public IObservable<WindowBoundsNotification> BoundsNotifications => _boundsNotifier.Notifications;
 
-    /// <summary>The client area in DIP, from the top left of the primary screen.</summary>
-    public RectangleF ClientBounds => _mac?.ClientBounds ?? _windows?.ClientBounds ?? _linux?.ClientBounds ?? default;
+    /// <summary>The client area in the space the layer is drawn in, as VL.Skia's Renderer gives it: 2 high around the center in
+    /// Normalized, from the top left in DIP Top Left. Empty before the first frame and once the window is closed. Where the
+    /// window lies on the screen, in DIP, is Client Bounds of Window.</summary>
+    public RectangleF ClientBounds { get; private set; }
+
+    readonly SpaceBounds _spaceBounds = new();
 
     /// <param name="input">The layer to show.</param>
     /// <param name="title">Window title. Left at "Skia" (or empty): "Skia.CrossPlatform (OS / accelerator / windowing)".</param>
@@ -205,6 +209,7 @@ public sealed class RendererNode : IDisposable
         if (_headless != null)
         {
             _headless.Update(input, color, clear, space, enabled, out renderTime);
+            ClientBounds = _spaceBounds.Of(_headless.Size, 1, space);
             isOpen = true;
             return;
         }
@@ -216,6 +221,7 @@ public sealed class RendererNode : IDisposable
             _windows.Update(input, title, color, clear, space, showCursor, vSync, enableKeyboardShortcuts, enabled, backgroundFps, out isOpen, out renderTime);
         else
             return;
+        ClientBounds = isOpen && Window is { } open ? _spaceBounds.Of(open.SizeInPixels, open.Scaling, space) : default;
         if (isOpen && Window is { } window)
         {
             _boundsNotifier.Update(window);
