@@ -117,7 +117,7 @@ wheel, type text. An option this system's test patch does not have ends the host
 | `VL_SKIA_DEBUG_EVENTS=1` (Windows also: a file path) | macOS: every AppKit event the pump sees. Windows: keyboard, focus and activation messages as the loop takes them and as the window gets them |
 | `VL_SKIA_CATCHUP=0` | no timer catch-up |
 | `VL_SKIA_PHASE=off` or ms | no phase lock, or the phase in ms after the vsync (default half a period) |
-| `VL_SKIA_MAX_PENDING=N` | macOS: frames waiting for the display before one is skipped (default 2) |
+| `VL_SKIA_MAX_PENDING=N` | macOS: frames waiting for the display before one is skipped (default 3, all the layer has) |
 | `VL_SKIA_MODAL_FRAMES=0` | macOS: no frames during AppKit's resize and move loops |
 | `VL_SKIA_RESIZE_TRANSACTION=0` | macOS: present as usual during a live resize |
 | `VL_SKIA_WARMUP=0` | macOS: no shader warm-up when the first window opens |
