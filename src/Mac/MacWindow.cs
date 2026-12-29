@@ -440,7 +440,7 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
         Log?.EndPresent();
     }
 
-    /// <summary>An AppKit event for this window, before AppKit handles it.</summary>
+    /// <summary>An AppKit event for this window, before AppKit handles it. A mouse-down comes by <see cref="OnMouseDown"/>.</summary>
     public void OnEvent(IntPtr e, bool fromScreen)
     {
         _eventFromScreen = fromScreen;
@@ -449,14 +449,6 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
         var type = U(e, Sel.Type);
         switch (type)
         {
-            case LeftMouseDown or RightMouseDown or OtherMouseDown:
-                {
-                    _input.SetModifierFlags(U(e, Sel.ModifierFlags));
-                    var p = Position(e);
-                    if (Inside(p)) // not on the title bar
-                        _input.MouseDown(p, Button(type, e));
-                    break;
-                }
             case LeftMouseUp or RightMouseUp or OtherMouseUp:
                 _input.SetModifierFlags(U(e, Sel.ModifierFlags));
                 _input.MouseUp(Position(e), Button(type, e));
@@ -506,6 +498,17 @@ internal sealed class MacWindow : SkiaWindow, IProjectionSpace, IWorldSpace2d
                 _input.FlagsChanged((ushort)U(e, Sel.KeyCode), U(e, Sel.ModifierFlags));
                 break;
         }
+    }
+
+    /// <summary>A mouse-down AppKit gave the content view. It keeps those that resize or move the window: the zone that resizes
+    /// reaches into the content, so told of them before AppKit a patch saw a press, and a drag at the edge did both.</summary>
+    public void OnMouseDown(IntPtr e)
+    {
+        if (_disposed)
+            return;
+        _eventFromScreen = false;
+        _input.SetModifierFlags(U(e, Sel.ModifierFlags));
+        _input.MouseDown(Position(e), Button(U(e, Sel.Type), e));
     }
 
     void OnKeyDown(IntPtr e)

@@ -219,6 +219,9 @@ internal static unsafe class MacApplication
         class_addMethod(cls, Sel.AcceptsFirstResponder, (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, byte>)&Yes, "c@:");
         class_addMethod(cls, Sel.AcceptsFirstMouse, (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, byte>)&YesWithArg, "c@:@");
         class_addMethod(cls, Sel.KeyDown, (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, void>)&Ignore, "v@:@");
+        class_addMethod(cls, Sel.MouseDown, (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, void>)&MouseDown, "v@:@");
+        class_addMethod(cls, Sel.RightMouseDown, (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, void>)&MouseDown, "v@:@");
+        class_addMethod(cls, Sel.OtherMouseDown, (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, void>)&MouseDown, "v@:@");
         class_addMethod(cls, Sel.KeyUp, (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, void>)&Ignore, "v@:@");
         class_addMethod(cls, Sel.FlagsChanged, (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, void>)&Ignore, "v@:@");
         class_addMethod(cls, Sel.SetFrameSize, (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, CGSize, void>)&SetFrameSize, "v@:{CGSize=dd}");
@@ -275,6 +278,20 @@ internal static unsafe class MacApplication
         class_addMethod(cls, Sel.HandleQuitEvent, (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, IntPtr, void>)&HandleQuitEvent, "v@:@@");
         objc_registerClassPair(cls);
         return cls;
+    }
+
+    [UnmanagedCallersOnly]
+    static void MouseDown(IntPtr self, IntPtr sel, IntPtr e)
+    {
+        try
+        {
+            if (s_windows.TryGetValue(P(self, Sel.Window), out var window))
+                window.OnMouseDown(e);
+        }
+        catch (Exception x)
+        {
+            Console.Error.WriteLine($"[VL.Skia.Renderer.CrossPlatform] mouse down: {x}");
+        }
     }
 
     [UnmanagedCallersOnly] static byte Yes(IntPtr self, IntPtr sel) => 1;

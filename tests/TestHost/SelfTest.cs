@@ -64,6 +64,8 @@ sealed unsafe class SelfTest(MacWindow window, TestLayer layer)
         void Key(ulong type, ushort code, string chars, ulong flags = 0)
             => PostEvent(app, post, KeyEvent(nsEvent, keySel, type, center, flags, 0, win, IntPtr.Zero, NSString(chars), NSString(chars.ToLowerInvariant()), 0, code), 0);
 
+        Mouse(1, 2, 2);                                // left down in the corner, inside the content: AppKit's, to resize
+        Mouse(2, 2, 2);
         Mouse(5, center.X, center.Y);                  // move to the center
         Mouse(1, center.X, center.Y);                  // left down
         Mouse(6, center.X + 40, center.Y + 20);        // drag right and up (AppKit y up)
@@ -99,6 +101,8 @@ sealed unsafe class SelfTest(MacWindow window, TestLayer layer)
         var px = window.SizeInPixels;
         var cx = px.X / 2f; var cy = px.Y / 2f;
 
+        if (got.OfType<MouseDownNotification>().Any(n => n.Position.X < 10 * s))
+            _failures.Add("a press in the corner that resizes the window reached the layer");
         T<MouseDownNotification>(got, n => n.Buttons == MouseButtons.Left && Near(n.Position.X, cx) && Near(n.Position.Y, cy), $"left down at the center ({cx},{cy}) px");
         T<MouseMoveNotification>(got, n => Near(n.Position.X, cx + 40 * s) && Near(n.Position.Y, cy - 20 * s), "drag move in pixels, y down");
         T<MouseUpNotification>(got, n => n.Buttons == MouseButtons.Left, "left up");

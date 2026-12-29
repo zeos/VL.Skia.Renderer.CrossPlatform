@@ -265,6 +265,9 @@ internal static class Sel
     public static readonly IntPtr AcceptsFirstResponder = R("acceptsFirstResponder");
     public static readonly IntPtr AcceptsFirstMouse = R("acceptsFirstMouse:");
     public static readonly IntPtr KeyDown = R("keyDown:");
+    public static readonly IntPtr MouseDown = R("mouseDown:");
+    public static readonly IntPtr RightMouseDown = R("rightMouseDown:");
+    public static readonly IntPtr OtherMouseDown = R("otherMouseDown:");
     public static readonly IntPtr KeyUp = R("keyUp:");
     public static readonly IntPtr FlagsChanged = R("flagsChanged:");
     public static readonly IntPtr WindowShouldClose = R("windowShouldClose:");
