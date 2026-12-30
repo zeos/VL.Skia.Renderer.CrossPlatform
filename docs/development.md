@@ -45,6 +45,7 @@ docs/                      development.md (this file), TODO.md (the VL.Skia pari
 
 VL.Core, VL.Core.Skia, SkiaSharp 2.88.8 and Microsoft.VisualStudio.Threading.Only are compile-only references (vvvv
 and the export provide them).
+The Skia4 package names Microsoft.VisualStudio.Threading.Only as a real dependency (0.1.17), since betty does not bring it.
 SkiaSharp.NativeAssets.macOS and .Linux are real dependencies, so macOS and Linux exports get libSkiaSharp.
 
 ## Behaviour in detail

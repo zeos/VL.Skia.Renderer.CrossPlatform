@@ -21,7 +21,7 @@
 
     <!-- Package (dotnet pack skia4 -c Release -o <folder>): a local package until betty is public -->
     <PackageId>VL.Skia.Renderer.CrossPlatform.Skia4</PackageId>
-    <Version>0.1.16</Version>
+    <Version>0.1.17</Version>
     <Authors>zeos</Authors>
     <Description>Renderer (Cross-Platform) and Renderer (OffScreen Cross-Platform) built against SkiaSharp 4, for hosts that run gamma's Skia nodes on SkiaSharp 4. For vvvv gamma 8.0 use VL.Skia.Renderer.CrossPlatform.</Description>
     <PackageTags>VL, skia, skiasharp4, renderer, cross-platform, macos, linux, metal, opengl</PackageTags>
@@ -36,7 +36,8 @@
   <ItemGroup>
     <PackageReference Include="VL.Core.Skia" Version="$(VLVersion)" PrivateAssets="all" ExcludeAssets="runtime" />
     <PackageReference Include="VL.Core" Version="$(VLVersion)" PrivateAssets="all" ExcludeAssets="runtime" />
-    <PackageReference Include="Microsoft.VisualStudio.Threading.Only" Version="17.14.15" PrivateAssets="all" ExcludeAssets="runtime" />
+    <!-- named in the package, unlike the ones above: vvvv brings it along, betty does not, and the Mac's window needs it -->
+    <PackageReference Include="Microsoft.VisualStudio.Threading.Only" Version="17.14.15" />
     <PackageReference Include="SkiaSharp" Version="$(SkiaSharpVersion)" PrivateAssets="all" ExcludeAssets="runtime" />
     <PackageReference Include="SkiaSharp.NativeAssets.macOS" Version="$(SkiaSharpVersion)" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="$(SkiaSharpVersion)" />
